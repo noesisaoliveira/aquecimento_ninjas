@@ -246,9 +246,13 @@ class LastCommandSensor(AquecimentoEntity, SensorEntity):
         )
         self.async_on_remove(
             async_track_time_interval(
-                self.hass, lambda _now: self.async_write_ha_state(), timedelta(minutes=1)
+                self.hass, self._write_periodic_state, timedelta(minutes=1)
             )
         )
+
+    @callback
+    def _write_periodic_state(self, _now: Any) -> None:
+        self.async_write_ha_state()
 
 
 class BoostEndSensor(AquecimentoEntity, SensorEntity):

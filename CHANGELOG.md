@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.3 – 2026-12-02
+
+- Fix the last-command diagnostic sensor writing Home Assistant state from outside the event loop.
+
 ## 1.7.2 – 2026-11-27
 
 - A command to a room thermostat is now confirmed as soon as the thermostat shows the requested mode and temperature, instead of waiting for the verification delay (the retry check is unchanged).
