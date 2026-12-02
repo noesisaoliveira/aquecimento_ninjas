@@ -17,6 +17,7 @@ Até **5 válvulas de radiador (TRV)**, assistente de configuração e painel co
 - **Modo ausente** – automático quando todos estão fora durante um tempo configurável, ou manual; usa uma temperatura ausente.
 - **Divisões de referência da caldeira** – escolhes que divisões a caldeira lê; com duas ou mais usa a média.
 - **Termóstato da caldeira** – usa um existente (ex.: `generic_thermostat`) ou a integração cria um.
+- **Teste direto de uma TRV** – na configuração da divisão, ativa "Controlar esta válvula diretamente" e seleciona o climate Zigbee2MQTT da válvula. A integração envia o modo e a temperatura diretamente, sem passar pelo Better Thermostat. Remove primeiro essa válvula do Better Thermostat para evitar comandos concorrentes; o Better Thermostat continua necessário para as restantes divisões.
 - **Boost** – aquece só as divisões escolhidas até uma temperatura de boost durante 30 min a 6 h; as outras divisões ficam desligadas e no fim tudo é reposto.
 - **Emergência** – botão no painel Manutenção que liga o aquecimento sem olhar aos sensores de temperatura: a caldeira fica ligada e as válvulas recebem a temperatura do cartão da caldeira (que podes alterar durante a emergência). Pede o PIN definido em Configurar > Caldeira (4 a 8 dígitos; sem PIN o botão não aparece), termina sozinho ao fim da duração máxima (por omissão 2 h) e bloqueia 5 minutos após 5 PINs errados. Desligar não pede PIN.
 - **Janelas** – pausa a divisão 10 s depois de o sensor de janela abrir e retoma 10 s depois de fechar; sem sensor, deteta a janela aberta por uma queda rápida de temperatura.
@@ -108,7 +109,7 @@ Depois: *Ferramentas de programador → Verificar configuração* → **reinicia
 |---|---|
 | 1. Nome | Nome e termóstato da caldeira: *usar existente* ou *criar* |
 | 2. Caldeira | Existente: a entidade climate (+ relé opcional para estatísticas). Criar: o relé, tolerâncias e ciclo mínimo (recomendado 5 min); PIN e duração máxima da emergência |
-| 3. Divisões | Por divisão: nome, Better Thermostat, as válvulas, sensor da divisão, sensores de bateria e janela (opcionais). Repete até ter todas (máx. 5 válvulas) |
+| 3. Divisões | Por divisão: nome, Better Thermostat ou TRV direta de teste, sensor da divisão, sensores de bateria e janela (opcionais). Repete até ter todas (máx. 5 válvulas) |
 | 4. Presença | Pessoas para o modo ausente, atraso, serviço de notificação (`notify.mobile_app_…`), notificações de janela/bateria |
 | 5. Automações | Ativar/desativar aplicação Conforto/Eco, sincronização da válvula, presença, temperatura ausente e interruptor geral; definir a duração máxima do aquecimento; ajustar intervalos e verificações; "Sensores de temperatura lentos" para sensores que só enviam quando a temperatura muda (falha após 8 h sem leituras em vez de 3 h) |
 | 6. Janelas | Ativar/desativar a pausa e ajustar estabilização, queda de temperatura e duração da pausa |

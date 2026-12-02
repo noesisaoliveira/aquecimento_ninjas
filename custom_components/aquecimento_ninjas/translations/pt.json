@@ -39,7 +39,8 @@
         "description": "Válvulas usadas: {valves_used} de {valves_max}. Uma divisão com dois radiadores usa um Better Thermostat com as duas válvulas.",
         "data": {
           "room_name": "Nome da divisão",
-          "climate": "Better Thermostat da divisão",
+          "climate": "Termóstato da divisão ou TRV direta",
+          "direct_control": "Controlar esta válvula diretamente (sem Better Thermostat)",
           "valves": "Válvulas de radiador (TRV) da divisão",
           "sensor": "Sensor de temperatura da divisão",
           "batteries": "Sensores de bateria das válvulas",
@@ -47,8 +48,9 @@
           "add_another": "Adicionar outra divisão"
         },
         "data_description": {
-          "climate": "Cria-o primeiro no Better Thermostat com as mesmas válvulas e o sensor da divisão.",
-          "valves": "As válvulas controladas por esse Better Thermostat (contam para o limite de 5).",
+          "climate": "Seleciona o climate do Better Thermostat ou, com o controlo direto ativo, a entidade climate da válvula Zigbee2MQTT.",
+          "direct_control": "Para testar diretamente, ativa esta opção e seleciona o climate da TRV. Remove primeiro essa válvula do Better Thermostat para evitar comandos concorrentes. Em modo direto, a entidade selecionada conta como uma válvula.",
+          "valves": "No modo Better Thermostat, seleciona as TRV que ele controla (contam para o limite de 5). No modo direto, a entidade climate selecionada é usada como única válvula.",
           "batteries": "Opcional. Usado no painel e nas notificações de bateria fraca.",
           "windows": "Opcional. Usado no painel e nas notificações de janela aberta."
         }
@@ -137,6 +139,7 @@
       "duplicate_room": "Já existe uma divisão com este nome.",
       "climate_in_use": "Este Better Thermostat já está noutra divisão.",
       "not_better_thermostat": "Seleciona uma entidade climate do Better Thermostat.",
+      "direct_is_better_thermostat": "Para controlo direto, seleciona o climate da TRV Zigbee2MQTT, não o climate do Better Thermostat.",
       "boiler_is_room": "O termóstato da caldeira não pode ser um Better Thermostat de divisão.",
       "notify_not_found": "Serviço de notificação não encontrado.",
       "invalid_pin": "O PIN deve ter 4 a 8 dígitos."
@@ -181,7 +184,8 @@
         "description": "Válvulas usadas: {valves_used} de {valves_max}. As divisões são configuradas de novo a partir da primeira; os valores vêm preenchidos.",
         "data": {
           "room_name": "Nome da divisão",
-          "climate": "Better Thermostat da divisão",
+          "climate": "Termóstato da divisão ou TRV direta",
+          "direct_control": "Controlar esta válvula diretamente (sem Better Thermostat)",
           "valves": "Válvulas de radiador (TRV) da divisão",
           "sensor": "Sensor de temperatura da divisão",
           "batteries": "Sensores de bateria das válvulas",
@@ -258,7 +262,8 @@
       "not_better_thermostat": "Seleciona uma entidade climate do Better Thermostat.",
       "boiler_is_room": "O termóstato da caldeira não pode ser um Better Thermostat de divisão.",
       "notify_not_found": "Serviço de notificação não encontrado.",
-      "invalid_pin": "O PIN deve ter 4 a 8 dígitos."
+      "invalid_pin": "O PIN deve ter 4 a 8 dígitos.",
+      "direct_is_better_thermostat": "Para controlo direto, seleciona o climate da TRV Zigbee2MQTT, não o climate do Better Thermostat."
     }
   },
   "selector": {

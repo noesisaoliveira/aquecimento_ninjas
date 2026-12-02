@@ -70,6 +70,7 @@ from .const import (
     CONF_PERSONS,
     CONF_ROOM_BATTERIES,
     CONF_ROOM_CLIMATE,
+    CONF_ROOM_DIRECT,
     CONF_ROOM_ID,
     CONF_ROOM_NAME,
     CONF_ROOM_SENSOR,
@@ -177,12 +178,13 @@ def _state_float(state: State | None) -> float | None:
 
 @dataclass
 class Room:
-    """A heated room: one Better Thermostat climate with 1+ valves."""
+    """A heated room controlled by Better Thermostat or a direct climate entity."""
 
     id: str
     name: str
     climate: str
     sensor: str
+    direct_control: bool = False
     valves: list[str] = field(default_factory=list)
     batteries: list[str] = field(default_factory=list)
     windows: list[str] = field(default_factory=list)
@@ -271,6 +273,7 @@ class HeatingController:
                 name=r[CONF_ROOM_NAME],
                 climate=r[CONF_ROOM_CLIMATE],
                 sensor=r[CONF_ROOM_SENSOR],
+                direct_control=bool(r.get(CONF_ROOM_DIRECT, False)),
                 valves=list(r.get(CONF_ROOM_VALVES, [])),
                 batteries=list(r.get(CONF_ROOM_BATTERIES, [])),
                 windows=list(r.get(CONF_ROOM_WINDOWS, [])),
@@ -742,7 +745,11 @@ class HeatingController:
         self._mark_own_change()
         attrs = state.attributes
         preset = attrs.get("preset_mode")
-        if preset not in (None, "none") and "none" in (attrs.get("preset_modes") or []):
+        if (
+            not room.direct_control
+            and preset not in (None, "none")
+            and "none" in (attrs.get("preset_modes") or [])
+        ):
             await self._call("climate", "set_preset_mode", room.climate, preset_mode="none")
         if attrs.get("temperature") is None and attrs.get("target_temp_low") is not None:
             if room.id not in self._range_warned:

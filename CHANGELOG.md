@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0 – 2026-12-02
+
+- Allow a room to control a Zigbee2MQTT TRV climate directly, bypassing Better Thermostat for isolated testing. Better Thermostat remains required for the integration and other rooms; remove the tested TRV from BT to avoid competing commands.
+
 ## 1.7.3 – 2026-12-02
 
 - Fix the last-command diagnostic sensor writing Home Assistant state from outside the event loop.

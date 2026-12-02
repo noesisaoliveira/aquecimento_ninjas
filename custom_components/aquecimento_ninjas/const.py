@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "aquecimento_ninjas"
-VERSION = "1.7.3"
+VERSION = "1.8.0"
 DOCS_URL = "https://github.com/noesisaoliveira/aquecimento_ninjas"
 
 PLATFORMS: list[Platform] = [
@@ -35,6 +35,7 @@ CONF_ROOMS = "rooms"
 CONF_ROOM_ID = "id"
 CONF_ROOM_NAME = "room_name"
 CONF_ROOM_CLIMATE = "climate"
+CONF_ROOM_DIRECT = "direct_control"
 CONF_ROOM_VALVES = "valves"
 CONF_ROOM_SENSOR = "sensor"
 CONF_ROOM_BATTERIES = "batteries"

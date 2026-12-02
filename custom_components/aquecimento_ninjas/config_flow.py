@@ -61,6 +61,7 @@ from .const import (
     CONF_REGENERATE_DASHBOARD,
     CONF_ROOM_BATTERIES,
     CONF_ROOM_CLIMATE,
+    CONF_ROOM_DIRECT,
     CONF_ROOM_ID,
     CONF_ROOM_NAME,
     CONF_ROOM_SENSOR,
@@ -217,8 +218,11 @@ def _room_schema(defaults: dict[str, Any], add_another: bool) -> vol.Schema:
             vol.Required(CONF_ROOM_NAME, description=_suggested(defaults, CONF_ROOM_NAME)): str,
             vol.Required(
                 CONF_ROOM_CLIMATE, description=_suggested(defaults, CONF_ROOM_CLIMATE)
-            ): _entity_selector("climate", integration=BETTER_THERMOSTAT_DOMAIN),
+            ): _entity_selector("climate"),
             vol.Required(
+                CONF_ROOM_DIRECT, default=defaults.get(CONF_ROOM_DIRECT, False)
+            ): bool,
+            vol.Optional(
                 CONF_ROOM_VALVES, description=_suggested(defaults, CONF_ROOM_VALVES)
             ): _entity_selector("climate", multiple=True),
             vol.Required(
@@ -423,20 +427,24 @@ def _validate_room(
     hass: HomeAssistant, user_input: dict[str, Any], rooms: list[dict[str, Any]]
 ) -> dict[str, str]:
     errors: dict[str, str] = {}
-    valves = user_input.get(CONF_ROOM_VALVES) or []
+    name = user_input[CONF_ROOM_NAME].strip()
+    if not name or any(r[CONF_ROOM_NAME].lower() == name.lower() for r in rooms):
+        errors[CONF_ROOM_NAME] = "duplicate_room"
+    climate = user_input[CONF_ROOM_CLIMATE]
+    direct = bool(user_input.get(CONF_ROOM_DIRECT, False))
+    valves = [climate] if direct else list(user_input.get(CONF_ROOM_VALVES) or [])
+    user_input[CONF_ROOM_VALVES] = valves
     if not valves:
         errors[CONF_ROOM_VALVES] = "no_valves"
     elif sum(len(r[CONF_ROOM_VALVES]) for r in rooms) + len(valves) > MAX_VALVES:
         errors["base"] = "too_many_valves"
     if any(v in r[CONF_ROOM_VALVES] for r in rooms for v in valves):
         errors[CONF_ROOM_VALVES] = "valve_in_use"
-    name = user_input[CONF_ROOM_NAME].strip()
-    if not name or any(r[CONF_ROOM_NAME].lower() == name.lower() for r in rooms):
-        errors[CONF_ROOM_NAME] = "duplicate_room"
-    climate = user_input[CONF_ROOM_CLIMATE]
     if any(r[CONF_ROOM_CLIMATE] == climate for r in rooms):
         errors[CONF_ROOM_CLIMATE] = "climate_in_use"
-    elif _platform_of(hass, climate) not in (None, BETTER_THERMOSTAT_DOMAIN):
+    elif direct and _platform_of(hass, climate) == BETTER_THERMOSTAT_DOMAIN:
+        errors[CONF_ROOM_CLIMATE] = "direct_is_better_thermostat"
+    elif not direct and _platform_of(hass, climate) not in (None, BETTER_THERMOSTAT_DOMAIN):
         errors[CONF_ROOM_CLIMATE] = "not_better_thermostat"
     return errors
 
@@ -474,6 +482,7 @@ def _build_room(
         CONF_ROOM_ID: room_id,
         CONF_ROOM_NAME: user_input[CONF_ROOM_NAME].strip(),
         CONF_ROOM_CLIMATE: user_input[CONF_ROOM_CLIMATE],
+        CONF_ROOM_DIRECT: bool(user_input.get(CONF_ROOM_DIRECT, False)),
         CONF_ROOM_VALVES: list(user_input.get(CONF_ROOM_VALVES) or []),
         CONF_ROOM_SENSOR: user_input[CONF_ROOM_SENSOR],
         CONF_ROOM_BATTERIES: list(user_input.get(CONF_ROOM_BATTERIES) or []),
