@@ -43,6 +43,7 @@ const COPY = {
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const CHART_GROUPS = ["temperature", "humidity", "boiler", "battery", "window"];
+const CHART_BUCKET_MS = 60 * 1000;
 
 function xmlEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -64,12 +65,18 @@ function normalizeHistory(histories, series) {
   const entries = Array.isArray(histories)
     ? histories.map((points, index) => [series[index]?.entity, points])
     : Object.entries(histories || {});
-  return entries.flatMap(([entity, points]) => (points || []).map((point) => ({
-    entity: point.entity_id || entity,
-    timestamp: point.last_changed || point.last_updated || point.lu,
-    state: point.state ?? point.s,
-    attributes: point.attributes || point.a || {},
-  })));
+  return entries.flatMap(([entity, points]) => (points || []).map((point) => {
+    const rawTimestamp = point.last_changed ?? point.last_updated ?? point.lu;
+    const timestamp = typeof rawTimestamp === "number" && rawTimestamp < 1e12
+      ? rawTimestamp * 1000
+      : rawTimestamp;
+    return {
+      entity: point.entity_id || entity,
+      timestamp,
+      state: point.state ?? point.s,
+      attributes: point.attributes || point.a || {},
+    };
+  }));
 }
 
 function excelDate(date) {
@@ -320,21 +327,29 @@ class AquecimentoNinjasChartExport extends HTMLElement {
           const timeSet = new Set();
           for (const row of rows) {
             if (typeof row.value !== "number") continue;
-            timeSet.add(row.timestamp.getTime());
+            const timestamp = Math.floor(row.timestamp.getTime() / CHART_BUCKET_MS) * CHART_BUCKET_MS;
+            timeSet.add(timestamp);
             if (!seriesMap.has(row.key)) {
               const label = group === "window" ? `${row.name} (${copy.window})` : row.name;
               seriesMap.set(row.key, { name: label, unit: row.unit, values: new Map() });
             }
-            seriesMap.get(row.key).values.set(row.timestamp.getTime(), row.value);
+            seriesMap.get(row.key).values.set(timestamp, row.value);
           }
           const timestamps = [...timeSet].sort((left, right) => left - right);
-          const dataSeries = [...seriesMap.entries()].map(([key, item], index) => ({
-            key,
-            name: item.name,
-            header: item.unit ? `${item.name} (${item.unit})` : item.name,
-            values: timestamps.map((timestamp) => item.values.get(timestamp) ?? null),
-            column: index + 2,
-          }));
+          const dataSeries = [...seriesMap.entries()].map(([key, item], index) => {
+            let previousValue = null;
+            const values = timestamps.map((timestamp) => {
+              if (item.values.has(timestamp)) previousValue = item.values.get(timestamp);
+              return previousValue;
+            });
+            return {
+              key,
+              name: item.name,
+              header: item.unit ? `${item.name} (${item.unit})` : item.name,
+              values,
+              column: index + 2,
+            };
+          });
           if (!dataSeries.length || !timestamps.length) {
             workbook.removeWorksheet(sheet.id);
             continue;

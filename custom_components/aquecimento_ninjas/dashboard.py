@@ -1072,6 +1072,18 @@ def _section(cards: list[Any], span: int | None = None) -> dict[str, Any]:
     return section
 
 
+def _full_width_cards(cards: list[Any]) -> list[Any]:
+    return [
+        {
+            **card,
+            "grid_options": {**card.get("grid_options", {}), "columns": 12},
+        }
+        if isinstance(card, dict) and card.get("type") != "heading"
+        else card
+        for card in cards
+    ]
+
+
 def _view(title: str, path: str, icon: str, sections: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
     return {
         "title": title,
@@ -1352,7 +1364,7 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
         ),
         _view(
             t["charts"], "charts", "mdi:chart-line",
-            [_section(summary), _section(graphs, 3)],
+            [_section(summary), _section(_full_width_cards(graphs), 4)],
         ),
     ]
 
@@ -1764,7 +1776,7 @@ def _enhanced_charts(
     c: HeatingController, ids: Ids, t: dict[str, str], cards: set[str]
 ) -> dict[str, Any]:
     summary = _section(
-        [
+        _full_width_cards([
             _heading(t["summary"], "mdi:chart-box-outline"),
             {
                 "type": "custom:mushroom-chips-card",
@@ -1781,23 +1793,25 @@ def _enhanced_charts(
                     ]
                 ),
             },
-        ],
+        ]),
         4,
     )
     current = _section(
-        [_heading(t["current"], "mdi:thermometer")]
+        _full_width_cards([_heading(t["current"], "mdi:thermometer")]
         + [
             _m_entity(r.sensor, r.name, _room_icon(i), "red")
             for i, r in enumerate(c.rooms)
-        ]
+        ]),
+        4,
     )
     balance = _section(
-        [
+        _full_width_cards([
             _heading(t["balance"], "mdi:scale-balance"),
             _m_entity(ids.spread, t["spread"], "mdi:arrow-expand-vertical", "blue"),
             _heading(t["last_reading"], "mdi:thermometer-water"),
             *_room_reading_cards(c, ids, t),
-        ]
+        ]),
+        4,
     )
 
     history: list[Any] = [
@@ -1850,5 +1864,5 @@ def _enhanced_charts(
 
     return _view(
         t["charts"], "charts", "mdi:chart-line",
-        [summary, current, balance, _section(history, 2)],
+        [summary, current, balance, _section(_full_width_cards(history), 4)],
     )

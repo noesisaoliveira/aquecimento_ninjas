@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.7 – 2026-12-03
+
+- Make all Mushroom cards and charts span the full width of the Charts view.
+- Align exported chart readings by minute, carry values forward, and interpret compact history timestamps in seconds correctly.
+
 ## 2.0.6 – 2026-12-03
 
 - Read room humidity from thermostat attributes when no separate humidity sensor is configured, and show it alongside room temperature in Beta Labs readings.
