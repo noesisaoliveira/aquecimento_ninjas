@@ -130,9 +130,15 @@ class AquecimentoNinjasBetaRoom extends HTMLElement {
     const reading = this.shadowRoot.querySelector(".room-reading");
     if (reading) {
       const unit = sensor?.attributes?.unit_of_measurement || "°C";
-      reading.textContent = sensor && !["unknown", "unavailable"].includes(sensor.state)
-        ? `${sensor.state} ${unit}`
+      const value = Number(sensor?.state);
+      const formatted = sensor && !["unknown", "unavailable"].includes(sensor.state)
+        && Number.isFinite(value)
+        ? new Intl.NumberFormat(this.hass.language || "pt-PT", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(value)
         : "--";
+      reading.textContent = formatted === "--" ? "--" : `${formatted} ${unit}`;
     }
   }
 }
@@ -476,7 +482,7 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         .circuit[data-flow="true"] .circuit-pipe{background:color-mix(in srgb,var(--heat-hot) 30%,var(--heat-line));opacity:1}
         .circuit[data-flow="true"] .circuit-pipe:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--heat-hot),transparent);animation:current 1.1s linear infinite}
         .circuit[data-wait="true"] .circuit-pipe{background:var(--heat-hot);opacity:.7}
-        .circuit-name{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:.6em;min-width:0;overflow:hidden;white-space:nowrap}.circuit-room{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700}.circuit-reading{min-width:0;color:var(--secondary-text-color);font-size:10px;font-variant-numeric:tabular-nums;text-align:right}.circuit-state{color:var(--secondary-text-color);font-size:10px;text-align:right}
+        .circuit-name{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:baseline;justify-content:start;column-gap:.6em;min-width:0;overflow:hidden;white-space:nowrap}.circuit-room{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700}.circuit-reading{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color);font-size:10px;font-variant-numeric:tabular-nums;text-align:left}.circuit-state{color:var(--secondary-text-color);font-size:10px;text-align:right}
         .boiler-reference{padding-top:6px;border-top:1px solid color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--secondary-text-color);font-size:11px;line-height:1.4}
         .boiler-control{margin-top:12px}.boiler-control.hidden{display:none}.room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
         .room{position:relative;min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--primary-text-color) 9%,transparent);border-radius:12px;background:var(--card-background-color,#fff);padding:11px 10px 10px 17px}

@@ -839,12 +839,14 @@ def build_beta_dashboard(
         room_cards.extend(deferred_groups)
         sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
         heating_view["sections"] = sections
-    maintenance_view = next(
-        (view for view in dashboard["views"] if view.get("path") == "maintenance"), None
-    )
-    if maintenance_view is not None:
-        maintenance_cards = []
-        for section in maintenance_view.get("sections", []):
+    for view_path in ("maintenance", "charts"):
+        view = next(
+            (view for view in dashboard["views"] if view.get("path") == view_path), None
+        )
+        if view is None:
+            continue
+        groups = []
+        for section in view.get("sections", []):
             section_cards = section.get("cards", [])
             heading = next(
                 (
@@ -855,20 +857,35 @@ def build_beta_dashboard(
                 None,
             )
             if heading is None:
-                maintenance_cards.extend(section_cards)
+                groups.extend(section_cards)
                 continue
             content = [card for card in section_cards if card is not heading]
+            if view_path == "charts":
+                content = [
+                    {
+                        **card,
+                        "grid_options": {
+                            **card.get("grid_options", {}),
+                            "columns": 12,
+                        },
+                    }
+                    if isinstance(card, dict)
+                    else card
+                    for card in content
+                ]
             if content:
-                maintenance_cards.append(
+                groups.append(
                     {
                         "type": "custom:aquecimento-ninjas-beta-group",
-                        "title": heading.get("heading", t["maintenance"]),
-                        "icon": heading.get("icon", "mdi:wrench"),
+                        "title": heading.get("heading", t[view_path]),
+                        "icon": heading.get(
+                            "icon", "mdi:wrench" if view_path == "maintenance" else "mdi:chart-line"
+                        ),
                         "cards": content,
                     }
                 )
-        maintenance_view["sections"] = [
-            {"type": "grid", "column_span": 4, "cards": maintenance_cards}
+        view["sections"] = [
+            {"type": "grid", "column_span": 4, "cards": groups}
         ]
     return {
         "title": t["beta_title"],

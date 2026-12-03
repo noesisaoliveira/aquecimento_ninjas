@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.9.71 – 2026-12-03
+
+- Apply the Maintenance card style to Charts groups and keep charts full-width within each group.
+- Format room temperatures to two decimal places and align circuit readings after room names.
+
 ## 1.9.9.7 – 2026-12-03
 
 - Keep the schedule editor open when selecting or creating a Schedule helper, and add confirmed deletion for storage schedules.
