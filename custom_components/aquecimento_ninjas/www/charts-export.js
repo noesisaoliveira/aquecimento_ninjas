@@ -142,7 +142,7 @@ function chartPart(spec, chartIndex, copy) {
   const is24Hours = spec.group.endsWith("24h");
   const categoryAxis = spec.categories
     ? `<c:catAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="@" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="1"/></c:catAx>`
-    : `<c:dateAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="${is24Hours ? "hh:mm" : "dd/mm"}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/><c:baseTimeUnit val="${is24Hours ? "hours" : "days"}"/><c:majorUnit val="${is24Hours ? "4" : "1"}"/><c:majorTimeUnit val="${is24Hours ? "hours" : "days"}"/></c:dateAx>`;
+    : `<c:dateAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="${is24Hours ? "hh:mm" : "dd/mm"}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/><c:baseTimeUnit val="days"/><c:majorUnit val="${is24Hours ? "0.1666667" : "1"}"/><c:majorTimeUnit val="days"/></c:dateAx>`;
   const legend = spec.series.length > 1
     ? `<c:legend><c:legendPos val="r"/><c:layout/><c:overlay val="0"/></c:legend>`
     : "";

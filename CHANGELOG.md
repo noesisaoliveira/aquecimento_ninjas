@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.11 – 2026-12-03
+
+- Fix Excel rejecting exported charts by using supported date-axis units for 24-hour chart intervals.
+
 ## 2.0.10 – 2026-12-03
 
 - Version the XLSX export resource URL and remove stale Lovelace registrations so browsers load the current chart exporter after an update.
