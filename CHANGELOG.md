@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.9.5 – 2026-12-03
+
+- Reissue version 1.9.9.4 without functional code changes.
+
 ## 1.9.9.4 – 2026-12-03
 
 - Refine Beta Labs with current room temperatures, the boiler reference temperature and selected rooms, and remove redundant heating and boiler indicators.
