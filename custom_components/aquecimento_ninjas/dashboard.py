@@ -41,7 +41,8 @@ ICON = "mdi:radiator"
 
 SCHEDULE_CARD_URL = "/aquecimento_ninjas/schedule-editor.js"
 BETA_CARD_URL = "/aquecimento_ninjas/beta-dashboard.js"
-CHART_EXPORT_URL = "/aquecimento_ninjas/charts-export.js"
+CHART_EXPORT_URL_PREFIX = "/aquecimento_ninjas/charts-export"
+CHART_EXPORT_URL = f"{CHART_EXPORT_URL_PREFIX}-v2.0.10.js"
 EXCELJS_URL = "/aquecimento_ninjas/exceljs.min.js"
 FFLATE_URL = "/aquecimento_ninjas/fflate.js"
 LEGACY_AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
@@ -313,6 +314,23 @@ async def _register_beta_card(hass: HomeAssistant) -> None:
 
 async def _register_chart_export_card(hass: HomeAssistant) -> None:
     """Serve the chart export card and its local XLSX writer."""
+    data = _lovelace_data(hass)
+    resources = data.get("resources") if isinstance(data, dict) else getattr(data, "resources", None)
+    if resources is not None and hasattr(resources, "async_delete_item"):
+        try:
+            if hasattr(resources, "async_get_info"):
+                await resources.async_get_info()
+            for item in resources.async_items():
+                url = str(item.get("url", ""))
+                if (
+                    url.startswith(CHART_EXPORT_URL_PREFIX)
+                    and url != CHART_EXPORT_URL
+                    and item.get("id")
+                ):
+                    await resources.async_delete_item(item["id"])
+        except Exception:  # noqa: BLE001 - internal Lovelace resource API may change
+            _LOGGER.debug("Could not remove stale chart export resources", exc_info=True)
+
     await _register_module_card(
         hass, CHART_EXPORT_URL, "charts-export.js", f"{DOMAIN}_chart_export_static"
     )

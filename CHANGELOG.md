@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.10 – 2026-12-03
+
+- Version the XLSX export resource URL and remove stale Lovelace registrations so browsers load the current chart exporter after an update.
+
 ## 2.0.9 – 2026-12-03
 
 - Align exported XLSX chart series and time ranges with the Beta Labs History view, including weekly statistics and daily boiler-on hours.
