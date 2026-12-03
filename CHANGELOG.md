@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.9 – 2026-12-03
+
+- Align exported XLSX chart series and time ranges with the Beta Labs History view, including weekly statistics and daily boiler-on hours.
+
 ## 2.0.8 – 2026-12-03
 
 - Make Beta Labs Charts groups span the full width of the dashboard.

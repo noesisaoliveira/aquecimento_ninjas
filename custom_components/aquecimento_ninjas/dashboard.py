@@ -1179,39 +1179,47 @@ def _room_reading_cards(
 def _chart_export_card(
     c: HeatingController, ids: Ids, t: dict[str, str]
 ) -> dict[str, Any]:
-    series: list[dict[str, str]] = []
+    series: list[dict[str, Any]] = []
 
     def add(
         entity: str | None,
         name: str,
-        group: str,
+        groups: str | list[str],
         attribute: str | None = None,
         binary_state: bool = False,
     ) -> None:
         if entity:
-            item = {"entity": entity, "name": name, "group": group}
+            item = {
+                "entity": entity,
+                "name": name,
+                "groups": groups if isinstance(groups, list) else [groups],
+            }
             if attribute:
                 item["attribute"] = attribute
             if binary_state:
                 item["binary_state"] = True
             series.append(item)
 
+    room_series = _room_chart_series(c, ids, t)
+    if ids.average:
+        room_series.append({"entity": ids.average, "name": t["average"]})
+    for item in room_series:
+        add(item["entity"], item["name"], ["rooms24h", "temperatureWeekly"])
+    for item in _room_humidity_series(c, ids):
+        add(item["entity"], item["name"], ["humidity24h", "humidityWeekly"])
+
+    if ids.boiler:
+        add(ids.boiler, t["boiler"], "boiler24h", "current_temperature")
+    add(ids.on_time, t["hours_on"], "boilerHours7d")
     for room in c.rooms:
-        add(room.sensor, room.name, "temperature")
-        add(
-            ids.target_temperature.get(room.id),
-            f"{room.name} · {t['target']}",
-            "temperature",
-        )
-        add(room.climate, room.name, "temperature", "current_temperature")
-        add(ids.humidity.get(room.id), room.name, "humidity")
         for battery in room.batteries:
-            add(battery, f"{room.name} · {t['battery_sensor']}", "battery")
-        for window in room.windows:
-            add(window, f"{room.name} · {t['window_sensor']}", "window", binary_state=True)
-    add(ids.average, t["average"], "temperature")
-    add(ids.boiler, t["boiler"], "other")
-    add(ids.on_time, t["hours_on"], "boiler")
+            add(battery, f"{room.name} · {t['battery_sensor']}", "valves7d")
+        add(
+            ids.window_open.get(room.id),
+            room.name,
+            "windows7d",
+            binary_state=True,
+        )
     return {
         "type": "custom:aquecimento-ninjas-chart-export",
         "language": c.lang,

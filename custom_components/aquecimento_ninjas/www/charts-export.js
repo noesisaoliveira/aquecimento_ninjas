@@ -10,12 +10,15 @@ const COPY = {
     value: "Value",
     unit: "Unit",
     entity: "Entity ID",
-    temperature: "Temperatures",
-    humidity: "Humidity",
-    boiler: "Boiler hours",
-    battery: "Battery (%)",
-    window: "Windows (0 closed, 1 open)",
-    other: "Other readings",
+    date: "Date",
+    rooms24h: "Room temperatures (24h)",
+    humidity24h: "Humidity (24h)",
+    boiler24h: "Boiler temperature (24h)",
+    temperatureWeekly: "Temperature weekly average",
+    humidityWeekly: "Humidity weekly average",
+    boilerHours7d: "Boiler hours (7 days)",
+    valves7d: "Valve batteries (7 days)",
+    windows7d: "Open windows (7 days)",
     charts: "Charts",
     noCharts: "No numeric chart data is available",
   },
@@ -30,19 +33,34 @@ const COPY = {
     value: "Valor",
     unit: "Unidade",
     entity: "Entidade",
-    temperature: "Temperaturas",
-    humidity: "Humidade",
-    boiler: "Caldeira (horas)",
-    battery: "Bateria (%)",
-    window: "Janelas (0 fechada, 1 aberta)",
-    other: "Outras leituras",
+    date: "Data",
+    rooms24h: "Temperaturas das divisões (24 h)",
+    humidity24h: "Humidade (24 h)",
+    boiler24h: "Temperatura da caldeira (24 h)",
+    temperatureWeekly: "Média semanal da temperatura",
+    humidityWeekly: "Média semanal da humidade",
+    boilerHours7d: "Horas da caldeira (7 dias)",
+    valves7d: "Baterias das válvulas (7 dias)",
+    windows7d: "Janelas abertas (7 dias)",
     charts: "Gráficos",
     noCharts: "Não há dados numéricos para criar gráficos",
   },
 };
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const CHART_GROUPS = ["temperature", "humidity", "boiler", "battery", "window"];
+const CHART_GROUPS = [
+  "rooms24h", "humidity24h", "boiler24h", "temperatureWeekly",
+  "humidityWeekly", "boilerHours7d", "valves7d", "windows7d",
+];
+const HISTORY_GROUPS = new Set([
+  "rooms24h", "humidity24h", "boiler24h", "valves7d", "windows7d",
+]);
+const LAST_24_HOUR_GROUPS = new Set(["rooms24h", "humidity24h", "boiler24h"]);
+const STATISTICS_GROUPS = {
+  temperatureWeekly: { period: "hour", type: "mean" },
+  humidityWeekly: { period: "hour", type: "mean" },
+  boilerHours7d: { period: "day", type: "change" },
+};
 const CHART_BUCKET_MS = 60 * 1000;
 
 function xmlEscape(value) {
@@ -89,10 +107,17 @@ function chartPart(spec, chartIndex, copy) {
   const categoryFormula = `${sheet}!$A$2:$A$${lastRow}`;
   const axisCategory = 65000 + chartIndex * 2;
   const axisValue = axisCategory + 1;
-  const colors = ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"];
-  const categoryPoints = spec.timestamps.map((timestamp, index) =>
-    `<c:pt idx="${index}"><c:v>${excelDate(timestamp).toFixed(8)}</c:v></c:pt>`
-  ).join("");
+  const colors = [
+    "2563EB", "F97316", "16A34A", "DC2626", "9333EA", "0891B2", "CA8A04",
+    "DB2777", "4F46E5", "65A30D", "EA580C", "0F766E", "C026D3",
+  ];
+  const categoryPoints = spec.timestamps.map((timestamp, index) => {
+    const value = spec.categories ? xmlEscape(spec.categories[index]) : excelDate(timestamp).toFixed(8);
+    return `<c:pt idx="${index}"><c:v>${value}</c:v></c:pt>`;
+  }).join("");
+  const categoryCache = spec.categories
+    ? `<c:cat><c:strRef><c:f>${categoryFormula}</c:f><c:strCache><c:ptCount val="${spec.timestamps.length}"/>${categoryPoints}</c:strCache></c:strRef></c:cat>`
+    : `<c:cat><c:numRef><c:f>${categoryFormula}</c:f><c:numCache><c:formatCode>dd/mm hh:mm</c:formatCode><c:ptCount val="${spec.timestamps.length}"/>${categoryPoints}</c:numCache></c:numRef></c:cat>`;
   const series = spec.series.map((item, index) => {
     const column = columnName(index + 2);
     const valueFormula = `${sheet}!$${column}$2:$${column}$${lastRow}`;
@@ -101,17 +126,35 @@ function chartPart(spec, chartIndex, copy) {
         ? `<c:pt idx="${pointIndex}"><c:v>${value}</c:v></c:pt>`
         : ""
     )).join("");
-    return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx><c:strRef><c:f>${sheet}!$${column}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${xmlEscape(item.header)}</c:v></c:pt></c:strCache></c:strRef></c:tx><c:spPr><a:ln w="28575"><a:solidFill><a:schemeClr val="${colors[index % colors.length]}"/></a:solidFill></a:ln></c:spPr><c:marker><c:symbol val="none"/></c:marker><c:cat><c:numRef><c:f>${categoryFormula}</c:f><c:numCache><c:formatCode>yyyy-mm-dd hh:mm:ss</c:formatCode><c:ptCount val="${spec.timestamps.length}"/>${categoryPoints}</c:numCache></c:numRef></c:cat><c:val><c:numRef><c:f>${valueFormula}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${spec.timestamps.length}"/>${values}</c:numCache></c:numRef></c:val><c:smooth val="0"/></c:ser>`;
+    const color = colors[index % colors.length];
+    const seriesStyle = spec.chartType === "column"
+      ? `<c:spPr><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>`
+      : `<c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:ln></c:spPr>`;
+    const lineOptions = spec.chartType === "column"
+      ? ""
+      : '<c:marker><c:symbol val="none"/></c:marker>';
+    const lineSmoothing = spec.chartType === "column" ? "" : '<c:smooth val="0"/>';
+    return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx><c:strRef><c:f>${sheet}!$${column}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${xmlEscape(item.header)}</c:v></c:pt></c:strCache></c:strRef></c:tx>${seriesStyle}${lineOptions}${categoryCache}<c:val><c:numRef><c:f>${valueFormula}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${spec.timestamps.length}"/>${values}</c:numCache></c:numRef></c:val>${lineSmoothing}</c:ser>`;
   }).join("");
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:date1904 val="0"/><c:lang val="en-US"/><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="en-US" sz="1600" b="1"/><a:t>${xmlEscape(copy[spec.group])}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:plotArea><c:layout/><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${series}<c:axId val="${axisCategory}"/><c:axId val="${axisValue}"/></c:lineChart><c:dateAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:axPos val="b"/><c:majorUnit val="1"/><c:majorTimeUnit val="days"/><c:numFmt formatCode="dd/mm hh:mm" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/></c:dateAx><c:valAx><c:axId val="${axisValue}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="General" sourceLinked="1"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisCategory}"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:layout/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/><c:showDLblsOverMax val="0"/></c:chart></c:chartSpace>`;
+  const chartType = spec.chartType === "column"
+    ? `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${series}<c:gapWidth val="55"/><c:axId val="${axisCategory}"/><c:axId val="${axisValue}"/></c:barChart>`
+    : `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${series}<c:axId val="${axisCategory}"/><c:axId val="${axisValue}"/></c:lineChart>`;
+  const is24Hours = spec.group.endsWith("24h");
+  const categoryAxis = spec.categories
+    ? `<c:catAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="@" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="1"/></c:catAx>`
+    : `<c:dateAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="${is24Hours ? "hh:mm" : "dd/mm"}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/><c:baseTimeUnit val="${is24Hours ? "hours" : "days"}"/><c:majorUnit val="${is24Hours ? "4" : "1"}"/><c:majorTimeUnit val="${is24Hours ? "hours" : "days"}"/></c:dateAx>`;
+  const legend = spec.series.length > 1
+    ? `<c:legend><c:legendPos val="r"/><c:layout/><c:overlay val="0"/></c:legend>`
+    : "";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:date1904 val="0"/><c:lang val="en-US"/><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="en-US" sz="1400" b="1"/><a:t>${xmlEscape(copy[spec.group])}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:plotArea><c:layout/>${chartType}${categoryAxis}<c:valAx><c:axId val="${axisValue}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="D9E1E8"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="0.0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisCategory}"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx></c:plotArea>${legend}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/><c:showDLblsOverMax val="0"/></c:chart></c:chartSpace>`;
 }
 
 function drawingPart(chartSpecs) {
   const anchors = chartSpecs.map((_, index) => {
-    const startRow = 2 + index * 18;
-    const endRow = startRow + 16;
+    const startRow = 2 + index * 24;
+    const endRow = startRow + 22;
     const relId = `rId${index + 1}`;
-    return `<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${startRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${endRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${index + 2}" name="Chart ${index + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="${relId}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
+    return `<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${startRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>14</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${endRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${index + 2}" name="Chart ${index + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="${relId}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
   }).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">${anchors}</xdr:wsDr>`;
 }
@@ -267,10 +310,7 @@ class AquecimentoNinjasChartExport extends HTMLElement {
       });
 
       const byEntity = new Map(series.map((item) => [item.entity, item]));
-      const groups = new Map([
-        ["temperature", []], ["humidity", []], ["boiler", []],
-        ["battery", []], ["window", []], ["other", []],
-      ]);
+      const groups = new Map(CHART_GROUPS.map((group) => [group, []]));
       for (const point of normalizeHistory(histories, series)) {
         const item = byEntity.get(point.entity);
         if (!item) continue;
@@ -286,15 +326,50 @@ class AquecimentoNinjasChartExport extends HTMLElement {
             ? numericValue
             : String(raw);
         if (value == null) continue;
-        const group = groups.has(item.group) ? item.group : "other";
-        groups.get(group).push({
-          timestamp,
-          key: `${item.entity}|${item.attribute || ""}`,
-          name: item.name,
-          value,
-          unit: point.attributes.unit_of_measurement || "",
-          entity: item.entity,
+        for (const group of item.groups || (item.group ? [item.group] : [])) {
+          if (!HISTORY_GROUPS.has(group)) continue;
+          const groupStart = LAST_24_HOUR_GROUPS.has(group)
+            ? end.getTime() - 24 * 60 * 60 * 1000
+            : start.getTime();
+          if (timestamp.getTime() < groupStart) continue;
+          groups.get(group).push({
+            timestamp,
+            key: `${item.entity}|${item.attribute || ""}`,
+            name: item.name,
+            value,
+            unit: point.attributes.unit_of_measurement || "",
+            entity: item.entity,
+          });
+        }
+      }
+
+      for (const [group, statistic] of Object.entries(STATISTICS_GROUPS)) {
+        const groupSeries = series.filter((item) => (item.groups || []).includes(group));
+        if (!groupSeries.length) continue;
+        const statisticIds = [...new Set(groupSeries.map((item) => item.entity))];
+        const statistics = await this._hass.callWS({
+          type: "recorder/statistics_during_period",
+          start_time: start.toISOString(),
+          end_time: end.toISOString(),
+          statistic_ids: statisticIds,
+          period: statistic.period,
+          types: [statistic.type],
         });
+        for (const item of groupSeries) {
+          for (const point of statistics[item.entity] || []) {
+            const timestamp = new Date(point.start);
+            const value = point[statistic.type];
+            if (Number.isNaN(timestamp.getTime()) || typeof value !== "number") continue;
+            groups.get(group).push({
+              timestamp,
+              key: `${item.entity}|${item.attribute || ""}`,
+              name: item.name,
+              value,
+              unit: this._hass.states?.[item.entity]?.attributes?.unit_of_measurement || "",
+              entity: item.entity,
+            });
+          }
+        }
       }
 
       const total = [...groups.values()].reduce((count, rows) => count + rows.length, 0);
@@ -308,75 +383,78 @@ class AquecimentoNinjasChartExport extends HTMLElement {
       workbook.creator = "Ninjas Aquecimento";
       workbook.created = end;
       const chartSpecs = [];
-      for (const group of [...CHART_GROUPS, "other"]) {
-        const rows = groups.get(group);
+      for (const group of CHART_GROUPS) {
+        const groupStart = LAST_24_HOUR_GROUPS.has(group)
+          ? end.getTime() - 24 * 60 * 60 * 1000
+          : start.getTime();
+        const rows = STATISTICS_GROUPS[group]
+          ? groups.get(group)
+          : groups.get(group).filter((row) => row.timestamp.getTime() >= groupStart);
         if (!rows.length) continue;
         rows.sort((left, right) => left.timestamp - right.timestamp);
         const sheet = workbook.addWorksheet(copy[group]);
-        if (group === "other") {
-          sheet.columns = [
-            { header: copy.time, key: "timestamp", width: 22 },
-            { header: copy.series, key: "name", width: 26 },
-            { header: copy.value, key: "value", width: 16 },
-            { header: copy.unit, key: "unit", width: 12 },
-            { header: copy.entity, key: "entity", width: 40 },
-          ];
-          sheet.addRows(rows);
-        } else {
-          const seriesMap = new Map();
-          const timeSet = new Set();
-          for (const row of rows) {
-            if (typeof row.value !== "number") continue;
-            const timestamp = Math.floor(row.timestamp.getTime() / CHART_BUCKET_MS) * CHART_BUCKET_MS;
-            timeSet.add(timestamp);
-            if (!seriesMap.has(row.key)) {
-              const label = group === "window" ? `${row.name} (${copy.window})` : row.name;
-              seriesMap.set(row.key, { name: label, unit: row.unit, values: new Map() });
-            }
-            seriesMap.get(row.key).values.set(timestamp, row.value);
+        const seriesMap = new Map();
+        const timeSet = new Set();
+        for (const row of rows) {
+          if (typeof row.value !== "number") continue;
+          const timestamp = STATISTICS_GROUPS[group]
+            ? row.timestamp.getTime()
+            : Math.floor(row.timestamp.getTime() / CHART_BUCKET_MS) * CHART_BUCKET_MS;
+          timeSet.add(timestamp);
+          if (!seriesMap.has(row.key)) {
+            seriesMap.set(row.key, { name: row.name, unit: row.unit, values: new Map() });
           }
-          const timestamps = [...timeSet].sort((left, right) => left - right);
-          const dataSeries = [...seriesMap.entries()].map(([key, item], index) => {
-            let previousValue = null;
-            const values = timestamps.map((timestamp) => {
-              if (item.values.has(timestamp)) previousValue = item.values.get(timestamp);
-              return previousValue;
-            });
-            return {
-              key,
-              name: item.name,
-              header: item.unit ? `${item.name} (${item.unit})` : item.name,
-              values,
-              column: index + 2,
-            };
-          });
-          if (!dataSeries.length || !timestamps.length) {
-            workbook.removeWorksheet(sheet.id);
-            continue;
-          }
-          sheet.columns = [
-            { header: copy.time, key: "timestamp", width: 22 },
-            ...dataSeries.map((item, index) => ({
-              header: item.header,
-              key: `series${index + 1}`,
-              width: 22,
-            })),
-          ];
-          sheet.addRows(timestamps.map((timestamp, rowIndex) => {
-            const row = { timestamp: new Date(timestamp) };
-            dataSeries.forEach((item, index) => {
-              row[`series${index + 1}`] = item.values[rowIndex];
-            });
-            return row;
-          }));
-          chartSpecs.push({
-            group,
-            sheetName: sheet.name,
-            timestamps: timestamps.map((timestamp) => new Date(timestamp)),
-            series: dataSeries,
-          });
+          seriesMap.get(row.key).values.set(timestamp, row.value);
         }
-        sheet.getColumn(1).numFmt = "yyyy-mm-dd hh:mm:ss";
+        const timestamps = [...timeSet].sort((left, right) => left - right);
+        const dataSeries = [...seriesMap.entries()].map(([key, item], index) => {
+          let previousValue = null;
+          const values = timestamps.map((timestamp) => {
+            if (item.values.has(timestamp)) previousValue = item.values.get(timestamp);
+            return HISTORY_GROUPS.has(group) ? previousValue : item.values.get(timestamp) ?? null;
+          });
+          return {
+            key,
+            name: item.name,
+            header: item.unit ? `${item.name} (${item.unit})` : item.name,
+            values,
+            column: index + 2,
+          };
+        });
+        if (!dataSeries.length || !timestamps.length) {
+          workbook.removeWorksheet(sheet.id);
+          continue;
+        }
+
+        const categories = group === "boilerHours7d"
+          ? timestamps.map((timestamp) => {
+            const date = new Date(timestamp);
+            return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
+          })
+          : null;
+        sheet.columns = [
+          { header: categories ? copy.date : copy.time, key: "timestamp", width: categories ? 14 : 22 },
+          ...dataSeries.map((item, index) => ({
+            header: item.header,
+            key: `series${index + 1}`,
+            width: 22,
+          })),
+        ];
+        sheet.addRows(timestamps.map((timestamp, rowIndex) => {
+          const row = { timestamp: categories ? categories[rowIndex] : new Date(timestamp) };
+          dataSeries.forEach((item, index) => {
+            row[`series${index + 1}`] = item.values[rowIndex];
+          });
+          return row;
+        }));
+        sheet.getColumn(1).numFmt = categories ? "@" : "yyyy-mm-dd hh:mm:ss";
+        chartSpecs.push({
+          group,
+          sheetName: sheet.name,
+          timestamps: timestamps.map((timestamp) => new Date(timestamp)),
+          series: dataSeries,
+          ...(categories ? { categories, chartType: "column" } : {}),
+        });
         sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
         sheet.getRow(1).fill = {
           type: "pattern",
