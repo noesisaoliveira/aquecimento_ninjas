@@ -18,6 +18,7 @@
         "data": {
           "boiler_climate": "Termóstato existente da caldeira",
           "boiler_switch": "Interruptor da caldeira (relé)",
+          "pump_overrun_protection": "PumpOverrun Protection",
           "cold_tolerance": "Tolerância a frio",
           "hot_tolerance": "Tolerância a quente",
           "min_cycle": "Duração mínima do ciclo",
@@ -27,6 +28,7 @@
         "data_description": {
           "boiler_climate": "Entidade climate que liga a caldeira. Define o sensor alvo dela como o sensor 'Temperatura de referência' desta integração.",
           "boiler_switch": "Interruptor que liga a caldeira. Opcional com termóstato existente (usado nas estatísticas).",
+          "pump_overrun_protection": "Desliga a caldeira 0,1 °C antes do objetivo para manter as válvulas dos radiadores abertas e aproveitar o calor residual. Com um termóstato existente, a integração reduz em 0,1 °C o objetivo que lhe envia.",
           "cold_tolerance": "A caldeira liga quando a temperatura de referência está este valor abaixo do objetivo.",
           "hot_tolerance": "A caldeira desliga quando a temperatura de referência está este valor acima do objetivo.",
           "min_cycle": "Tempo mínimo que a caldeira fica ligada ou desligada. Recomendado: 5 minutos.",
@@ -174,6 +176,7 @@
         "data": {
           "boiler_climate": "Termóstato existente da caldeira",
           "boiler_switch": "Interruptor da caldeira (relé)",
+          "pump_overrun_protection": "PumpOverrun Protection",
           "cold_tolerance": "Tolerância a frio",
           "hot_tolerance": "Tolerância a quente",
           "min_cycle": "Duração mínima do ciclo",
@@ -181,6 +184,7 @@
           "emergency_hours": "Duração máxima da emergência"
         },
         "data_description": {
+          "pump_overrun_protection": "Desliga a caldeira 0,1 °C antes do objetivo para manter as válvulas dos radiadores abertas e aproveitar o calor residual. Com um termóstato existente, a integração reduz em 0,1 °C o objetivo que lhe envia.",
           "emergency_pin": "PIN numérico (4 a 8 dígitos) pedido antes de o botão de emergência do painel Manutenção ligar a caldeira, ignorando todos os sensores. Vazio = botão desativado.",
           "emergency_hours": "A caldeira é desligada automaticamente passado este tempo."
         }

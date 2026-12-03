@@ -37,6 +37,7 @@ from .const import (
     CONF_BOILER_CLIMATE,
     CONF_BOILER_MODE,
     CONF_BOILER_SWITCH,
+    CONF_PUMP_OVERRUN_PROTECTION,
     CONF_COLD_TOLERANCE,
     CONF_CREATE_DASHBOARD,
     CONF_DASHBOARD_STYLE,
@@ -174,6 +175,10 @@ def _user_schema(defaults: dict[str, Any]) -> vol.Schema:
 def _boiler_schema(mode: str, defaults: dict[str, Any]) -> vol.Schema:
     switch_selector = _entity_selector(["switch", "input_boolean"])
     emergency = {
+        vol.Required(
+            CONF_PUMP_OVERRUN_PROTECTION,
+            default=defaults.get(CONF_PUMP_OVERRUN_PROTECTION, False),
+        ): bool,
         vol.Optional(
             CONF_EMERGENCY_PIN, description=_suggested(defaults, CONF_EMERGENCY_PIN)
         ): selector.TextSelector(

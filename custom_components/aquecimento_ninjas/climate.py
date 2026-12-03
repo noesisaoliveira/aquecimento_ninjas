@@ -27,12 +27,14 @@ from .const import (
     CONF_COLD_TOLERANCE,
     CONF_HOT_TOLERANCE,
     CONF_MIN_CYCLE,
+    CONF_PUMP_OVERRUN_PROTECTION,
     DEFAULT_BOILER_TARGET,
     DEFAULT_COLD_TOLERANCE,
     DEFAULT_HOT_TOLERANCE,
     DEFAULT_MIN_CYCLE,
     MAX_TEMP,
     MIN_TEMP,
+    PUMP_OVERRUN_OFFSET,
 )
 from .controller import HeatingController
 from .entity import AquecimentoEntity
@@ -71,6 +73,7 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
         cfg = controller.config
         self._cold = float(cfg.get(CONF_COLD_TOLERANCE, DEFAULT_COLD_TOLERANCE))
         self._hot = float(cfg.get(CONF_HOT_TOLERANCE, DEFAULT_HOT_TOLERANCE))
+        self._pump_overrun_protection = bool(cfg.get(CONF_PUMP_OVERRUN_PROTECTION, False))
         self._min_cycle = timedelta(minutes=float(cfg.get(CONF_MIN_CYCLE, DEFAULT_MIN_CYCLE)))
         self._attr_hvac_mode = HVACMode.HEAT
         self._attr_target_temperature = DEFAULT_BOILER_TARGET
@@ -196,7 +199,12 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
             return
         if target is None:
             return
-        if heater_on and current >= target + self._hot:
+        stop_target = (
+            target - PUMP_OVERRUN_OFFSET
+            if self._pump_overrun_protection
+            else target + self._hot
+        )
+        if heater_on and current >= stop_target:
             if self._cycle_elapsed():
                 await self._switch(False)
         elif not heater_on and current <= target - self._cold:

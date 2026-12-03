@@ -52,6 +52,7 @@ from .const import (
     CONF_BOILER_CLIMATE,
     CONF_BOILER_MODE,
     CONF_BOILER_SWITCH,
+    CONF_PUMP_OVERRUN_PROTECTION,
     CONF_EMERGENCY_HOURS,
     CONF_EMERGENCY_PIN,
     CONF_ENABLE_AWAY_TARGET,
@@ -116,6 +117,7 @@ from .const import (
     SCHEDULE_ACTION_HEATING,
     NOT_HEATING_DELTA,
     NOT_HEATING_HOURS,
+    PUMP_OVERRUN_OFFSET,
     SENSOR_STALE_HOURS,
     SIGNAL_BOOST,
     SIGNAL_DIAGNOSTICS,
@@ -860,6 +862,8 @@ class HeatingController:
             if self.boiler_entity.target_temperature != target:
                 await self.boiler_entity.async_set_temperature(temperature=target)
             return
+        if self.config.get(CONF_PUMP_OVERRUN_PROTECTION, False):
+            target = round(target - PUMP_OVERRUN_OFFSET, 1)
         climate = self.boiler_climate_id
         state = self.hass.states.get(climate) if climate else None
         if (

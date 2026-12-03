@@ -18,6 +18,7 @@
         "data": {
           "boiler_climate": "Existing boiler thermostat",
           "boiler_switch": "Boiler switch (relay)",
+          "pump_overrun_protection": "PumpOverrun Protection",
           "cold_tolerance": "Cold tolerance",
           "hot_tolerance": "Hot tolerance",
           "min_cycle": "Minimum cycle duration",
@@ -27,6 +28,7 @@
         "data_description": {
           "boiler_climate": "Climate entity that fires the boiler. Set its target sensor to the 'Reference temperature' sensor of this integration.",
           "boiler_switch": "Switch that turns the boiler on. Optional for an existing thermostat (used for the statistics).",
+          "pump_overrun_protection": "Turn the boiler off 0.1 °C before its target so radiator valves can remain open and residual heat can circulate. For an existing boiler thermostat, the integration lowers the target it sends by 0.1 °C.",
           "cold_tolerance": "Boiler turns on when the reference temperature is this much below the target.",
           "hot_tolerance": "Boiler turns off when the reference temperature is this much above the target.",
           "min_cycle": "Minimum time the boiler stays on or off. 5 minutes is recommended.",
@@ -174,6 +176,7 @@
         "data": {
           "boiler_climate": "Existing boiler thermostat",
           "boiler_switch": "Boiler switch (relay)",
+          "pump_overrun_protection": "PumpOverrun Protection",
           "cold_tolerance": "Cold tolerance",
           "hot_tolerance": "Hot tolerance",
           "min_cycle": "Minimum cycle duration",
@@ -181,6 +184,7 @@
           "emergency_hours": "Emergency maximum duration"
         },
         "data_description": {
+          "pump_overrun_protection": "Turn the boiler off 0.1 °C before its target so radiator valves can remain open and residual heat can circulate. For an existing boiler thermostat, the integration lowers the target it sends by 0.1 °C.",
           "emergency_pin": "Numeric PIN (4 to 8 digits) asked before the emergency button in the Maintenance panel turns the boiler on, ignoring all sensors. Empty = button disabled.",
           "emergency_hours": "The boiler is turned off automatically after this time."
         }

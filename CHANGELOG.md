@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.14 – 2026-12-03
+
+- Add optional PumpOverrun Protection to stop the boiler 0.1 °C before its target.
+
 ## 2.0.13 – 2026-12-03
 
 - Match exported charts more closely to Home Assistant History with its colors, dark plot, stepped lines, temperature scale, two-hour ticks, and titles.
