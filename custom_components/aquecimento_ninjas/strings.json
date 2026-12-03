@@ -112,25 +112,24 @@
       "schedule": {
         "title": "Schedule",
         "data": {
-          "scheduler_type": "Schedule type",
-          "schedule_entity": "Schedule entity",
           "schedule_action": "Schedule action"
         },
         "data_description": {
-          "schedule_entity": "Select an existing Schedule helper.",
-          "schedule_action": "Only applies to Schedule entity. Choose whether its active/inactive state selects Comfort/Eco or turns the master heating switch on/off."
+          "schedule_action": "Choose whether active schedule blocks select Comfort/Eco or turn the master heating switch on/off."
         }
       },
       "dashboard": {
         "title": "Dashboard",
-        "description": "Creates a dashboard with the views Heating and Charts.",
+        "description": "Creates the regular heating dashboard; Beta Labs adds a separate experimental dashboard.",
         "data": {
           "create_dashboard": "Create dashboard",
+          "beta_labs": "Beta Labs (experimental neumorphic dashboard)",
           "dashboard_title": "Dashboard title",
           "dashboard_style": "Dashboard style"
         },
         "data_description": {
-          "dashboard_style": "Enhanced uses Mushroom cards (and ApexCharts, mini-graph and Scheduler cards when installed). Automatic picks Enhanced when Mushroom is installed."
+          "beta_labs": "Creates a separate neumorphic dashboard with the same heating controls. Uncheck to remove only the Beta Labs dashboard.",
+          "dashboard_style": "Enhanced uses Mushroom cards (and ApexCharts and mini-graph when installed). Automatic picks Enhanced when Mushroom is installed."
         }
       }
     },
@@ -160,6 +159,7 @@
           "automation": "Automation behavior",
           "windows": "Window behavior",
           "schedule": "Schedule",
+          "delete_schedules": "Delete all Scheduler schedules",
           "boiler": "Boiler",
           "rooms": "Rooms",
           "dashboard": "Dashboard"
@@ -241,17 +241,30 @@
       "schedule": {
         "title": "Schedule",
         "data": {
-          "scheduler_type": "Schedule type",
-          "schedule_entity": "Schedule entity"
+          "schedule_action": "Schedule action"
+        },
+        "data_description": {
+          "schedule_action": "Choose whether active schedule blocks select Comfort/Eco or turn the master heating switch on/off."
+        }
+      },
+      "delete_schedules": {
+        "title": "Delete all Scheduler schedules",
+        "description": "Found {count} schedules created by the Scheduler integration. This permanently deletes all of them.",
+        "data": {
+          "confirm_delete": "I understand and want to delete all schedules"
         }
       },
       "dashboard": {
         "title": "Dashboard",
         "data": {
           "create_dashboard": "Create dashboard",
+          "beta_labs": "Beta Labs (experimental neumorphic dashboard)",
           "dashboard_title": "Dashboard title",
           "dashboard_style": "Dashboard style",
           "regenerate_dashboard": "Recreate the dashboard now (overwrites manual edits)"
+        },
+        "data_description": {
+          "beta_labs": "Creates a separate neumorphic dashboard with the same heating controls. Uncheck to remove only the Beta Labs dashboard."
         }
       }
     },
@@ -266,6 +279,13 @@
       "notify_not_found": "Notification service not found.",
       "invalid_pin": "The PIN must be 4 to 8 digits.",
       "direct_is_better_thermostat": "For direct control, select the Zigbee2MQTT TRV climate, not its Better Thermostat climate."
+    },
+    "abort": {
+      "scheduler_not_loaded": "The Scheduler integration or its remove service is not loaded.",
+      "no_schedules_found": "No Scheduler schedules were found.",
+      "delete_cancelled": "No schedules were deleted.",
+      "schedules_removed": "Deleted {removed} Scheduler schedules.",
+      "schedules_remove_partial": "Deleted {removed} schedules; {failed} could not be deleted."
     }
   },
   "selector": {
@@ -286,12 +306,6 @@
         "auto": "Automatic",
         "enhanced": "Enhanced (Mushroom cards)",
         "standard": "Standard (built-in cards only)"
-      }
-    },
-    "scheduler_type": {
-      "options": {
-        "scheduler_card": "Scheduler card (current)",
-        "schedule_entity": "Schedule entity (on = Comfort, off = Eco)"
       }
     }
   },

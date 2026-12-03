@@ -5,20 +5,29 @@ from __future__ import annotations
 import importlib
 import logging
 
+from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import entity_registry as er
+import voluptuous as vol
 
 from .const import (
+    CONF_BETA_LABS,
     CONF_CREATE_DASHBOARD,
     CONF_REGENERATE_DASHBOARD,
+    CONF_SCHEDULE_ENTITY,
+    CONF_SCHEDULER_TYPE,
     DOMAIN,
     PLATFORMS,
+    SCHEDULER_ENTITY,
 )
 from .controller import HeatingController
 from .dashboard import (
+    async_remove_beta_dashboard,
     async_remove_dashboard,
+    async_setup_beta_dashboard,
     async_setup_dashboard,
+    async_unload_beta_dashboard,
     async_unload_dashboard,
 )
 
@@ -48,6 +57,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
 
     controller = HeatingController(hass, entry)
     entry.runtime_data = controller
+    if not hass.data.get(f"{DOMAIN}_schedule_ws_registered"):
+        websocket_api.async_register_command(hass, websocket_get_schedule)
+        websocket_api.async_register_command(hass, websocket_select_schedule)
+        hass.data[f"{DOMAIN}_schedule_ws_registered"] = True
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _remove_stale_entities(hass, entry, controller)
@@ -57,9 +70,55 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
 
     if controller.config.get(CONF_CREATE_DASHBOARD, True):
         await async_setup_dashboard(hass, entry, force=force_dashboard)
+    if controller.config.get(CONF_BETA_LABS, False):
+        await async_setup_beta_dashboard(hass, entry, force=force_dashboard)
+    else:
+        await async_remove_beta_dashboard(hass)
 
     _async_register_services(hass)
     return True
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/schedule/get"})
+@websocket_api.async_response
+async def websocket_get_schedule(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Return the schedule helper currently used by the integration."""
+    entries = hass.config_entries.async_entries(DOMAIN)
+    config = {**entries[0].data, **entries[0].options} if entries else {}
+    connection.send_result(msg["id"], {"entity_id": config.get(CONF_SCHEDULE_ENTITY, "")})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/schedule/select",
+        vol.Required("entity_id"): str,
+    }
+)
+@websocket_api.async_response
+async def websocket_select_schedule(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Select a native Schedule helper for heating control."""
+    entity_id = msg["entity_id"]
+    registry_entry = er.async_get(hass).async_get(entity_id)
+    if (
+        not entity_id.startswith("schedule.")
+        or hass.states.get(entity_id) is None
+        or registry_entry is None
+        or registry_entry.platform != "schedule"
+    ):
+        connection.send_error(msg["id"], "invalid_entity", "Select an existing Schedule helper")
+        return
+
+    entries = hass.config_entries.async_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_found", "Aquecimento Ninjas is not configured")
+        return
+
+    entry = entries[0]
+    options = dict(entry.options)
+    options.update({CONF_SCHEDULE_ENTITY: entity_id, CONF_SCHEDULER_TYPE: SCHEDULER_ENTITY})
+    hass.config_entries.async_update_entry(entry, options=options)
+    connection.send_result(msg["id"], {"success": True})
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
@@ -68,12 +127,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry)
     if unloaded:
         entry.runtime_data.async_stop()
         async_unload_dashboard(hass)
+        async_unload_beta_dashboard(hass)
     return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> None:
     """Delete the generated dashboard when the integration is removed."""
     await async_remove_dashboard(hass)
+    await async_remove_beta_dashboard(hass)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> None:
@@ -109,6 +170,8 @@ def _async_register_services(hass: HomeAssistant) -> None:
     async def _create_dashboard(call: ServiceCall) -> None:
         for entry in _loaded():
             await async_setup_dashboard(hass, entry, force=True)
+            if entry.runtime_data.config.get(CONF_BETA_LABS, False):
+                await async_setup_beta_dashboard(hass, entry, force=True)
 
     async def _start_boost(call: ServiceCall) -> None:
         for entry in _loaded():

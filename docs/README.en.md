@@ -25,14 +25,15 @@ Up to **5 radiator valves (TRVs)**, a setup wizard, and an automatically created
 - **Diagnostics** – "room not heating", "sensor problem", failed command count and diagnostics download. In the Maintenance panel, per room: the requested target and why, the sensor reading, the thermostat state, the last command sent and the last report from each valve.
 - **Notifications** – open windows, low batteries, sensor problems and rooms not heating.
 - **Statistics** – average, minimum, maximum, spread between rooms, boiler hours/cycles today.
-- **Dashboard** – views *Heating* and *Charts* created automatically.
+- **Dashboard** – *Heating*, *Schedule*, *Maintenance* and *Charts* (Enhanced), or *Heating*, *Schedule* and *Charts* (Standard).
+- **Beta Labs** – an optional separate dashboard with neumorphic navigation and surfaces, reusing the regular dashboard's views and controls.
 - Portuguese and English.
 
 ## Requirements
 
 | Requirement | Notes |
 |---|---|
-| Home Assistant 2025.1 or newer | |
+| Home Assistant 2026.5 or newer | Required to create and edit Schedule helpers in the weekly editor |
 | [HACS](https://hacs.xyz) | To install this integration and Better Thermostat |
 | **Better Thermostat** (required) | One Better Thermostat per room |
 | Radiator valves (TRVs) | Max 5 in total, any brand supported by Better Thermostat |
@@ -48,10 +49,6 @@ Without these the integration works normally and creates the Standard dashboard 
 | [Mushroom](https://github.com/piitaya/lovelace-mushroom) | Whole Enhanced layout | Standard dashboard is used |
 | [ApexCharts card](https://github.com/RomRider/apexcharts-card) | Room temperature chart | Chart is skipped |
 | [mini-graph-card](https://github.com/kalkih/mini-graph-card) | Room sensors chart | Built-in history graph is used |
-| [Scheduler card](https://github.com/nielsfaber/scheduler-card) **+** [Scheduler component](https://github.com/nielsfaber/scheduler-component) (integration) | *Schedule* view (Comfort/Eco by time) | View is hidden |
-
-Install: **HACS → search the name → Download**, then reload the browser (Ctrl+F5). The Scheduler component also needs
-*Settings → Devices & services → Add integration → Scheduler* and a restart.
 Install the cards **before** creating the dashboard, or recreate it afterwards (*Configure → Dashboard → Recreate*).
 
 ## 1. Install Better Thermostat (required)
@@ -113,8 +110,8 @@ Then: *Developer tools → Check configuration* → **restart** → in *Settings
 | 4. Presence | People for away mode, delay, notification service (`notify.mobile_app_…`), window/battery notifications |
 | 5. Automations | Enable/disable Comfort/Eco apply, valve sync, presence, away temperature and master switch; set a maximum heating runtime and adjust verification settings; "Slow temperature sensors" for sensors that only report when the temperature changes (failure after 8 h without readings instead of 3 h) |
 | 6. Windows | Enable/disable pausing and adjust debounce, temperature drop and pause duration |
-| 7. Schedule | Keep the current Scheduler card or select an existing Schedule entity |
-| 8. Dashboard | Create dashboard, its title and style (Automatic / Enhanced / Standard) |
+| 7. Schedule | Choose whether active blocks mean Comfort/Eco or turn heating on/off |
+| 8. Dashboard | Create dashboard, its title and style (Automatic / Enhanced / Standard), and optionally enable Beta Labs |
 
 Change anything later in **Settings → Devices & services → Aquecimento Ninjas → Configure**.
 
@@ -132,16 +129,11 @@ These options replace the controls from the YAML `aquecimento_*` automations:
 
 The default low-battery threshold is **20%**. In **Presence and notifications**, you can also turn off window, sensor-failure or not-heating alerts independently without disabling heating control.
 
-In **Schedule**, choose *Scheduler card (current)* or *Schedule entity*. To use Home Assistant's schedule editor:
+In the dashboard's **Schedule** view, an administrator can create a Schedule helper, select an existing one, or rename the selected helper. Drag on a day row to create a block, drag a block to move it, and use its edges to resize it; the time fields are also editable. Blocks cannot overlap or cross midnight. The selected helper controls the integration: active blocks select **Comfort** (outside them is **Eco**) or turn heating on, depending on the action chosen in **Configure → Schedule**. The editor requires Home Assistant 2026.5 or later. YAML Schedule helpers are shown read-only. On upgrade, the integration replaces legacy schedule cards in the **Schedule** view while preserving the dashboard's other views and cards.
 
-1. Go to **Settings → Devices & services → Helpers**.
-2. Select **Create helper → Schedule**.
-3. Name the schedule, for example *Central Heating Schedule*.
-4. In the weekly grid, drag across the days and times when you want **Comfort** heating. You can add multiple blocks and select a block to edit it.
-5. Select **Create**. Blocks cannot overlap on the same day or cross midnight; for an overnight period, create two touching blocks on consecutive days.
-6. Return to **Settings → Devices & services → Aquecimento Ninjas → Configure → Schedule**, choose *Schedule entity*, select the helper, and choose its action: **Comfort/Eco** or **turn heating on/off**. For on/off, active turns on the master switch and inactive turns it off. With the *Scheduler card*, you can schedule both the mode and master switch directly.
+Schedules made with the legacy Scheduler integration are not converted or deleted automatically. Recreate them in the weekly editor; the old schedules remain until removed using the option below.
 
-With the Comfort/Eco action, an active Schedule selects **Comfort** and an inactive Schedule selects **Eco**. The dashboard's Schedule view shows the selected entity. Edit its time blocks later in **Helpers**.
+To delete all schedules created by the Scheduler integration, go to **Settings → Devices & services → Aquecimento Ninjas → Configure → Delete all Scheduler schedules**. The integration shows how many it found and asks for confirmation before permanently removing them.
 
 **Maximum heating runtime:** in **Automation behavior**, set *Maximum heating runtime* (default `0`, disabled). For example, `2` turns off the master heating switch after two continuous hours. With *Notify 10 minutes before automatic shutdown* enabled and a notification service configured, you receive a warning before shutdown. The limit and warning state survive Home Assistant restarts.
 
@@ -231,13 +223,13 @@ Created at `/aquecimento-ninjas`. Two styles (*Configure → Dashboard → Style
 
 | Style | Views | Needs |
 |---|---|---|
-| **Enhanced** | Heating (with Boost), Schedule\*, Maintenance, Charts | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Optional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card), [Scheduler card](https://github.com/nielsfaber/scheduler-card) + Scheduler component |
-| **Standard** | Heating, Charts | Nothing (built-in cards) |
+| **Enhanced** | Heating (with Boost), Schedule, Maintenance, Charts | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Optional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card) |
+| **Standard** | Heating, Schedule, Charts | Nothing (built-in cards) |
 | **Automatic** (default) | Enhanced when Mushroom is installed, otherwise Standard | |
-
-\* With *Scheduler card*, this view appears only when the card and Scheduler integration are installed. With *Schedule entity*, it shows the selected helper and does not require the Scheduler card.
+| **Beta Labs** (optional) | An additional dashboard with the same views and controls in a neumorphic design | Enable under *Configure → Dashboard → Beta Labs* |
 
 It is a normal dashboard: you can edit it.
+- Enabling **Beta Labs** under *Configure → Dashboard* creates `/aquecimiento-ninjas-beta`; disabling it removes only that dashboard. The regular dashboard is unchanged.
 - **Recreate** (overwrites edits): *Configure → Dashboard → Recreate*, or action `aquecimento_ninjas.create_dashboard`.
 - Room changes in *Configure → Rooms* recreate it automatically.
 - The dashboard uses internal Home Assistant APIs. If a future Home Assistant version changes them, the heating keeps

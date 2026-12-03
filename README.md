@@ -25,14 +25,15 @@ Até **5 válvulas de radiador (TRV)**, assistente de configuração e painel co
 - **Diagnóstico** – "divisão não aquece", "sensor parado", contagem de comandos falhados e descarga de diagnóstico. No painel Manutenção, por divisão: o objetivo pedido e o motivo, a leitura do sensor, o estado do termóstato, o último comando enviado e a última resposta de cada válvula.
 - **Notificações** – janelas abertas, bateria fraca, sensor parado e divisão que não aquece.
 - **Estatísticas** – média, mínima, máxima, diferença entre divisões, horas/ciclos da caldeira hoje.
-- **Painel** – criado automaticamente: Aquecimento, Horário, Manutenção e Gráficos (estilo Melhorado) ou Aquecimento e Gráficos (estilo Padrão).
+- **Painel** – criado automaticamente: Aquecimento, Horário, Manutenção e Gráficos (estilo Melhorado) ou Aquecimento, Horário e Gráficos (estilo Padrão).
+- **Beta Labs** – painel opcional separado com navegação e superfícies neumórficas; reutiliza os controlos e vistas do painel normal.
 - Português e inglês.
 
 ## Requisitos
 
 | Requisito | Notas |
 |---|---|
-| Home Assistant 2025.1 ou mais recente | |
+| Home Assistant 2026.5 ou mais recente | Necessário para criar e editar helpers Schedule no editor semanal |
 | [HACS](https://hacs.xyz) | Para instalar esta integração e o Better Thermostat |
 | **Better Thermostat** (obrigatório) | Um Better Thermostat por divisão |
 | Válvulas de radiador (TRV) | Máximo 5 no total, qualquer marca suportada pelo Better Thermostat |
@@ -48,10 +49,6 @@ Sem estes cartões a integração funciona normalmente e cria o painel Padrão (
 | [Mushroom](https://github.com/piitaya/lovelace-mushroom) | Todo o painel Melhorado | É usado o painel Padrão |
 | [ApexCharts card](https://github.com/RomRider/apexcharts-card) | Gráfico de temperatura das divisões | O gráfico não aparece |
 | [mini-graph-card](https://github.com/kalkih/mini-graph-card) | Gráfico dos sensores de divisão | É usado o gráfico de histórico normal |
-| [Scheduler card](https://github.com/nielsfaber/scheduler-card) **+** [Scheduler component](https://github.com/nielsfaber/scheduler-component) (integração) | Vista *Horário* (Conforto/Eco por horário) | A vista não aparece |
-
-Instalar: **HACS → procurar o nome → Transferir** e recarregar o browser (Ctrl+F5). O Scheduler component precisa ainda de
-*Definições → Dispositivos e serviços → Adicionar integração → Scheduler* e de reiniciar.
 Instala os cartões **antes** de criar o painel, ou recria-o depois (*Configurar → Painel → Recriar*).
 
 ## 1. Instalar o Better Thermostat (obrigatório)
@@ -113,8 +110,8 @@ Depois: *Ferramentas de programador → Verificar configuração* → **reinicia
 | 4. Presença | Pessoas para o modo ausente, atraso, serviço de notificação (`notify.mobile_app_…`), notificações de janela/bateria |
 | 5. Automações | Ativar/desativar aplicação Conforto/Eco, sincronização da válvula, presença, temperatura ausente e interruptor geral; definir a duração máxima do aquecimento; ajustar intervalos e verificações; "Sensores de temperatura lentos" para sensores que só enviam quando a temperatura muda (falha após 8 h sem leituras em vez de 3 h) |
 | 6. Janelas | Ativar/desativar a pausa e ajustar estabilização, queda de temperatura e duração da pausa |
-| 7. Horário | Manter o cartão Scheduler atual ou selecionar uma entidade Schedule existente |
-| 8. Painel | Criar painel, o título e o estilo (Automático / Melhorado / Padrão) |
+| 7. Horário | Escolher se os blocos ativos representam Conforto/Eco ou ligam/desligam o aquecimento |
+| 8. Painel | Criar painel, o título, o estilo (Automático / Melhorado / Padrão) e, opcionalmente, ativar Beta Labs |
 
 Para mudar depois: **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar**.
 
@@ -132,16 +129,11 @@ As opções substituem os controlos das automações YAML `aquecimento_*`:
 
 O limite de bateria predefinido é **20%**. Em **Presença e notificações**, também podes desligar notificações de janela, falha do sensor ou divisão que não aquece, sem desligar o controlo do aquecimento.
 
-Em **Horário**, escolhe *Cartão Scheduler (atual)* ou *Entidade Schedule*. Para usar o editor de horários do Home Assistant:
+Na vista **Horário** do painel, um administrador pode criar um helper Schedule, selecionar um existente ou alterar o nome do selecionado. Arrasta numa linha para criar um bloco, arrasta um bloco para o mover e usa as extremidades para alterar a duração; também podes editar as horas nos campos. Os blocos não podem sobrepor-se nem atravessar a meia-noite. O helper selecionado passa a controlar a integração: os blocos ativos selecionam **Conforto** (fora deles fica **Eco**) ou ligam o aquecimento, conforme a ação escolhida em **Configurar → Horário**. O editor requer Home Assistant 2026.5 ou posterior. Helpers Schedule definidos em YAML são apresentados apenas para leitura. Ao atualizar, a integração substitui os cartões de horário antigos na vista **Horário**, mantendo as restantes vistas e cartões do painel.
 
-1. Vai a **Definições → Dispositivos e serviços → Auxiliares (Helpers)**.
-2. Seleciona **Criar auxiliar → Schedule**.
-3. Dá um nome ao horário, por exemplo *Horário do Aquecimento Central*.
-4. Na grelha semanal, arrasta sobre os dias e horas em que queres aquecimento em **Conforto**. Podes criar vários blocos e editar um bloco selecionando-o.
-5. Seleciona **Criar**. Não são permitidos blocos sobrepostos no mesmo dia nem blocos que atravessem a meia-noite; para esse caso, cria dois blocos consecutivos em dias diferentes.
-6. Volta a **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → Horário**, escolhe *Entidade Schedule*, seleciona o helper criado e define a ação: **Conforto/Eco** ou **ligar/desligar aquecimento**. Na ação ligar/desligar, ativo liga o interruptor geral e inativo desliga-o. Com *Cartão Scheduler*, podes programar diretamente tanto o modo como o interruptor geral.
+Os horários criados pela integração Scheduler antiga não são convertidos nem apagados automaticamente. Recria-os no editor semanal; os antigos permanecem disponíveis até serem removidos pela opção abaixo.
 
-Na ação Conforto/Eco, o Schedule ativo seleciona **Conforto** e o inativo seleciona **Eco**. A vista Horário do painel mostra a entidade selecionada. Podes alterar os blocos mais tarde em **Auxiliares (Helpers)**.
+Para apagar em conjunto os horários do Scheduler, vai a **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → Apagar todos os horários Scheduler**. A integração mostra quantos encontrou e pede confirmação antes da remoção permanente.
 
 **Duração máxima do aquecimento:** em **Automações**, define *Duração máxima do aquecimento* (por defeito `0`, desativado). Por exemplo, `2` desliga o interruptor geral após duas horas seguidas ligado. Com *Notificar 10 minutos antes do desligar automático* ativo e um serviço de notificação configurado, recebes um aviso antes de desligar. O limite e o aviso continuam corretos após reiniciar o Home Assistant.
 
@@ -231,13 +223,13 @@ Criado em `/aquecimento-ninjas`. Dois estilos (*Configurar → Painel → Estilo
 
 | Estilo | Vistas | Requer |
 |---|---|---|
-| **Melhorado** | Aquecimento (com Boost), Horário\*, Manutenção, Gráficos | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Opcional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card), [Scheduler card](https://github.com/nielsfaber/scheduler-card) + componente Scheduler |
-| **Padrão** | Aquecimento, Gráficos | Nada (cartões do Home Assistant) |
+| **Melhorado** | Aquecimento (com Boost), Horário, Manutenção, Gráficos | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Opcional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card) |
+| **Padrão** | Aquecimento, Horário, Gráficos | Nada (cartões do Home Assistant) |
 | **Automático** (por omissão) | Melhorado se o Mushroom estiver instalado, senão Padrão | |
-
-\* Com *Cartão Scheduler*, a vista só aparece quando o cartão e a integração Scheduler estão instalados. Com *Entidade Schedule*, a vista mostra o helper selecionado e não requer o cartão Scheduler.
+| **Beta Labs** (opcional) | Painel adicional com as mesmas vistas e controlos, num design neumórfico | Ativa em *Configurar → Painel → Beta Labs* |
 
 É um painel normal: podes editá-lo.
+- Ativar **Beta Labs** em *Configurar → Painel* cria `/aquecimento-ninjas-beta`; desativar a opção remove apenas esse painel. O painel normal não é alterado.
 - **Recriar** (substitui as alterações): *Configurar → Painel → Recriar*, ou a ação `aquecimento_ninjas.create_dashboard`.
 - Mudar as divisões em *Configurar → Divisões* recria-o automaticamente.
 - O painel usa APIs internas do Home Assistant. Se uma versão futura as mudar, o aquecimento continua a funcionar e

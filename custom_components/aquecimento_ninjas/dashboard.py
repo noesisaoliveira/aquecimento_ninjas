@@ -1,7 +1,7 @@
 """Creates the Aquecimento Ninjas dashboard.
 
 Two layouts:
-- enhanced: Mushroom cards (+ ApexCharts, mini-graph and Scheduler cards when installed)
+- enhanced: Mushroom cards (+ ApexCharts and mini-graph cards when installed)
 - standard: only built-in Home Assistant cards
 
 Uses Home Assistant's internal Lovelace storage classes; if they change in a future
@@ -12,9 +12,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import logging
+from pathlib import Path
 from typing import Any
 
 from homeassistant.components import frontend
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -22,14 +24,12 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_DASHBOARD_STYLE,
     CONF_DASHBOARD_TITLE,
-    CONF_SCHEDULE_ENTITY,
-    CONF_SCHEDULER_TYPE,
+    BETA_DASHBOARD_ID,
+    BETA_DASHBOARD_URL,
     DASHBOARD_ID,
     DASHBOARD_URL,
     DOCS_URL,
     DOMAIN,
-    SCHEDULER_CARD,
-    SCHEDULER_ENTITY,
     STYLE_AUTO,
     STYLE_STANDARD,
 )
@@ -39,11 +39,13 @@ _LOGGER = logging.getLogger(__name__)
 
 ICON = "mdi:radiator"
 
+SCHEDULE_CARD_URL = "/aquecimento_ninjas/schedule-editor.js"
+BETA_CARD_URL = "/aquecimento_ninjas/beta-dashboard.js"
+
 CARD_RESOURCES = {
     "mushroom": "mushroom",
     "apexcharts": "apexcharts-card",
     "mini_graph": "mini-graph-card",
-    "scheduler": "scheduler-card",
 }
 
 TEXTS: dict[str, dict[str, str]] = {
@@ -126,6 +128,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "not_heating": "Não chega à temperatura",
         "emergency": "Emergência - ligar caldeira",
         "emergency_btn": "Ligar caldeira (pede PIN)",
+        "beta_title": "Aquecimento Ninjas · Beta Labs",
+        "beta_subtitle": "Painel experimental",
     },
     "en": {
         "heating": "Heating",
@@ -206,6 +210,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "not_heating": "Not reaching target",
         "emergency": "Emergency - boiler on",
         "emergency_btn": "Boiler on (asks for PIN)",
+        "beta_title": "Aquecimento Ninjas · Beta Labs",
+        "beta_subtitle": "Experimental dashboard",
     },
 }
 
@@ -250,21 +256,61 @@ async def _installed_cards(hass: HomeAssistant) -> set[str]:
     except Exception:  # noqa: BLE001 - internal API
         return set()
     cards = {name for name, marker in CARD_RESOURCES.items() if marker in urls}
-    if "scheduler" in cards and "scheduler" not in hass.config.components:
-        cards.discard("scheduler")
     return cards
 
 
-def _storage(hass: HomeAssistant, title: str) -> Any:
+async def _register_module_card(
+    hass: HomeAssistant, url: str, filename: str, registry_key: str
+) -> None:
+    """Serve a custom Lovelace module and register it as a resource."""
+    if not hass.data.get(registry_key):
+        module_path = Path(__file__).parent / "www" / filename
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(url, str(module_path), cache_headers=False)]
+        )
+        hass.data[registry_key] = True
+
+    data = _lovelace_data(hass)
+    resources = data.get("resources") if isinstance(data, dict) else getattr(data, "resources", None)
+    if resources is None:
+        raise RuntimeError("Lovelace resources are unavailable")
+    if hasattr(resources, "async_get_info"):
+        await resources.async_get_info()
+    urls = {str(item.get("url", "")) for item in resources.async_items()}
+    if url not in urls:
+        await resources.async_create_item({"res_type": "module", "url": url})
+
+
+async def _register_schedule_card(hass: HomeAssistant) -> None:
+    """Serve the schedule editor module and add it to Lovelace resources."""
+    await _register_module_card(
+        hass, SCHEDULE_CARD_URL, "schedule-editor.js", f"{DOMAIN}_schedule_card_static"
+    )
+
+
+async def _register_beta_card(hass: HomeAssistant) -> None:
+    """Serve the Beta Labs dashboard module and add it to Lovelace resources."""
+    await _register_module_card(
+        hass, BETA_CARD_URL, "beta-dashboard.js", f"{DOMAIN}_beta_card_static"
+    )
+
+
+def _storage(
+    hass: HomeAssistant,
+    title: str,
+    dashboard_id: str = DASHBOARD_ID,
+    url_path: str = DASHBOARD_URL,
+    icon: str = ICON,
+) -> Any:
     from homeassistant.components.lovelace.dashboard import LovelaceStorage
 
     return LovelaceStorage(
         hass,
         {
-            "id": DASHBOARD_ID,
-            "url_path": DASHBOARD_URL,
+            "id": dashboard_id,
+            "url_path": url_path,
             "title": title,
-            "icon": ICON,
+            "icon": icon,
             "show_in_sidebar": True,
             "require_admin": False,
             "mode": "storage",
@@ -273,10 +319,11 @@ def _storage(hass: HomeAssistant, title: str) -> Any:
 
 
 async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = False) -> None:
-    """Register the dashboard panel and write its config if missing (or forced)."""
+    """Register the dashboard, creating it or migrating its legacy schedule view."""
     controller: HeatingController = entry.runtime_data
     title = controller.config.get(CONF_DASHBOARD_TITLE) or controller.config.get(CONF_NAME)
     try:
+        await _register_schedule_card(hass)
         dashboards = _lovelace_dashboards(hass)
         if dashboards is None:
             _LOGGER.warning("Lovelace is not loaded; dashboard not created")
@@ -299,14 +346,81 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
             existing = await storage.async_load(False)
         except Exception:  # noqa: BLE001 - ConfigNotFound when nothing saved yet
             existing = None
+        cards = await _installed_cards(hass)
+        generated = build_dashboard(hass, controller, cards)
         if force or not existing:
-            cards = await _installed_cards(hass)
-            await storage.async_save(build_dashboard(hass, controller, cards))
+            await storage.async_save(generated)
+        else:
+            views = existing.get("views")
+            if isinstance(views, list):
+                updated_views = []
+                found_schedule = False
+                changed = False
+                for view in views:
+                    if isinstance(view, dict) and view.get("path") == "schedule":
+                        found_schedule = True
+                        migrated, view_changed = _replace_legacy_schedule_cards(view)
+                        updated_views.append(migrated)
+                        changed = changed or view_changed
+                    else:
+                        updated_views.append(view)
+                if not found_schedule:
+                    schedule_view = next(
+                        (view for view in generated["views"] if view.get("path") == "schedule"),
+                        None,
+                    )
+                    if schedule_view is not None:
+                        updated_views.append(schedule_view)
+                        changed = True
+                if changed:
+                    updated = dict(existing)
+                    updated["views"] = updated_views
+                    await storage.async_save(updated)
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception(
             "Could not create the dashboard. The heating control keeps working; "
             "see the documentation to create it manually"
         )
+
+
+async def async_setup_beta_dashboard(
+    hass: HomeAssistant, entry: Any, force: bool = False
+) -> None:
+    """Create the optional Beta Labs dashboard without replacing the main one."""
+    controller: HeatingController = entry.runtime_data
+    title = TEXTS[controller.lang]["beta_title"]
+    try:
+        await _register_schedule_card(hass)
+        await _register_beta_card(hass)
+        dashboards = _lovelace_dashboards(hass)
+        if dashboards is None:
+            _LOGGER.warning("Lovelace is not loaded; Beta Labs dashboard not created")
+            return
+        storage = dashboards.get(BETA_DASHBOARD_URL)
+        if storage is None:
+            storage = _storage(
+                hass, title, BETA_DASHBOARD_ID, BETA_DASHBOARD_URL, "mdi:flask-outline"
+            )
+            dashboards[BETA_DASHBOARD_URL] = storage
+        frontend.async_register_built_in_panel(
+            hass,
+            "lovelace",
+            frontend_url_path=BETA_DASHBOARD_URL,
+            sidebar_title=title,
+            sidebar_icon="mdi:flask-outline",
+            require_admin=False,
+            config={"mode": "storage"},
+            update=True,
+        )
+        try:
+            existing = await storage.async_load(False)
+        except Exception:  # noqa: BLE001 - ConfigNotFound when nothing saved yet
+            existing = None
+        cards = await _installed_cards(hass)
+        if force or not existing:
+            await storage.async_save(build_beta_dashboard(hass, controller, cards))
+    except Exception:  # noqa: BLE001 - internal Lovelace API may change
+        _LOGGER.exception("Could not create the Beta Labs dashboard")
 
 
 @callback
@@ -321,6 +435,18 @@ def async_unload_dashboard(hass: HomeAssistant) -> None:
         _LOGGER.debug("Dashboard panel was not registered")
 
 
+@callback
+def async_unload_beta_dashboard(hass: HomeAssistant) -> None:
+    """Remove the Beta Labs sidebar panel while retaining its stored config."""
+    try:
+        frontend.async_remove_panel(hass, BETA_DASHBOARD_URL, warn_if_unknown=False)
+        dashboards = _lovelace_dashboards(hass)
+        if dashboards is not None:
+            dashboards.pop(BETA_DASHBOARD_URL, None)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Beta Labs dashboard panel was not registered")
+
+
 async def async_remove_dashboard(hass: HomeAssistant) -> None:
     """Delete the stored dashboard config."""
     try:
@@ -328,6 +454,44 @@ async def async_remove_dashboard(hass: HomeAssistant) -> None:
         await _storage(hass, DOMAIN).async_delete()
     except Exception:  # noqa: BLE001
         _LOGGER.debug("No dashboard to delete")
+
+
+async def async_remove_beta_dashboard(hass: HomeAssistant) -> None:
+    """Delete the stored Beta Labs dashboard config."""
+    try:
+        async_unload_beta_dashboard(hass)
+        await _storage(
+            hass, DOMAIN, BETA_DASHBOARD_ID, BETA_DASHBOARD_URL, "mdi:flask-outline"
+        ).async_delete()
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("No Beta Labs dashboard to delete")
+
+
+def _replace_legacy_schedule_cards(value: Any) -> tuple[Any, bool]:
+    """Replace legacy schedule cards without changing adjacent dashboard content."""
+    if isinstance(value, list):
+        updated = []
+        changed = False
+        for item in value:
+            migrated, item_changed = _replace_legacy_schedule_cards(item)
+            updated.append(migrated)
+            changed = changed or item_changed
+        return updated, changed
+    if isinstance(value, dict):
+        card_type = value.get("type")
+        entity_id = value.get("entity")
+        if card_type == "custom:scheduler-card" or (
+            card_type == "tile" and isinstance(entity_id, str) and entity_id.startswith("schedule.")
+        ):
+            return {"type": "custom:aquecimento-ninjas-schedule-card"}, True
+        updated = {}
+        changed = False
+        for key, item in value.items():
+            migrated, item_changed = _replace_legacy_schedule_cards(item)
+            updated[key] = migrated
+            changed = changed or item_changed
+        return updated, changed
+    return value, False
 
 
 # ---------- entity ids ----------
@@ -418,11 +582,78 @@ def build_dashboard(
         views = _standard_views(c, ids, t)
     else:
         views = _enhanced_views(c, ids, t, cards)
-    if c.config.get(CONF_SCHEDULER_TYPE, SCHEDULER_CARD) == SCHEDULER_ENTITY:
-        schedule_entity = c.config.get(CONF_SCHEDULE_ENTITY)
-        if schedule_entity:
-            views.insert(1, _schedule_entity_view(schedule_entity, t))
     return {"title": t["heating"], "views": views}
+
+
+def build_beta_dashboard(
+    hass: HomeAssistant, c: HeatingController, cards: set[str]
+) -> dict[str, Any]:
+    """Wrap the existing dashboard views in the Beta Labs full-screen card."""
+    t = TEXTS[c.lang]
+    dashboard = build_dashboard(hass, c, cards)
+    ids = _ids(hass, c)
+    heating_view = next(
+        (view for view in dashboard["views"] if view.get("path") == "heating"), None
+    )
+    if heating_view is not None:
+        climate_ids = {room.climate for room in c.rooms}
+        if ids.boiler:
+            climate_ids.add(ids.boiler)
+
+        def filter_climate_cards(cards_to_filter: list[Any]) -> list[Any]:
+            filtered = []
+            for card in cards_to_filter:
+                if not isinstance(card, dict):
+                    filtered.append(card)
+                    continue
+                if (
+                    card.get("type") in {"thermostat", "custom:mushroom-climate-card"}
+                    and card.get("entity") in climate_ids
+                ):
+                    continue
+                nested = card.get("cards")
+                if isinstance(nested, list):
+                    card = {**card, "cards": filter_climate_cards(nested)}
+                filtered.append(card)
+            return filtered
+
+        sections = heating_view.get("sections", [])
+        for section in sections:
+            if isinstance(section.get("cards"), list):
+                section["cards"] = filter_climate_cards(section["cards"])
+        heading_section = bool(
+            sections
+            and any(card.get("type") == "heading" for card in sections[0].get("cards", []))
+        )
+        beta_heating = {
+            "type": "custom:aquecimento-ninjas-beta-heating",
+            "boiler": {"entity": ids.boiler, "name": t["boiler"]},
+            "rooms": [
+                {"entity": room.climate, "name": room.name, "valves": room.valves}
+                for room in c.rooms
+            ],
+        }
+        sections.insert(
+            1 if heading_section else 0,
+            {"type": "grid", "column_span": 4, "cards": [beta_heating]},
+        )
+    return {
+        "title": t["beta_title"],
+        "views": [
+            {
+                "title": t["beta_subtitle"],
+                "path": "beta-labs",
+                "icon": "mdi:flask-outline",
+                "type": "panel",
+                "cards": [
+                    {
+                        "type": "custom:aquecimento-ninjas-beta-dashboard",
+                        "views": dashboard["views"],
+                    }
+                ],
+            }
+        ],
+    }
 
 
 # ---------- helpers ----------
@@ -611,6 +842,7 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
     )
     return [
         _view(t["heating"], "heating", ICON, [_section(heating_cards, 4)]),
+        _schedule_view(t),
         _view(
             t["charts"], "charts", "mdi:chart-line",
             [_section(summary), _section(graphs, 3)],
@@ -721,12 +953,7 @@ def _enhanced_views(
     c: HeatingController, ids: Ids, t: dict[str, str], cards: set[str]
 ) -> list[dict[str, Any]]:
     views = [_enhanced_heating(c, ids, t)]
-    if (
-        "scheduler" in cards
-        and ids.mode
-        and c.config.get(CONF_SCHEDULER_TYPE, SCHEDULER_CARD) == SCHEDULER_CARD
-    ):
-        views.append(_schedule_view(ids, t))
+    views.append(_schedule_view(t))
     views.append(_maintenance_view(c, ids, t))
     views.append(_enhanced_charts(c, ids, t, cards))
     return views
@@ -881,42 +1108,13 @@ def _boost_section(c: HeatingController, ids: Ids, t: dict[str, str]) -> dict[st
     )
 
 
-def _schedule_view(ids: Ids, t: dict[str, str]) -> dict[str, Any]:
+def _schedule_view(t: dict[str, str]) -> dict[str, Any]:
     return _view(
         t["schedule"], "schedule", "mdi:calendar-clock",
         [
             _section(
                 [
-                    _heading(t["weekly_schedule"], "mdi:calendar-clock"),
-                    {
-                        "type": "custom:scheduler-card",
-                        "title": False,
-                        "include": _clean([ids.mode, ids.master]),
-                        "exclude": [],
-                        "discover_existing": False,
-                        "show_header_toggle": False,
-                        "time_step": 5,
-                    },
-                ],
-                4,
-            )
-        ],
-    )
-
-
-def _schedule_entity_view(entity_id: str, t: dict[str, str]) -> dict[str, Any]:
-    return _view(
-        t["schedule"], "schedule", "mdi:calendar-clock",
-        [
-            _section(
-                [
-                    _heading(t["weekly_schedule"], "mdi:calendar-clock"),
-                    {
-                        "type": "tile",
-                        "entity": entity_id,
-                        "name": t["schedule"],
-                        "tap_action": {"action": "more-info"},
-                    },
+                    {"type": "custom:aquecimento-ninjas-schedule-card"},
                 ],
                 4,
             )

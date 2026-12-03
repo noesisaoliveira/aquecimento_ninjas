@@ -12,6 +12,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
     entity_registry as er,
@@ -32,6 +33,7 @@ from .const import (
     CONF_BATTERY_THRESHOLD,
     CONF_BATTERY_CHECK_HOUR,
     CONF_BATTERY_CHECK_MINUTE,
+    CONF_BETA_LABS,
     CONF_BOILER_CLIMATE,
     CONF_BOILER_MODE,
     CONF_BOILER_SWITCH,
@@ -68,9 +70,7 @@ from .const import (
     CONF_ROOM_VALVES,
     CONF_ROOM_WINDOWS,
     CONF_ROOMS,
-    CONF_SCHEDULE_ENTITY,
     CONF_SCHEDULE_ACTION,
-    CONF_SCHEDULER_TYPE,
     CONF_SLOW_SENSORS,
     CONF_VERIFY_RETRIES,
     CONF_VERIFY_SECONDS,
@@ -98,8 +98,6 @@ from .const import (
     STYLE_AUTO,
     STYLE_ENHANCED,
     STYLE_STANDARD,
-    SCHEDULER_CARD,
-    SCHEDULER_ENTITY,
     SCHEDULE_ACTION_HEATING,
     SCHEDULE_ACTION_MODE,
     WINDOW_CONTACT_SECONDS,
@@ -365,20 +363,6 @@ def _schedule_schema(defaults: dict[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(
-                CONF_SCHEDULER_TYPE,
-                default=defaults.get(CONF_SCHEDULER_TYPE, SCHEDULER_CARD),
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=[SCHEDULER_CARD, SCHEDULER_ENTITY],
-                    translation_key=CONF_SCHEDULER_TYPE,
-                    mode=selector.SelectSelectorMode.LIST,
-                )
-            ),
-            vol.Optional(
-                CONF_SCHEDULE_ENTITY,
-                description=_suggested(defaults, CONF_SCHEDULE_ENTITY),
-            ): _entity_selector("schedule"),
-            vol.Required(
                 CONF_SCHEDULE_ACTION,
                 default=defaults.get(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_MODE),
             ): selector.SelectSelector(
@@ -397,6 +381,7 @@ def _dashboard_schema(defaults: dict[str, Any], with_regenerate: bool) -> vol.Sc
         vol.Required(
             CONF_CREATE_DASHBOARD, default=defaults.get(CONF_CREATE_DASHBOARD, True)
         ): bool,
+        vol.Required(CONF_BETA_LABS, default=defaults.get(CONF_BETA_LABS, False)): bool,
         vol.Required(
             CONF_DASHBOARD_TITLE,
             default=defaults.get(CONF_DASHBOARD_TITLE, defaults.get(CONF_NAME, DEFAULT_NAME)),
@@ -475,11 +460,6 @@ def _validate_notify(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[st
 
 def _validate_schedule(user_input: dict[str, Any]) -> dict[str, str]:
     user_input.setdefault(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_MODE)
-    if user_input.get(CONF_SCHEDULER_TYPE, SCHEDULER_CARD) == SCHEDULER_ENTITY:
-        if not user_input.get(CONF_SCHEDULE_ENTITY):
-            return {CONF_SCHEDULE_ENTITY: "schedule_entity_required"}
-    else:
-        user_input[CONF_SCHEDULE_ENTITY] = ""
     return {}
 
 
@@ -657,8 +637,61 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
         return self.async_show_menu(
             step_id="init",
             menu_options=[
-                "presence", "automation", "windows", "schedule", "boiler", "rooms", "dashboard"
+                "presence", "automation", "windows", "schedule", "delete_schedules",
+                "boiler", "rooms", "dashboard",
             ],
+        )
+
+    def _scheduler_entities(self) -> list[str]:
+        registry = er.async_get(self.hass)
+        return sorted(
+            entry.entity_id
+            for entry in er.async_entries_for_domain(registry, "switch")
+            if entry.platform == "scheduler"
+        )
+
+    async def async_step_delete_schedules(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if not self.hass.services.has_service("scheduler", "remove"):
+            return self.async_abort(reason="scheduler_not_loaded")
+
+        if user_input is None:
+            schedule_count = len(self._scheduler_entities())
+            if not schedule_count:
+                return self.async_abort(reason="no_schedules_found")
+            return self.async_show_form(
+                step_id="delete_schedules",
+                data_schema=vol.Schema(
+                    {vol.Required("confirm_delete", default=False): bool}
+                ),
+                description_placeholders={"count": str(schedule_count)},
+            )
+
+        if not user_input.get("confirm_delete"):
+            return self.async_abort(reason="delete_cancelled")
+
+        schedule_ids = self._scheduler_entities()
+        if not schedule_ids:
+            return self.async_abort(reason="no_schedules_found")
+
+        removed = 0
+        failed = 0
+        for entity_id in schedule_ids:
+            try:
+                await self.hass.services.async_call(
+                    "scheduler",
+                    "remove",
+                    {"entity_id": entity_id},
+                    blocking=True,
+                )
+                removed += 1
+            except HomeAssistantError:
+                failed += 1
+
+        return self.async_abort(
+            reason="schedules_remove_partial" if failed else "schedules_removed",
+            description_placeholders={"removed": str(removed), "failed": str(failed)},
         )
 
     async def async_step_presence(

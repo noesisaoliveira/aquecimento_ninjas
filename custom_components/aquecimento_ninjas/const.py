@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "aquecimento_ninjas"
-VERSION = "1.9.0"
+VERSION = "1.9.9"
 DOCS_URL = "https://github.com/noesisaoliveira/aquecimento_ninjas"
 
 PLATFORMS: list[Platform] = [
@@ -71,6 +71,7 @@ CONF_WINDOW_MIN_PAUSE_MINUTES = "window_min_pause_minutes"
 CONF_WINDOW_MAX_PAUSE_MINUTES = "window_max_pause_minutes"
 
 CONF_CREATE_DASHBOARD = "create_dashboard"
+CONF_BETA_LABS = "beta_labs"
 CONF_DASHBOARD_TITLE = "dashboard_title"
 CONF_DASHBOARD_STYLE = "dashboard_style"
 CONF_REGENERATE_DASHBOARD = "regenerate_dashboard"
@@ -119,6 +120,8 @@ TEMP_STEP = 0.5
 
 DASHBOARD_URL = "aquecimento-ninjas"
 DASHBOARD_ID = "aquecimento_ninjas"
+BETA_DASHBOARD_URL = "aquecimento-ninjas-beta"
+BETA_DASHBOARD_ID = "aquecimento_ninjas_beta"
 
 APPLY_INTERVAL_MINUTES = 30
 SUPPRESS_SECONDS = 10

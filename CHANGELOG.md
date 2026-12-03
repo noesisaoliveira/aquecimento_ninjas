@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.9 – 2026-12-03
+
+- Add an optional Beta Labs dashboard with a responsive neumorphic shell around the integration's existing controls and views; toggling the option creates or removes only the Beta Labs dashboard.
+- Add a live heating illustration to Beta Labs with an animated boiler and active room circuits.
+- Replace the legacy Scheduler card with an integrated weekly editor for native Home Assistant Schedule helpers; preserve other saved dashboard views and cards during migration.
+- Require Home Assistant 2026.5 or newer for Schedule helper editing.
+- Add a confirmed configuration action to find and delete all schedules created by the Scheduler integration.
+
 ## 1.9.0 – 2026-12-03
 
 - Allow schedules to turn the master heating switch on when active and off when inactive. The Scheduler card can schedule the master switch directly; native Schedule helpers gain a selectable action, while the existing Comfort/Eco behavior remains the default.

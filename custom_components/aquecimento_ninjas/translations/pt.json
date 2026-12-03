@@ -112,25 +112,24 @@
       "schedule": {
         "title": "Horário",
         "data": {
-          "scheduler_type": "Tipo de horário",
-          "schedule_entity": "Entidade Schedule",
           "schedule_action": "Ação do horário"
         },
         "data_description": {
-          "schedule_entity": "Seleciona um helper Schedule existente.",
-          "schedule_action": "Só se aplica à entidade Schedule. Escolhe se ativo/inativo seleciona Conforto/Eco ou liga/desliga o interruptor geral do aquecimento."
+          "schedule_action": "Escolhe se os blocos ativos selecionam Conforto/Eco ou ligam/desligam o interruptor geral do aquecimento."
         }
       },
       "dashboard": {
         "title": "Painel",
-        "description": "Cria um painel com as vistas Aquecimento e Gráficos.",
+        "description": "Cria o painel normal de aquecimento; o Beta Labs adiciona um painel experimental separado.",
         "data": {
           "create_dashboard": "Criar painel",
+          "beta_labs": "Beta Labs (painel experimental neumórfico)",
           "dashboard_title": "Título do painel",
           "dashboard_style": "Estilo do painel"
         },
         "data_description": {
-          "dashboard_style": "Melhorado usa cartões Mushroom (e ApexCharts, mini-graph e Scheduler quando instalados). Automático escolhe Melhorado quando o Mushroom está instalado."
+          "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs.",
+          "dashboard_style": "Melhorado usa cartões Mushroom (e ApexCharts e mini-graph quando instalados). Automático escolhe Melhorado quando o Mushroom está instalado."
         }
       }
     },
@@ -160,6 +159,7 @@
           "automation": "Comportamento das automações",
           "windows": "Comportamento das janelas",
           "schedule": "Horário",
+          "delete_schedules": "Apagar todos os horários Scheduler",
           "boiler": "Caldeira",
           "rooms": "Divisões",
           "dashboard": "Painel"
@@ -241,17 +241,30 @@
       "schedule": {
         "title": "Horário",
         "data": {
-          "scheduler_type": "Tipo de horário",
-          "schedule_entity": "Entidade Schedule"
+          "schedule_action": "Ação do horário"
+        },
+        "data_description": {
+          "schedule_action": "Escolhe se os blocos ativos selecionam Conforto/Eco ou ligam/desligam o interruptor geral do aquecimento."
+        }
+      },
+      "delete_schedules": {
+        "title": "Apagar todos os horários Scheduler",
+        "description": "Foram encontrados {count} horários criados pela integração Scheduler. Esta ação apaga-os permanentemente.",
+        "data": {
+          "confirm_delete": "Compreendo e quero apagar todos os horários"
         }
       },
       "dashboard": {
         "title": "Painel",
         "data": {
           "create_dashboard": "Criar painel",
+          "beta_labs": "Beta Labs (painel experimental neumórfico)",
           "dashboard_title": "Título do painel",
           "dashboard_style": "Estilo do painel",
           "regenerate_dashboard": "Recriar o painel agora (substitui alterações manuais)"
+        },
+        "data_description": {
+          "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs."
         }
       }
     },
@@ -266,6 +279,13 @@
       "notify_not_found": "Serviço de notificação não encontrado.",
       "invalid_pin": "O PIN deve ter 4 a 8 dígitos.",
       "direct_is_better_thermostat": "Para controlo direto, seleciona o climate da TRV Zigbee2MQTT, não o climate do Better Thermostat."
+    },
+    "abort": {
+      "scheduler_not_loaded": "A integração Scheduler ou o serviço de remoção não está carregado.",
+      "no_schedules_found": "Não foram encontrados horários Scheduler.",
+      "delete_cancelled": "Não foi apagado nenhum horário.",
+      "schedules_removed": "Foram apagados {removed} horários Scheduler.",
+      "schedules_remove_partial": "Foram apagados {removed} horários; não foi possível apagar {failed}."
     }
   },
   "selector": {
@@ -286,12 +306,6 @@
         "auto": "Automático",
         "enhanced": "Melhorado (cartões Mushroom)",
         "standard": "Padrão (só cartões do Home Assistant)"
-      }
-    },
-    "scheduler_type": {
-      "options": {
-        "scheduler_card": "Cartão Scheduler (atual)",
-        "schedule_entity": "Entidade Schedule (ligada = Conforto, desligada = Eco)"
       }
     }
   },

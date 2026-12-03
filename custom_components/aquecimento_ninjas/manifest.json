@@ -7,8 +7,9 @@
   "documentation": "https://github.com/noesisaoliveira/aquecimento_ninjas",
   "integration_type": "service",
   "iot_class": "calculated",
+  "homeassistant": "2026.5.0",
   "issue_tracker": "https://github.com/noesisaoliveira/aquecimento_ninjas/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.9.0"
+  "version": "1.9.9"
 }
