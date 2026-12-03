@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.8 – 2026-12-03
+
+- Make Beta Labs Charts groups span the full width of the dashboard.
+
 ## 2.0.7 – 2026-12-03
 
 - Make all Mushroom cards and charts span the full width of the Charts view.

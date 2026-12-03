@@ -427,6 +427,9 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
           const card = this._helpers.createCardElement(effectiveConfig);
           card.hass = this.hass;
           if (["custom:aquecimento-ninjas-beta-heating", "custom:aquecimento-ninjas-beta-room", "custom:aquecimento-ninjas-beta-group"].includes(cardConfig.type)) {
+            if (activeView.path === "charts" && cardConfig.type === "custom:aquecimento-ninjas-beta-group") {
+              card.style.gridColumn = "1 / -1";
+            }
             grid.append(card);
           } else {
             const shell = document.createElement("div");
