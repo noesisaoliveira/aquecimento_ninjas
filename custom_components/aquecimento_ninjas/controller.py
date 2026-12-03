@@ -79,6 +79,7 @@ from .const import (
     CONF_ROOM_WINDOWS,
     CONF_ROOMS,
     CONF_SCHEDULE_ENTITY,
+    CONF_SCHEDULE_ENABLED,
     CONF_SCHEDULE_ACTION,
     CONF_SCHEDULER_TYPE,
     CONF_SLOW_SENSORS,
@@ -502,7 +503,7 @@ class HeatingController:
     def update_schedule_config(self) -> bool:
         """Apply schedule-only config changes without reloading the integration."""
         updated_config = {**self.entry.data, **self.entry.options}
-        schedule_keys = {CONF_SCHEDULE_ENTITY, CONF_SCHEDULER_TYPE}
+        schedule_keys = {CONF_SCHEDULE_ENTITY, CONF_SCHEDULE_ENABLED, CONF_SCHEDULER_TYPE}
         changed_keys = {
             key
             for key in self.config.keys() | updated_config.keys()
@@ -521,7 +522,11 @@ class HeatingController:
                 self._unsubs.remove(self._schedule_unsub)
             self._schedule_unsub = None
         schedule_entity = self.config.get(CONF_SCHEDULE_ENTITY)
-        if self.config.get(CONF_SCHEDULER_TYPE) != SCHEDULER_ENTITY or not schedule_entity:
+        if (
+            not self.config.get(CONF_SCHEDULE_ENABLED, True)
+            or self.config.get(CONF_SCHEDULER_TYPE) != SCHEDULER_ENTITY
+            or not schedule_entity
+        ):
             return
         self._schedule_unsub = async_track_state_change_event(
             self.hass, [schedule_entity], self._on_schedule_change
@@ -1248,7 +1253,7 @@ class HeatingController:
         self._apply_schedule_state(event.data["new_state"])
 
     def _apply_schedule_state(self, state: State | None) -> None:
-        if state is None:
+        if state is None or not self.config.get(CONF_SCHEDULE_ENABLED, True):
             return
         if self.config.get(CONF_SCHEDULE_ACTION) == SCHEDULE_ACTION_HEATING:
             if self.master is None or state.state not in (STATE_ON, STATE_OFF):

@@ -2,7 +2,7 @@ const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"
 const DAY_MINUTES = 1440;
 const LABELS = {
   en: {
-    heading: "Weekly schedule", select: "Select a schedule", name: "Schedule name", newName: "New schedule name", create: "Create", to: "to",
+    heading: "Weekly schedule", scheduleOn: "Schedule: On", scheduleOff: "Schedule: Off", scheduleToggleError: "Could not change schedule control", select: "Select a schedule", name: "Schedule name", newName: "New schedule name", create: "Create", to: "to",
     saving: "Saving…", saved: "Saved", yaml: "This YAML schedule is read-only. Create or select a Home Assistant storage schedule to edit it here.",
     admin: "Only administrators can edit Home Assistant schedules.", noSelected: "No schedule helper selected. Select one above or create a new schedule.",
     noBlocks: "No time blocks", add: "+ Add time", remove: "Remove time block", end: "End",
@@ -13,7 +13,7 @@ const LABELS = {
     endAfterStart: "End time must be after start time", overlap: "Schedule blocks cannot overlap",
   },
   pt: {
-    heading: "Horário semanal", select: "Selecionar horário", name: "Nome do horário", newName: "Nome do novo horário", create: "Criar", to: "a",
+    heading: "Horário semanal", scheduleOn: "Horário: Ligado", scheduleOff: "Horário: Desligado", scheduleToggleError: "Não foi possível alterar o controlo do horário", select: "Selecionar horário", name: "Nome do horário", newName: "Nome do novo horário", create: "Criar", to: "a",
     saving: "A guardar…", saved: "Guardado", yaml: "Este horário YAML é só de leitura. Cria ou seleciona um horário de armazenamento do Home Assistant para o editar aqui.",
     admin: "Só administradores podem editar horários do Home Assistant.", noSelected: "Nenhum horário selecionado. Seleciona um acima ou cria um novo.",
     noBlocks: "Sem blocos horários", add: "+ Adicionar hora", remove: "Remover bloco horário", end: "Fim",
@@ -38,6 +38,8 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
     this._savePromise = null;
     this._item = null;
     this._selectedEntity = "";
+    this._scheduleEnabled = true;
+    this._scheduleToggleBusy = false;
     this._readOnlyWeek = null;
     this._items = [];
     this._entityIds = new Map();
@@ -93,6 +95,7 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
           .map((entry) => [entry.unique_id, entry.entity_id]),
       );
       this._selectedEntity = selected.entity_id || "";
+      this._scheduleEnabled = selected.enabled !== false;
       this._item = items.find((item) => this._entityIds.get(item.id) === this._selectedEntity) || null;
       if (!this._item && this._selectedEntity.startsWith("schedule.")) {
         const result = await this.hass.callWS({
@@ -360,13 +363,15 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
     }).join("") : "";
     this.shadowRoot.innerHTML = `<style>
       :host{display:block;color:var(--primary-text-color);font:inherit;--line:var(--divider-color,#d8dadd);--surface:var(--card-background-color,#fff);--fill:var(--secondary-background-color,#f3f5f6);--accent:var(--primary-color,#168c82)}
+      .schedule-toggle{min-height:38px;border:1px solid var(--accent);border-radius:5px;background:${this._scheduleEnabled ? "var(--accent)" : "transparent"};color:${this._scheduleEnabled ? "#fff" : "var(--accent)"};padding:6px 10px;font-weight:600}.schedule-toggle:disabled{opacity:.6;cursor:progress}.schedule-state{color:var(--secondary-text-color);font-size:13px}
       *{box-sizing:border-box}.panel{padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:8px}.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.heading{font-size:18px;font-weight:600;flex:1;min-width:170px}.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}select,input,button{font:inherit;color:inherit}select,input{min-height:38px;border:1px solid var(--line);border-radius:5px;background:var(--surface);padding:6px 9px}button{cursor:pointer}.create{display:flex;gap:6px}.primary,.add-button{border:1px solid var(--accent);border-radius:5px;background:var(--accent);color:#fff;padding:8px 12px}.add-button{background:transparent;color:var(--accent);padding:5px 9px;font-size:13px}.axis,.day-row{display:grid;grid-template-columns:116px minmax(180px,1fr);column-gap:12px}.axis{margin:0 36px 8px 0;color:var(--secondary-text-color);font-size:12px}.axis-scale{display:flex;justify-content:space-between}.day-row{padding:12px 0;border-top:1px solid var(--line);align-items:center;row-gap:8px}.day-name{text-transform:capitalize;font-weight:500}.track{height:34px;position:relative;border-radius:4px;background:var(--fill);overflow:hidden;background-image:repeating-linear-gradient(to right,transparent 0 calc(12.5% - 1px),var(--line) calc(12.5% - 1px) 12.5%)}.gridline{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}.block{position:absolute;top:4px;bottom:4px;min-width:3px;border:1px solid color-mix(in srgb,var(--accent) 70%,transparent);border-radius:4px;background:color-mix(in srgb,var(--accent) 32%,var(--surface))}.block-list{grid-column:2;display:flex;align-items:center;gap:7px;flex-wrap:wrap}.block-fields{display:flex;align-items:center;gap:5px;background:var(--fill);padding:4px;border-radius:5px}.block-fields label{position:relative}.block-fields label span:not(.sr-only){display:none}.block-fields input{width:112px;min-height:32px;padding:4px 6px;font-size:13px}.dash,.empty,.status{font-size:13px;color:var(--secondary-text-color)}.icon-button{width:30px;height:30px;border:0;border-radius:4px;background:transparent;font-size:20px}.icon-button:hover{background:var(--line)}.remove{color:var(--error-color,#b3261e)}.notice{margin:8px 0;color:var(--error-color,#b3261e);font-size:14px}.status{margin-left:auto}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
       .block{touch-action:none;cursor:grab}.block:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px;z-index:2}.block .edge{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize}.block .edge.start{left:0}.block .edge.end{right:0}.block.preview{pointer-events:none;opacity:.65}
       @media(max-width:620px){.panel{padding:14px 12px}.axis,.day-row{grid-template-columns:1fr;gap:7px}.axis{margin:4px 0 6px 0}.day-row{padding:10px 0}.day-name{font-size:14px}.track{height:30px}.block-list{grid-column:1}.block-fields{flex:1}.block-fields input{width:100%;min-width:0}.block-fields label{flex:1}.head{align-items:flex-start}.heading{flex-basis:100%}.controls{width:100%}.controls select{flex:1;min-width:120px}.create{width:100%}.create input{flex:1;min-width:0}}
     </style>
     <div class="panel">
       <div class="head"><div class="heading">${this._text("heading")}</div>
-        <div class="controls">${this._items.length ? `<select id="schedule-select" aria-label="${this._text("select")}"><option value="">${this._text("select")}</option>${options}</select>` : ""}
+        <div class="controls">${isAdmin ? `<button type="button" class="schedule-toggle" data-action="toggle-schedule" aria-pressed="${this._scheduleEnabled}" ${this._scheduleToggleBusy ? "disabled" : ""}>${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}</button>` : `<span class="schedule-state">${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}</span>`}
+          ${this._items.length ? `<select id="schedule-select" aria-label="${this._text("select")}"><option value="">${this._text("select")}</option>${options}</select>` : ""}
           ${this._item && isAdmin ? `<input class="schedule-name" id="schedule-name" value="${this._escape(this._item.name)}" aria-label="${this._text("name")}">` : ""}
           ${isAdmin ? `<div class="create"><input id="new-name" placeholder="${this._text("newName")}" aria-label="${this._text("newName")}"><button type="button" class="primary" data-action="create">${this._text("create")}</button></div>` : ""}
           ${this._item && isAdmin ? `<button type="button" class="primary" data-action="delete" style="border-color:var(--error-color,#c62828);background:transparent;color:var(--error-color,#c62828)">${this._text("delete")}</button>` : ""}
@@ -554,6 +559,7 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
 
   _onAction(button) {
     const { action, day, index } = button.dataset;
+    if (action === "toggle-schedule") return void this._toggleSchedule();
     if (action === "create") return void this._create();
     if (action === "delete") return void this._delete();
     const week = this._week();
@@ -570,6 +576,24 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
     this._item = { ...this._item, ...week };
     this._error = "";
     this._scheduleSave();
+    this._render();
+  }
+
+  async _toggleSchedule() {
+    if (!this.hass.user?.is_admin || this._scheduleToggleBusy) return;
+    this._scheduleToggleBusy = true;
+    this._render();
+    try {
+      const result = await this.hass.callWS({
+        type: "aquecimento_ninjas/schedule/set_enabled",
+        enabled: !this._scheduleEnabled,
+      });
+      this._scheduleEnabled = result.enabled === true;
+      this._error = "";
+    } catch (error) {
+      this._error = error.message || this._text("scheduleToggleError");
+    }
+    this._scheduleToggleBusy = false;
     this._render();
   }
 

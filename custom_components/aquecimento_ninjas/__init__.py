@@ -16,6 +16,7 @@ from .const import (
     CONF_CREATE_DASHBOARD,
     CONF_REGENERATE_DASHBOARD,
     CONF_SCHEDULE_ENTITY,
+    CONF_SCHEDULE_ENABLED,
     CONF_SCHEDULER_TYPE,
     DOMAIN,
     PLATFORMS,
@@ -61,6 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
     if not hass.data.get(f"{DOMAIN}_schedule_ws_registered"):
         websocket_api.async_register_command(hass, websocket_get_schedule)
         websocket_api.async_register_command(hass, websocket_select_schedule)
+        websocket_api.async_register_command(hass, websocket_set_schedule_enabled)
         hass.data[f"{DOMAIN}_schedule_ws_registered"] = True
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -86,7 +88,36 @@ async def websocket_get_schedule(hass: HomeAssistant, connection, msg: dict) -> 
     """Return the schedule helper currently used by the integration."""
     entries = hass.config_entries.async_entries(DOMAIN)
     config = {**entries[0].data, **entries[0].options} if entries else {}
-    connection.send_result(msg["id"], {"entity_id": config.get(CONF_SCHEDULE_ENTITY, "")})
+    connection.send_result(msg["id"], {
+        "entity_id": config.get(CONF_SCHEDULE_ENTITY, ""),
+        "enabled": config.get(CONF_SCHEDULE_ENABLED, True),
+    })
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/schedule/set_enabled",
+        vol.Required("enabled"): bool,
+    }
+)
+@websocket_api.async_response
+async def websocket_set_schedule_enabled(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Enable or disable schedule control of the heating system."""
+    entries = hass.config_entries.async_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_found", "Aquecimento Ninjas is not configured")
+        return
+
+    entry = entries[0]
+    enabled = msg["enabled"]
+    options = dict(entry.options)
+    options[CONF_SCHEDULE_ENABLED] = enabled
+    if options != entry.options:
+        hass.data.setdefault(f"{DOMAIN}_schedule_option_updates", set()).add(entry.entry_id)
+        hass.config_entries.async_update_entry(entry, options=options)
+        entry.runtime_data.update_schedule_config()
+    connection.send_result(msg["id"], {"enabled": enabled})
 
 
 @websocket_api.require_admin

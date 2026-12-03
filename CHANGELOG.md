@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0 – 2026-12-03
+
+- Add a persistent Schedule toggle to the weekly schedule card. When disabled, the selected Schedule helper no longer controls heating; it remains enabled by default for existing setups.
+
 ## 1.9.9.72 – 2026-12-03
 
 - Add a Portuguese (Portugal) / English language setting for integration-created dashboards and messages.
