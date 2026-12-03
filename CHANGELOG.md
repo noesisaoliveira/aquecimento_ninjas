@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.13 – 2026-12-03
+
+- Match exported charts more closely to Home Assistant History with its colors, dark plot, stepped lines, temperature scale, two-hour ticks, and titles.
+
 ## 2.0.12 – 2026-12-03
 
 - Improve XLSX temperature charts with bottom legends, dashed target lines, and a boiler setpoint comparison.

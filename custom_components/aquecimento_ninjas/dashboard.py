@@ -42,7 +42,7 @@ ICON = "mdi:radiator"
 SCHEDULE_CARD_URL = "/aquecimento_ninjas/schedule-editor.js"
 BETA_CARD_URL = "/aquecimento_ninjas/beta-dashboard.js"
 CHART_EXPORT_URL_PREFIX = "/aquecimento_ninjas/charts-export"
-CHART_EXPORT_URL = f"{CHART_EXPORT_URL_PREFIX}-v2.0.12.js"
+CHART_EXPORT_URL = f"{CHART_EXPORT_URL_PREFIX}-v2.0.13.js"
 EXCELJS_URL = "/aquecimento_ninjas/exceljs.min.js"
 FFLATE_URL = "/aquecimento_ninjas/fflate.js"
 LEGACY_AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
@@ -1205,7 +1205,6 @@ def _chart_export_card(
         groups: str | list[str],
         attribute: str | None = None,
         binary_state: bool = False,
-        dashed: bool = False,
     ) -> None:
         if entity:
             item = {
@@ -1217,20 +1216,13 @@ def _chart_export_card(
                 item["attribute"] = attribute
             if binary_state:
                 item["binary_state"] = True
-            if dashed:
-                item["dashed"] = True
             series.append(item)
 
     room_series = _room_chart_series(c, ids, t)
     if ids.average:
         room_series.append({"entity": ids.average, "name": t["average"]})
     for item in room_series:
-        add(
-            item["entity"],
-            item["name"],
-            ["rooms24h", "temperatureWeekly"],
-            dashed=item["name"].endswith(f" · {t['target']}"),
-        )
+        add(item["entity"], item["name"], ["rooms24h", "temperatureWeekly"])
     for item in _room_humidity_series(c, ids):
         add(item["entity"], item["name"], ["humidity24h", "humidityWeekly"])
 
@@ -1241,7 +1233,6 @@ def _chart_export_card(
             f"{t['boiler']} · {t['target']}",
             "boiler24h",
             "temperature",
-            dashed=True,
         )
     add(ids.on_time, t["hours_on"], "boilerHours7d")
     for room in c.rooms:
