@@ -653,19 +653,18 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
     async def async_step_delete_schedules(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if not self.hass.services.has_service("scheduler", "remove"):
-            return self.async_abort(reason="scheduler_not_loaded")
-
         if user_input is None:
-            schedule_count = len(self._scheduler_entities())
-            if not schedule_count:
+            schedule_ids = self._scheduler_entities()
+            if not schedule_ids:
                 return self.async_abort(reason="no_schedules_found")
+            if not self.hass.services.has_service("scheduler", "remove"):
+                return self.async_abort(reason="scheduler_not_loaded")
             return self.async_show_form(
                 step_id="delete_schedules",
                 data_schema=vol.Schema(
                     {vol.Required("confirm_delete", default=False): bool}
                 ),
-                description_placeholders={"count": str(schedule_count)},
+                description_placeholders={"count": str(len(schedule_ids))},
             )
 
         if not user_input.get("confirm_delete"):
@@ -674,6 +673,8 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
         schedule_ids = self._scheduler_entities()
         if not schedule_ids:
             return self.async_abort(reason="no_schedules_found")
+        if not self.hass.services.has_service("scheduler", "remove"):
+            return self.async_abort(reason="scheduler_not_loaded")
 
         removed = 0
         failed = 0

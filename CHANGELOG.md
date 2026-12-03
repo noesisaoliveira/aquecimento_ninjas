@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.9.1 – 2026-12-03
+
+- Show a friendly no-schedules result before checking whether the Scheduler removal service is loaded.
+- Keep the weekly schedule name field stable during Home Assistant state updates so it remains editable.
+- Rework Beta Labs heating cards into compact per-room controls, retain the current climate card configuration, and separate Boost from the boiler/circuit overview.
+
 ## 1.9.9 – 2026-12-03
 
 - Add an optional Beta Labs dashboard with a responsive neumorphic shell around the integration's existing controls and views; toggling the option creates or removes only the Beta Labs dashboard.

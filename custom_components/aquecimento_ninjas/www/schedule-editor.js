@@ -42,9 +42,11 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
   }
 
   set hass(value) {
+    const previousLanguage = this._hass?.language;
+    const previousAdmin = this._hass?.user?.is_admin;
     this._hass = value;
     if (!this._loaded && value) void this._load();
-    else this._render();
+    else if (previousLanguage !== value.language || previousAdmin !== value.user?.is_admin) this._render();
   }
 
   get hass() {

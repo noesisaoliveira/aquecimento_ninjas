@@ -596,31 +596,71 @@ def build_beta_dashboard(
         (view for view in dashboard["views"] if view.get("path") == "heating"), None
     )
     if heating_view is not None:
-        climate_ids = {room.climate for room in c.rooms}
+        room_names = {room.name for room in c.rooms}
+        room_entity_ids = {
+            entity_id
+            for room in c.rooms
+            for entity_id in (
+                room.climate,
+                room.sensor,
+                ids.comfort[room.id],
+                ids.eco[room.id],
+                ids.use_for_boiler[room.id],
+            )
+            if entity_id
+        }
         if ids.boiler:
-            climate_ids.add(ids.boiler)
+            room_entity_ids.add(ids.boiler)
 
-        def filter_climate_cards(cards_to_filter: list[Any]) -> list[Any]:
+        def filter_room_cards(cards_to_filter: list[Any]) -> list[Any]:
             filtered = []
             for card in cards_to_filter:
                 if not isinstance(card, dict):
                     filtered.append(card)
                     continue
-                if (
-                    card.get("type") in {"thermostat", "custom:mushroom-climate-card"}
-                    and card.get("entity") in climate_ids
-                ):
+                if card.get("title") == t["boost"]:
+                    continue
+                if card.get("type") == "heading" and card.get("heading") in room_names:
+                    continue
+                if card.get("entity") in room_entity_ids:
                     continue
                 nested = card.get("cards")
                 if isinstance(nested, list):
-                    card = {**card, "cards": filter_climate_cards(nested)}
+                    nested = filter_room_cards(nested)
+                    if not nested:
+                        continue
+                    card = {**card, "cards": nested}
+                entities = card.get("entities")
+                if isinstance(entities, list):
+                    entities = [
+                        item for item in entities
+                        if (item.get("entity") if isinstance(item, dict) else item)
+                        not in room_entity_ids
+                    ]
+                    if not entities:
+                        continue
+                    card = {**card, "entities": entities}
                 filtered.append(card)
             return filtered
 
-        sections = heating_view.get("sections", [])
-        for section in sections:
-            if isinstance(section.get("cards"), list):
-                section["cards"] = filter_climate_cards(section["cards"])
+        sections = []
+        for section in heating_view.get("sections", []):
+            section_cards = section.get("cards")
+            if isinstance(section_cards, list):
+                if any(
+                    isinstance(card, dict)
+                    and (
+                        card.get("heading") == t["boost"]
+                        or card.get("title") == t["boost"]
+                    )
+                    for card in section_cards
+                ):
+                    continue
+                section_cards = filter_room_cards(section_cards)
+                if not section_cards:
+                    continue
+                section = {**section, "cards": section_cards}
+            sections.append(section)
         heading_section = bool(
             sections
             and any(card.get("type") == "heading" for card in sections[0].get("cards", []))
@@ -628,15 +668,93 @@ def build_beta_dashboard(
         beta_heating = {
             "type": "custom:aquecimento-ninjas-beta-heating",
             "boiler": {"entity": ids.boiler, "name": t["boiler"]},
+            "display_only": True,
             "rooms": [
                 {"entity": room.climate, "name": room.name, "valves": room.valves}
                 for room in c.rooms
             ],
         }
+        room_cards = []
+        for room in c.rooms:
+            if "mushroom" in cards:
+                climate_card = _m_climate(room.climate, room.name)
+                temperature_card = _m_entity(
+                    room.sensor, t["room_temp"], "mdi:thermometer", "red"
+                )
+                boiler_card = _m_toggle(
+                    ids.use_for_boiler[room.id], t["use_for_boiler"], ICON, "orange"
+                )
+                comfort_card = _m_number(
+                    ids.comfort[room.id], t["comfort"], "mdi:sun-thermometer", "orange"
+                )
+                eco_card = _m_number(ids.eco[room.id], t["eco"], "mdi:leaf", "green")
+            else:
+                climate_card = {"type": "tile", "entity": room.climate, "name": room.name}
+                temperature_card = (
+                    {"type": "tile", "entity": room.sensor, "name": t["room_temp"]}
+                    if room.sensor else None
+                )
+                boiler_card = (
+                    {
+                        "type": "tile",
+                        "entity": ids.use_for_boiler[room.id],
+                        "name": t["use_for_boiler"],
+                        "tap_action": {"action": "toggle"},
+                    }
+                    if ids.use_for_boiler[room.id] else None
+                )
+                comfort_card = (
+                    {"type": "tile", "entity": ids.comfort[room.id], "name": t["comfort"]}
+                    if ids.comfort[room.id] else None
+                )
+                eco_card = (
+                    {"type": "tile", "entity": ids.eco[room.id], "name": t["eco"]}
+                    if ids.eco[room.id] else None
+                )
+            room_cards.append(
+                {
+                    "type": "custom:aquecimento-ninjas-beta-room",
+                    "name": room.name,
+                    "entity": room.climate,
+                    "sensor": room.sensor,
+                    "boiler_entity": ids.boiler,
+                    "valves": room.valves,
+                    "cards": {
+                        "climate": climate_card,
+                        "temperature": temperature_card,
+                        "use_for_boiler": boiler_card,
+                        "comfort": comfort_card,
+                        "eco": eco_card,
+                    },
+                }
+            )
         sections.insert(
             1 if heading_section else 0,
             {"type": "grid", "column_span": 4, "cards": [beta_heating]},
         )
+        sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
+        if "mushroom" in cards:
+            sections.append(_boost_section(c, ids, t))
+        else:
+            sections.append(
+                _section(
+                    [
+                        _heading(t["boost"], "mdi:fire-circle"),
+                        _entities(
+                            t["boost"],
+                            [
+                                ids.boost,
+                                ids.boost_end,
+                                ids.boost_hours,
+                                ids.boost_temp,
+                                *[ids.boost_room[room.id] for room in c.rooms],
+                            ],
+                            show_header_toggle=False,
+                        ),
+                    ]
+                )
+            )
+        heating_view["sections"] = sections
     return {
         "title": t["beta_title"],
         "views": [
