@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.4 – 2026-12-03
+
+- Migrate existing installations to turn heating on during active schedule blocks and off when inactive.
+
 ## 2.0.3 – 2026-12-03
 
 - Default new installations to turning the master heating switch on for active schedule blocks and off when inactive; retain each existing installation's saved choice.

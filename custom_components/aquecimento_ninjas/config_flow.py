@@ -522,7 +522,7 @@ def _valves_left(rooms: list[dict[str, Any]]) -> int:
 class AquecimentoNinjasConfigFlow(ConfigFlow, domain=DOMAIN):
     """Installation wizard."""
 
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}

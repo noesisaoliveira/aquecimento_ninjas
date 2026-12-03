@@ -15,11 +15,13 @@ from .const import (
     CONF_BETA_LABS,
     CONF_CREATE_DASHBOARD,
     CONF_REGENERATE_DASHBOARD,
+    CONF_SCHEDULE_ACTION,
     CONF_SCHEDULE_ENTITY,
     CONF_SCHEDULE_ENABLED,
     CONF_SCHEDULER_TYPE,
     DOMAIN,
     PLATFORMS,
+    SCHEDULE_ACTION_HEATING,
     SCHEDULER_CARD,
     SCHEDULER_ENTITY,
 )
@@ -40,6 +42,13 @@ type AquecimentoConfigEntry = ConfigEntry[HeatingController]
 SERVICE_CREATE_DASHBOARD = "create_dashboard"
 SERVICE_START_BOOST = "start_boost"
 SERVICE_STOP_BOOST = "stop_boost"
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
+    """Set schedule blocks to control heating for existing installations."""
+    options = {**entry.options, CONF_SCHEDULE_ACTION: SCHEDULE_ACTION_HEATING}
+    hass.config_entries.async_update_entry(entry, options=options, version=2)
+    return True
 
 
 def _import_platforms() -> None:
