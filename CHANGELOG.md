@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.9.3 – 2026-12-03
+
+- Restore the integration-owned Beta Labs dashboard and keep its existing heating-only visualization, controls, and other views.
+- Remove the full Aura bundle and migrate the generated Aura-only dashboard back to Beta Labs without overwriting customized dashboards.
+
 ## 1.9.9.2 – 2026-12-03
 
 - Fix Scheduler schedule cleanup on Home Assistant 2026.11.3 and show the no-schedules result instead of an HTTP 500.

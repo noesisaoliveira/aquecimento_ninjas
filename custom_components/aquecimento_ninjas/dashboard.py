@@ -40,7 +40,8 @@ _LOGGER = logging.getLogger(__name__)
 ICON = "mdi:radiator"
 
 SCHEDULE_CARD_URL = "/aquecimento_ninjas/schedule-editor.js"
-AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
+BETA_CARD_URL = "/aquecimento_ninjas/beta-dashboard.js"
+LEGACY_AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
 
 CARD_RESOURCES = {
     "mushroom": "mushroom",
@@ -288,11 +289,28 @@ async def _register_schedule_card(hass: HomeAssistant) -> None:
     )
 
 
-async def _register_aura_card(hass: HomeAssistant) -> None:
-    """Serve the bundled Aura-based dashboard card from this integration."""
+async def _register_beta_card(hass: HomeAssistant) -> None:
+    """Serve the integration-owned Beta Labs dashboard module."""
     await _register_module_card(
-        hass, AURA_CARD_URL, "AquecimentoNinjas.js", f"{DOMAIN}_aura_card_static"
+        hass, BETA_CARD_URL, "beta-dashboard.js", f"{DOMAIN}_beta_card_static"
     )
+
+
+async def _unregister_legacy_aura_resource(hass: HomeAssistant) -> None:
+    """Remove the full Aura module resource left by version 1.9.9.2."""
+    data = _lovelace_data(hass)
+    resources = data.get("resources") if isinstance(data, dict) else getattr(data, "resources", None)
+    if resources is None or not hasattr(resources, "async_delete_item"):
+        return
+    try:
+        if hasattr(resources, "async_get_info"):
+            await resources.async_get_info()
+        for item in resources.async_items():
+            if item.get("url") == LEGACY_AURA_CARD_URL and item.get("id"):
+                await resources.async_delete_item(item["id"])
+                return
+    except Exception:  # noqa: BLE001 - internal Lovelace resource API may change
+        _LOGGER.debug("Could not remove the legacy Aura Lovelace resource", exc_info=True)
 
 
 def _storage(
@@ -383,7 +401,7 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
         )
 
 
-def _is_generated_beta_dashboard(config: Any) -> bool:
+def _is_generated_aura_dashboard(config: Any) -> bool:
     if not isinstance(config, dict):
         return False
     views = config.get("views")
@@ -398,7 +416,7 @@ def _is_generated_beta_dashboard(config: Any) -> bool:
         and isinstance(cards, list)
         and len(cards) == 1
         and isinstance(cards[0], dict)
-        and cards[0].get("type") == "custom:aquecimento-ninjas-beta-dashboard"
+        and cards[0].get("type") == "custom:aquecimento-ninjas-aura"
     )
 
 
@@ -409,7 +427,9 @@ async def async_setup_beta_dashboard(
     controller: HeatingController = entry.runtime_data
     title = TEXTS[controller.lang]["beta_title"]
     try:
-        await _register_aura_card(hass)
+        await _unregister_legacy_aura_resource(hass)
+        await _register_schedule_card(hass)
+        await _register_beta_card(hass)
         dashboards = _lovelace_dashboards(hass)
         if dashboards is None:
             _LOGGER.warning("Lovelace is not loaded; Beta Labs dashboard not created")
@@ -434,8 +454,9 @@ async def async_setup_beta_dashboard(
             existing = await storage.async_load(False)
         except Exception:  # noqa: BLE001 - ConfigNotFound when nothing saved yet
             existing = None
-        if force or not existing or _is_generated_beta_dashboard(existing):
-            await storage.async_save(build_beta_dashboard(hass, controller))
+        cards = await _installed_cards(hass)
+        if force or not existing or _is_generated_aura_dashboard(existing):
+            await storage.async_save(build_beta_dashboard(hass, controller, cards))
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception("Could not create the Beta Labs dashboard")
 
@@ -603,28 +624,180 @@ def build_dashboard(
 
 
 def build_beta_dashboard(
-    hass: HomeAssistant, c: HeatingController
+    hass: HomeAssistant, c: HeatingController, cards: set[str]
 ) -> dict[str, Any]:
-    """Render the complete Aura dashboard in the Beta Labs panel."""
+    """Wrap the integration's dashboard views in the Beta Labs interface."""
+    dashboard = build_dashboard(hass, c, cards)
     t = TEXTS[c.lang]
     ids = _ids(hass, c)
-    source = c.boiler_climate_id or ids.boiler or (c.rooms[0].climate if c.rooms else None)
-    aura_card: dict[str, Any] = {"type": "custom:aquecimento-ninjas-aura", "title": "Aura"}
-    if source:
-        aura_card["heating_page"] = {
-            "source": source,
-            "source_name": t["boiler"],
-            "boiler_name": t["boiler"],
-            "boiler": c.boiler_switch_id or ids.boiler or source,
-            "boiler_switch": c.boiler_switch_id,
-            "boost_switch": ids.boost,
-            "boost_switch_name": t["boost"],
-            "reference_temperature": ids.reference,
+    heating_view = next(
+        (view for view in dashboard["views"] if view.get("path") == "heating"), None
+    )
+    if heating_view is not None:
+        room_names = {room.name for room in c.rooms}
+        room_entity_ids = {
+            entity_id
+            for room in c.rooms
+            for entity_id in (
+                room.climate,
+                room.sensor,
+                ids.comfort[room.id],
+                ids.eco[room.id],
+                ids.use_for_boiler[room.id],
+            )
+            if entity_id
+        }
+        if ids.boiler:
+            room_entity_ids.add(ids.boiler)
+
+        def filter_room_cards(cards_to_filter: list[Any]) -> list[Any]:
+            filtered = []
+            for card in cards_to_filter:
+                if not isinstance(card, dict):
+                    filtered.append(card)
+                    continue
+                if card.get("title") == t["boost"]:
+                    continue
+                if card.get("type") == "heading" and card.get("heading") in room_names:
+                    continue
+                if card.get("entity") in room_entity_ids:
+                    continue
+                nested = card.get("cards")
+                if isinstance(nested, list):
+                    nested = filter_room_cards(nested)
+                    if not nested:
+                        continue
+                    card = {**card, "cards": nested}
+                entities = card.get("entities")
+                if isinstance(entities, list):
+                    entities = [
+                        item
+                        for item in entities
+                        if (item.get("entity") if isinstance(item, dict) else item)
+                        not in room_entity_ids
+                    ]
+                    if not entities:
+                        continue
+                    card = {**card, "entities": entities}
+                filtered.append(card)
+            return filtered
+
+        sections = []
+        for section in heating_view.get("sections", []):
+            section_cards = section.get("cards")
+            if isinstance(section_cards, list):
+                if any(
+                    isinstance(card, dict)
+                    and (
+                        card.get("heading") == t["boost"]
+                        or card.get("title") == t["boost"]
+                    )
+                    for card in section_cards
+                ):
+                    continue
+                section_cards = filter_room_cards(section_cards)
+                if not section_cards:
+                    continue
+                section = {**section, "cards": section_cards}
+            sections.append(section)
+        heading_section = bool(
+            sections
+            and any(card.get("type") == "heading" for card in sections[0].get("cards", []))
+        )
+        beta_heating = {
+            "type": "custom:aquecimento-ninjas-beta-heating",
+            "boiler": {"entity": ids.boiler, "name": t["boiler"]},
+            "display_only": True,
             "rooms": [
-                {"name": room.name, "climate": room.climate}
+                {"entity": room.climate, "name": room.name, "valves": room.valves}
                 for room in c.rooms
             ],
         }
+        room_cards = []
+        for room in c.rooms:
+            if "mushroom" in cards:
+                climate_card = _m_climate(room.climate, room.name)
+                temperature_card = _m_entity(
+                    room.sensor, t["room_temp"], "mdi:thermometer", "red"
+                )
+                boiler_card = _m_toggle(
+                    ids.use_for_boiler[room.id], t["use_for_boiler"], ICON, "orange"
+                )
+                comfort_card = _m_number(
+                    ids.comfort[room.id], t["comfort"], "mdi:sun-thermometer", "orange"
+                )
+                eco_card = _m_number(ids.eco[room.id], t["eco"], "mdi:leaf", "green")
+            else:
+                climate_card = {"type": "tile", "entity": room.climate, "name": room.name}
+                temperature_card = (
+                    {"type": "tile", "entity": room.sensor, "name": t["room_temp"]}
+                    if room.sensor
+                    else None
+                )
+                boiler_card = (
+                    {
+                        "type": "tile",
+                        "entity": ids.use_for_boiler[room.id],
+                        "name": t["use_for_boiler"],
+                        "tap_action": {"action": "toggle"},
+                    }
+                    if ids.use_for_boiler[room.id]
+                    else None
+                )
+                comfort_card = (
+                    {"type": "tile", "entity": ids.comfort[room.id], "name": t["comfort"]}
+                    if ids.comfort[room.id]
+                    else None
+                )
+                eco_card = (
+                    {"type": "tile", "entity": ids.eco[room.id], "name": t["eco"]}
+                    if ids.eco[room.id]
+                    else None
+                )
+            room_cards.append(
+                {
+                    "type": "custom:aquecimento-ninjas-beta-room",
+                    "name": room.name,
+                    "entity": room.climate,
+                    "sensor": room.sensor,
+                    "boiler_entity": ids.boiler,
+                    "valves": room.valves,
+                    "cards": {
+                        "climate": climate_card,
+                        "temperature": temperature_card,
+                        "use_for_boiler": boiler_card,
+                        "comfort": comfort_card,
+                        "eco": eco_card,
+                    },
+                }
+            )
+        sections.insert(
+            1 if heading_section else 0,
+            {"type": "grid", "column_span": 4, "cards": [beta_heating]},
+        )
+        sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
+        if "mushroom" in cards:
+            sections.append(_boost_section(c, ids, t))
+        else:
+            sections.append(
+                _section(
+                    [
+                        _heading(t["boost"], "mdi:fire-circle"),
+                        _entities(
+                            t["boost"],
+                            [
+                                ids.boost,
+                                ids.boost_end,
+                                ids.boost_hours,
+                                ids.boost_temp,
+                                *[ids.boost_room[room.id] for room in c.rooms],
+                            ],
+                            show_header_toggle=False,
+                        ),
+                    ]
+                )
+            )
+        heating_view["sections"] = sections
     return {
         "title": t["beta_title"],
         "views": [
@@ -633,7 +806,12 @@ def build_beta_dashboard(
                 "path": "beta-labs",
                 "icon": "mdi:flask-outline",
                 "type": "panel",
-                "cards": [aura_card],
+                "cards": [
+                    {
+                        "type": "custom:aquecimento-ninjas-beta-dashboard",
+                        "views": dashboard["views"],
+                    }
+                ],
             }
         ],
     }
