@@ -75,11 +75,14 @@ async def async_setup_entry(
 def _room_has_humidity_source(controller: HeatingController, room: Room) -> bool:
     if room.humidity_sensor:
         return True
-    state = controller.hass.states.get(room.sensor)
-    return bool(
-        state
-        and any(state.attributes.get(key) is not None for key in ("humidity", "relative_humidity"))
-    )
+    for entity, attributes in (
+        (room.sensor, ("humidity", "relative_humidity")),
+        (room.climate, ("current_humidity", "humidity", "relative_humidity")),
+    ):
+        state = controller.hass.states.get(entity)
+        if state and any(state.attributes.get(key) is not None for key in attributes):
+            return True
+    return False
 
 
 class _TemperatureBase(AquecimentoEntity, SensorEntity):
@@ -193,9 +196,11 @@ class RoomHumiditySensor(AquecimentoEntity, SensorEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        source_entities = [self._room.sensor]
-        if self._room.humidity_sensor:
-            source_entities.append(self._room.humidity_sensor)
+        source_entities = (
+            [self._room.humidity_sensor]
+            if self._room.humidity_sensor
+            else [self._room.sensor, self._room.climate]
+        )
         self.async_on_remove(
             async_track_state_change_event(
                 self.hass, source_entities, self._handle_source_change
@@ -214,12 +219,20 @@ class RoomHumiditySensor(AquecimentoEntity, SensorEntity):
             state = self.hass.states.get(self._room.humidity_sensor)
             value = state.state if state else None
         else:
-            state = self.hass.states.get(self._room.sensor)
-            value = (
-                state.attributes.get("humidity", state.attributes.get("relative_humidity"))
-                if state
-                else None
-            )
+            value = None
+            for entity, attributes in (
+                (self._room.sensor, ("humidity", "relative_humidity")),
+                (self._room.climate, ("current_humidity", "humidity", "relative_humidity")),
+            ):
+                state = self.hass.states.get(entity)
+                if not state:
+                    continue
+                for attribute in attributes:
+                    value = state.attributes.get(attribute)
+                    if value is not None:
+                        break
+                if value is not None:
+                    break
         try:
             self._attr_native_value = float(value) if value is not None else None
         except (TypeError, ValueError):

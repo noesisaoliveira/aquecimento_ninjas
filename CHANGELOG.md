@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.6 – 2026-12-03
+
+- Read room humidity from thermostat attributes when no separate humidity sensor is configured, and show it alongside room temperature in Beta Labs readings.
+- Support Home Assistant's compact, entity-keyed history response when exporting chart data to XLSX.
+
 ## 2.0.5 – 2026-12-03
 
 - Add room humidity sensor configuration and 24-hour and weekly humidity charts.

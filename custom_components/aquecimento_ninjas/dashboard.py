@@ -1104,11 +1104,16 @@ def _room_humidity_series(c: HeatingController, ids: Ids) -> list[dict[str, Any]
         if not entity:
             continue
         if not room.humidity_sensor:
-            state = c.hass.states.get(room.sensor)
-            if not state or not any(
-                state.attributes.get(key) is not None
-                for key in ("humidity", "relative_humidity")
+            has_humidity = False
+            for source, attributes in (
+                (room.sensor, ("humidity", "relative_humidity")),
+                (room.climate, ("current_humidity", "humidity", "relative_humidity")),
             ):
+                state = c.hass.states.get(source)
+                if state and any(state.attributes.get(key) is not None for key in attributes):
+                    has_humidity = True
+                    break
+            if not has_humidity:
                 continue
         sensors.append({"entity": entity, "name": room.name})
     return sensors
@@ -1119,6 +1124,44 @@ def _room_sensors(c: HeatingController, t: dict[str, str], ids: Ids) -> list[dic
     if ids.average:
         sensors.append({"entity": ids.average, "name": t["average"]})
     return sensors
+
+
+def _room_reading_cards(
+    c: HeatingController, ids: Ids, t: dict[str, str]
+) -> list[dict[str, Any]]:
+    cards = []
+    for room in c.rooms:
+        humidity_entity = ids.humidity.get(room.id)
+        if humidity_entity:
+            humidity_template = (
+                f"{{% set humidity = states('{humidity_entity}') %}}"
+                "{% if humidity in ['unknown', 'unavailable', ''] %}"
+                f"{{% set humidity = state_attr('{room.climate}', 'current_humidity') %}}"
+                "{% endif %}"
+            )
+        else:
+            humidity_template = (
+                f"{{% set humidity = state_attr('{room.climate}', 'current_humidity') %}}"
+            )
+        cards.append(
+            {
+                "type": "custom:mushroom-template-card",
+                "primary": room.name,
+                "secondary": (
+                    f"{{{{ states('{room.sensor}') }}}} °C · "
+                    + humidity_template
+                    + "{{ (humidity | float | round(0) | int) if humidity not in [none, 'unknown', 'unavailable', ''] else '-' }}%"
+                    + f"\n{{% set reading = expand('{room.sensor}') %}}"
+                    + f"{{% if reading and reading[0].last_updated %}}{{{{ relative_time(reading[0].last_updated) }}}} {t['ago']}{{% endif %}}"
+                ),
+                "multiline_secondary": True,
+                "icon": "mdi:thermometer-water",
+                "icon_color": "blue",
+                "entity": room.sensor,
+                "grid_options": {"columns": 12},
+            }
+        )
+    return cards
 
 
 def _chart_export_card(
@@ -1752,10 +1795,8 @@ def _enhanced_charts(
         [
             _heading(t["balance"], "mdi:scale-balance"),
             _m_entity(ids.spread, t["spread"], "mdi:arrow-expand-vertical", "blue"),
-            _entities(
-                t["last_reading"],
-                [{"entity": r.sensor, "name": r.name, "secondary_info": "last-updated"} for r in c.rooms],
-            ),
+            _heading(t["last_reading"], "mdi:thermometer-water"),
+            *_room_reading_cards(c, ids, t),
         ]
     )
 

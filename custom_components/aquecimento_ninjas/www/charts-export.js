@@ -60,6 +60,18 @@ function columnName(index) {
   return name;
 }
 
+function normalizeHistory(histories, series) {
+  const entries = Array.isArray(histories)
+    ? histories.map((points, index) => [series[index]?.entity, points])
+    : Object.entries(histories || {});
+  return entries.flatMap(([entity, points]) => (points || []).map((point) => ({
+    entity: point.entity_id || entity,
+    timestamp: point.last_changed || point.last_updated || point.lu,
+    state: point.state ?? point.s,
+    attributes: point.attributes || point.a || {},
+  })));
+}
+
 function excelDate(date) {
   return date.getTime() / 86400000 + 25569;
 }
@@ -252,32 +264,30 @@ class AquecimentoNinjasChartExport extends HTMLElement {
         ["temperature", []], ["humidity", []], ["boiler", []],
         ["battery", []], ["window", []], ["other", []],
       ]);
-      for (let index = 0; index < (histories || []).length; index += 1) {
-        for (const point of histories[index] || []) {
-          const item = byEntity.get(point.entity_id) || series[index];
-          if (!item) continue;
-          const timestamp = new Date(point.last_changed || point.last_updated);
-          const raw = item.attribute ? point.attributes?.[item.attribute] : point.state;
-          if (Number.isNaN(timestamp.getTime()) || raw == null || raw === "unknown" || raw === "unavailable") {
-            continue;
-          }
-          const numericValue = Number(raw);
-          const value = item.binary_state
-            ? raw === "on" ? 1 : raw === "off" ? 0 : null
-            : String(raw).trim() !== "" && Number.isFinite(numericValue)
-              ? numericValue
-              : String(raw);
-          if (value == null) continue;
-          const group = groups.has(item.group) ? item.group : "other";
-          groups.get(group).push({
-            timestamp,
-            key: `${item.entity}|${item.attribute || ""}`,
-            name: item.name,
-            value,
-            unit: point.attributes?.unit_of_measurement || "",
-            entity: item.entity,
-          });
+      for (const point of normalizeHistory(histories, series)) {
+        const item = byEntity.get(point.entity);
+        if (!item) continue;
+        const timestamp = new Date(point.timestamp);
+        const raw = item.attribute ? point.attributes[item.attribute] : point.state;
+        if (Number.isNaN(timestamp.getTime()) || raw == null || raw === "unknown" || raw === "unavailable") {
+          continue;
         }
+        const numericValue = Number(raw);
+        const value = item.binary_state
+          ? raw === "on" ? 1 : raw === "off" ? 0 : null
+          : String(raw).trim() !== "" && Number.isFinite(numericValue)
+            ? numericValue
+            : String(raw);
+        if (value == null) continue;
+        const group = groups.has(item.group) ? item.group : "other";
+        groups.get(group).push({
+          timestamp,
+          key: `${item.entity}|${item.attribute || ""}`,
+          name: item.name,
+          value,
+          unit: point.attributes.unit_of_measurement || "",
+          entity: item.entity,
+        });
       }
 
       const total = [...groups.values()].reduce((count, rows) => count + rows.length, 0);
