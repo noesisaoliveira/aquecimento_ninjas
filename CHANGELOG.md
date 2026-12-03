@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.12 – 2026-12-03
+
+- Improve XLSX temperature charts with bottom legends, dashed target lines, and a boiler setpoint comparison.
+
 ## 2.0.11 – 2026-12-03
 
 - Fix Excel rejecting exported charts by using supported date-axis units for 24-hour chart intervals.

@@ -79,9 +79,9 @@ function columnName(index) {
   return name;
 }
 
-function normalizeHistory(histories, series) {
+function normalizeHistory(histories, entityIds) {
   const entries = Array.isArray(histories)
-    ? histories.map((points, index) => [series[index]?.entity, points])
+    ? histories.map((points, index) => [entityIds[index], points])
     : Object.entries(histories || {});
   return entries.flatMap(([entity, points]) => (points || []).map((point) => {
     const rawTimestamp = point.last_changed ?? point.last_updated ?? point.lu;
@@ -129,7 +129,7 @@ function chartPart(spec, chartIndex, copy) {
     const color = colors[index % colors.length];
     const seriesStyle = spec.chartType === "column"
       ? `<c:spPr><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>`
-      : `<c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:ln></c:spPr>`;
+      : `<c:spPr><a:ln w="${item.dashed ? "19050" : "28575"}"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill>${item.dashed ? '<a:prstDash val="dash"/>' : ""}</a:ln></c:spPr>`;
     const lineOptions = spec.chartType === "column"
       ? ""
       : '<c:marker><c:symbol val="none"/></c:marker>';
@@ -144,7 +144,7 @@ function chartPart(spec, chartIndex, copy) {
     ? `<c:catAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="@" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="1"/></c:catAx>`
     : `<c:dateAx><c:axId val="${axisCategory}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="${is24Hours ? "hh:mm" : "dd/mm"}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisValue}"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblOffset val="100"/><c:baseTimeUnit val="days"/><c:majorUnit val="${is24Hours ? "0.1666667" : "1"}"/><c:majorTimeUnit val="days"/></c:dateAx>`;
   const legend = spec.series.length > 1
-    ? `<c:legend><c:legendPos val="r"/><c:layout/><c:overlay val="0"/></c:legend>`
+    ? `<c:legend><c:legendPos val="b"/><c:layout/><c:overlay val="0"/></c:legend>`
     : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:date1904 val="0"/><c:lang val="en-US"/><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="en-US" sz="1400" b="1"/><a:t>${xmlEscape(copy[spec.group])}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:plotArea><c:layout/>${chartType}${categoryAxis}<c:valAx><c:axId val="${axisValue}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="D9E1E8"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="0.0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="${axisCategory}"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx></c:plotArea>${legend}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/><c:showDLblsOverMax val="0"/></c:chart></c:chartSpace>`;
 }
@@ -309,37 +309,45 @@ class AquecimentoNinjasChartExport extends HTMLElement {
         no_attributes: false,
       });
 
-      const byEntity = new Map(series.map((item) => [item.entity, item]));
+      const byEntity = new Map();
+      for (const item of series) {
+        const entitySeries = byEntity.get(item.entity) || [];
+        entitySeries.push(item);
+        byEntity.set(item.entity, entitySeries);
+      }
       const groups = new Map(CHART_GROUPS.map((group) => [group, []]));
-      for (const point of normalizeHistory(histories, series)) {
-        const item = byEntity.get(point.entity);
-        if (!item) continue;
+      const entityIds = [...new Set(series.map((item) => item.entity))];
+      for (const point of normalizeHistory(histories, entityIds)) {
+        const entitySeries = byEntity.get(point.entity);
+        if (!entitySeries) continue;
         const timestamp = new Date(point.timestamp);
-        const raw = item.attribute ? point.attributes[item.attribute] : point.state;
-        if (Number.isNaN(timestamp.getTime()) || raw == null || raw === "unknown" || raw === "unavailable") {
-          continue;
-        }
-        const numericValue = Number(raw);
-        const value = item.binary_state
-          ? raw === "on" ? 1 : raw === "off" ? 0 : null
-          : String(raw).trim() !== "" && Number.isFinite(numericValue)
-            ? numericValue
-            : String(raw);
-        if (value == null) continue;
-        for (const group of item.groups || (item.group ? [item.group] : [])) {
-          if (!HISTORY_GROUPS.has(group)) continue;
-          const groupStart = LAST_24_HOUR_GROUPS.has(group)
-            ? end.getTime() - 24 * 60 * 60 * 1000
-            : start.getTime();
-          if (timestamp.getTime() < groupStart) continue;
-          groups.get(group).push({
-            timestamp,
-            key: `${item.entity}|${item.attribute || ""}`,
-            name: item.name,
-            value,
-            unit: point.attributes.unit_of_measurement || "",
-            entity: item.entity,
-          });
+        if (Number.isNaN(timestamp.getTime())) continue;
+        for (const item of entitySeries) {
+          const raw = item.attribute ? point.attributes[item.attribute] : point.state;
+          if (raw == null || raw === "unknown" || raw === "unavailable") continue;
+          const numericValue = Number(raw);
+          const value = item.binary_state
+            ? raw === "on" ? 1 : raw === "off" ? 0 : null
+            : String(raw).trim() !== "" && Number.isFinite(numericValue)
+              ? numericValue
+              : String(raw);
+          if (value == null) continue;
+          for (const group of item.groups || (item.group ? [item.group] : [])) {
+            if (!HISTORY_GROUPS.has(group)) continue;
+            const groupStart = LAST_24_HOUR_GROUPS.has(group)
+              ? end.getTime() - 24 * 60 * 60 * 1000
+              : start.getTime();
+            if (timestamp.getTime() < groupStart) continue;
+            groups.get(group).push({
+              timestamp,
+              key: `${item.entity}|${item.attribute || ""}`,
+              name: item.name,
+              value,
+              unit: point.attributes.unit_of_measurement || "",
+              entity: item.entity,
+              dashed: item.dashed || false,
+            });
+          }
         }
       }
 
@@ -402,7 +410,12 @@ class AquecimentoNinjasChartExport extends HTMLElement {
             : Math.floor(row.timestamp.getTime() / CHART_BUCKET_MS) * CHART_BUCKET_MS;
           timeSet.add(timestamp);
           if (!seriesMap.has(row.key)) {
-            seriesMap.set(row.key, { name: row.name, unit: row.unit, values: new Map() });
+            seriesMap.set(row.key, {
+              name: row.name,
+              unit: row.unit,
+              dashed: row.dashed,
+              values: new Map(),
+            });
           }
           seriesMap.get(row.key).values.set(timestamp, row.value);
         }
@@ -417,6 +430,7 @@ class AquecimentoNinjasChartExport extends HTMLElement {
             key,
             name: item.name,
             header: item.unit ? `${item.name} (${item.unit})` : item.name,
+            dashed: item.dashed,
             values,
             column: index + 2,
           };
