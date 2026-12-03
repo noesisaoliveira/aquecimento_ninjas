@@ -660,7 +660,7 @@ def build_beta_dashboard(
                     continue
                 if card.get("title") == t["boost"]:
                     continue
-                if card.get("type") == "heading" and card.get("heading") in room_names | {t["heating"]}:
+                if card.get("type") == "heading" and card.get("heading") in room_names | {t["heating"], t["boiler"]}:
                     continue
                 if card.get("entity") in room_entity_ids:
                     continue
@@ -698,6 +698,7 @@ def build_beta_dashboard(
             t["mode_presence"]: "mdi:account-clock",
             t["boost"]: "mdi:fire-circle",
         }
+        deferred_groups = []
         sections = []
         for section in heating_view.get("sections", []):
             section_cards = section.get("cards")
@@ -715,36 +716,44 @@ def build_beta_dashboard(
                 group_title = card.get("heading")
                 if group_title in group_icons:
                     group_cards = section_cards[index + 1 :]
-                    remaining.append(
-                        {
-                            "type": "custom:aquecimento-ninjas-beta-group",
-                            "title": group_title,
-                            "icon": group_icons[group_title],
-                            "cards": [item for item in group_cards if item],
-                        }
-                    )
+                    group_card = {
+                        "type": "custom:aquecimento-ninjas-beta-group",
+                        "title": group_title,
+                        "icon": group_icons[group_title],
+                        "cards": [item for item in group_cards if item],
+                    }
+                    if group_title == t["mode_presence"]:
+                        deferred_groups.append(group_card)
+                    else:
+                        remaining.append(group_card)
                     break
                 group_title = card.get("title")
                 if group_title in group_icons:
                     grouped_card = {**card}
                     grouped_card.pop("title", None)
-                    remaining.append(
-                        {
-                            "type": "custom:aquecimento-ninjas-beta-group",
-                            "title": group_title,
-                            "icon": group_icons[group_title],
-                            "cards": [grouped_card],
-                        }
-                    )
+                    group_card = {
+                        "type": "custom:aquecimento-ninjas-beta-group",
+                        "title": group_title,
+                        "icon": group_icons[group_title],
+                        "cards": [grouped_card],
+                    }
+                    if group_title == t["mode_presence"]:
+                        deferred_groups.append(group_card)
+                    else:
+                        remaining.append(group_card)
                 else:
                     remaining.append(card)
                 index += 1
             filtered = filter_room_cards(remaining)
             if filtered:
                 sections.append({**section, "cards": filtered})
-        heading_section = bool(
+        controls_section = bool(
             sections
-            and any(card.get("type") == "heading" for card in sections[0].get("cards", []))
+            and any(
+                isinstance(card, dict)
+                and card.get("type") == "custom:mushroom-chips-card"
+                for card in sections[0].get("cards", [])
+            )
         )
         beta_heating = {
             "type": "custom:aquecimento-ninjas-beta-heating",
@@ -823,9 +832,10 @@ def build_beta_dashboard(
                 }
             )
         sections.insert(
-            1 if heading_section else 0,
+            1 if controls_section else 0,
             {"type": "grid", "column_span": 4, "cards": [beta_heating]},
         )
+        room_cards.extend(deferred_groups)
         sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
         heating_view["sections"] = sections
     return {

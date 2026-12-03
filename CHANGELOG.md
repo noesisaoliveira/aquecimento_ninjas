@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.9.6 – 2026-12-03
+
+- Remove the redundant Boiler heading, keep the heating controls below the view title and above the boiler, and place Mode and presence after the room cards.
+- Reformat the Charts view by aligning section headings and summary across the full width.
+
 ## 1.9.9.5 – 2026-12-03
 
 - Reissue version 1.9.9.4 without functional code changes.

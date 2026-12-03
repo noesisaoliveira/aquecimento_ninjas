@@ -347,7 +347,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
           <div class="beta-tag"><span class="beta-dot"></span>${this._text("beta")}</div>
         </header>
         <nav class="nav" aria-label="${this._text("controls")}">${tabs}</nav>
-        ${activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div><div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div></div><div class="sections" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
+        ${activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div><div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div></div><div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
       </div></main>`;
 
     this.shadowRoot.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
@@ -373,6 +373,9 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
           } else {
             const shell = document.createElement("div");
             shell.className = "card-shell";
+            if (activeView.path === "charts" && ["heading", "custom:mushroom-chips-card"].includes(cardConfig.type)) {
+              shell.style.gridColumn = "1 / -1";
+            }
             shell.append(card);
             grid.append(shell);
           }
