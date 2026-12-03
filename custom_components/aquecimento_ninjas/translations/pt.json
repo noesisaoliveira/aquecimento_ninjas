@@ -113,10 +113,12 @@
         "title": "Horário",
         "data": {
           "scheduler_type": "Tipo de horário",
-          "schedule_entity": "Entidade Schedule"
+          "schedule_entity": "Entidade Schedule",
+          "schedule_action": "Ação do horário"
         },
         "data_description": {
-          "schedule_entity": "Seleciona um helper Schedule existente. Ativo, seleciona Conforto; inativo, seleciona Eco."
+          "schedule_entity": "Seleciona um helper Schedule existente.",
+          "schedule_action": "Só se aplica à entidade Schedule. Escolhe se ativo/inativo seleciona Conforto/Eco ou liga/desliga o interruptor geral do aquecimento."
         }
       },
       "dashboard": {
@@ -267,6 +269,12 @@
     }
   },
   "selector": {
+    "schedule_action": {
+      "options": {
+        "mode": "Ativo = Conforto, inativo = Eco",
+        "heating": "Ativo = aquecimento ligado, inativo = aquecimento desligado"
+      }
+    },
     "boiler_mode": {
       "options": {
         "existing": "Usar um termóstato existente",

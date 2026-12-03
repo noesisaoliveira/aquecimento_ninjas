@@ -78,6 +78,7 @@ from .const import (
     CONF_ROOM_WINDOWS,
     CONF_ROOMS,
     CONF_SCHEDULE_ENTITY,
+    CONF_SCHEDULE_ACTION,
     CONF_SCHEDULER_TYPE,
     CONF_SLOW_SENSORS,
     CONF_MASTER_SETTLE_SECONDS,
@@ -107,6 +108,7 @@ from .const import (
     MODE_ECO,
     MODE_MANUAL,
     SCHEDULER_ENTITY,
+    SCHEDULE_ACTION_HEATING,
     NOT_HEATING_DELTA,
     NOT_HEATING_HOURS,
     SENSOR_STALE_HOURS,
@@ -687,6 +689,11 @@ class HeatingController:
         self.hass.async_create_task(self.async_apply())
 
     @callback
+    def request_boiler_target(self) -> None:
+        if self.master_on:
+            self.hass.async_create_task(self._set_boiler_target())
+
+    @callback
     def _periodic_apply(self, _now: datetime) -> None:
         self.request_apply()
 
@@ -813,11 +820,16 @@ class HeatingController:
             return
         target = max(targets)
         if self.boiler_entity is not None:
-            await self.boiler_entity.async_set_temperature(temperature=target)
+            if self.boiler_entity.target_temperature != target:
+                await self.boiler_entity.async_set_temperature(temperature=target)
             return
         climate = self.boiler_climate_id
         state = self.hass.states.get(climate) if climate else None
-        if state is not None and state.state not in _INVALID:
+        if (
+            state is not None
+            and state.state not in _INVALID
+            and _as_float(state.attributes.get("temperature")) != target
+        ):
             await self._call("climate", "set_temperature", climate, temperature=target)
 
     async def _set_boiler_mode(self, mode: HVACMode) -> None:
@@ -1207,7 +1219,17 @@ class HeatingController:
         self._apply_schedule_state(event.data["new_state"])
 
     def _apply_schedule_state(self, state: State | None) -> None:
-        if state is None or self.mode is None or self.manual_mode:
+        if state is None:
+            return
+        if self.config.get(CONF_SCHEDULE_ACTION) == SCHEDULE_ACTION_HEATING:
+            if self.master is None or state.state not in (STATE_ON, STATE_OFF):
+                return
+            enabled = state.state == STATE_ON
+            if self.master.is_on != enabled:
+                self.master.set_state_silently(enabled)
+                self.hass.async_create_task(self.async_master_changed(force=True))
+            return
+        if self.mode is None or self.manual_mode:
             return
         if state.state == STATE_ON:
             option = MODE_COMFORT

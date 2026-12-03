@@ -891,7 +891,7 @@ def _schedule_view(ids: Ids, t: dict[str, str]) -> dict[str, Any]:
                     {
                         "type": "custom:scheduler-card",
                         "title": False,
-                        "include": [ids.mode],
+                        "include": _clean([ids.mode, ids.master]),
                         "exclude": [],
                         "discover_existing": False,
                         "show_header_toggle": False,

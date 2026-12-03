@@ -113,10 +113,12 @@
         "title": "Schedule",
         "data": {
           "scheduler_type": "Schedule type",
-          "schedule_entity": "Schedule entity"
+          "schedule_entity": "Schedule entity",
+          "schedule_action": "Schedule action"
         },
         "data_description": {
-          "schedule_entity": "Select an existing Schedule helper. When active, the integration selects Comfort; when inactive, it selects Eco."
+          "schedule_entity": "Select an existing Schedule helper.",
+          "schedule_action": "Only applies to Schedule entity. Choose whether its active/inactive state selects Comfort/Eco or turns the master heating switch on/off."
         }
       },
       "dashboard": {
@@ -267,6 +269,12 @@
     }
   },
   "selector": {
+    "schedule_action": {
+      "options": {
+        "mode": "Active = Comfort, inactive = Eco",
+        "heating": "Active = heating on, inactive = heating off"
+      }
+    },
     "boiler_mode": {
       "options": {
         "existing": "Use an existing thermostat",

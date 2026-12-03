@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 – 2026-12-03
+
+- Allow schedules to turn the master heating switch on when active and off when inactive. The Scheduler card can schedule the master switch directly; native Schedule helpers gain a selectable action, while the existing Comfort/Eco behavior remains the default.
+- Update the boiler target automatically when a room's Comfort or Eco setpoint changes while heating is on.
+
 ## 1.8.0 – 2026-12-02
 
 - Allow a room to control a Zigbee2MQTT TRV climate directly, bypassing Better Thermostat for isolated testing. Better Thermostat remains required for the integration and other rooms; remove the tested TRV from BT to avoid competing commands.

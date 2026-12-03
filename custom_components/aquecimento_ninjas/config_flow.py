@@ -69,6 +69,7 @@ from .const import (
     CONF_ROOM_WINDOWS,
     CONF_ROOMS,
     CONF_SCHEDULE_ENTITY,
+    CONF_SCHEDULE_ACTION,
     CONF_SCHEDULER_TYPE,
     CONF_SLOW_SENSORS,
     CONF_VERIFY_RETRIES,
@@ -99,6 +100,8 @@ from .const import (
     STYLE_STANDARD,
     SCHEDULER_CARD,
     SCHEDULER_ENTITY,
+    SCHEDULE_ACTION_HEATING,
+    SCHEDULE_ACTION_MODE,
     WINDOW_CONTACT_SECONDS,
     WINDOW_DROP_DEGREES,
     WINDOW_DROP_MINUTES,
@@ -375,6 +378,16 @@ def _schedule_schema(defaults: dict[str, Any]) -> vol.Schema:
                 CONF_SCHEDULE_ENTITY,
                 description=_suggested(defaults, CONF_SCHEDULE_ENTITY),
             ): _entity_selector("schedule"),
+            vol.Required(
+                CONF_SCHEDULE_ACTION,
+                default=defaults.get(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_MODE),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[SCHEDULE_ACTION_MODE, SCHEDULE_ACTION_HEATING],
+                    translation_key=CONF_SCHEDULE_ACTION,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
         }
     )
 
@@ -461,6 +474,7 @@ def _validate_notify(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[st
 
 
 def _validate_schedule(user_input: dict[str, Any]) -> dict[str, str]:
+    user_input.setdefault(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_MODE)
     if user_input.get(CONF_SCHEDULER_TYPE, SCHEDULER_CARD) == SCHEDULER_ENTITY:
         if not user_input.get(CONF_SCHEDULE_ENTITY):
             return {CONF_SCHEDULE_ENTITY: "schedule_entity_required"}

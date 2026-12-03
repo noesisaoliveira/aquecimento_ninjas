@@ -139,9 +139,9 @@ In **Schedule**, choose *Scheduler card (current)* or *Schedule entity*. To use 
 3. Name the schedule, for example *Central Heating Schedule*.
 4. In the weekly grid, drag across the days and times when you want **Comfort** heating. You can add multiple blocks and select a block to edit it.
 5. Select **Create**. Blocks cannot overlap on the same day or cross midnight; for an overnight period, create two touching blocks on consecutive days.
-6. Return to **Settings → Devices & services → Aquecimento Ninjas → Configure → Schedule**, choose *Schedule entity*, and select the helper you created.
+6. Return to **Settings → Devices & services → Aquecimento Ninjas → Configure → Schedule**, choose *Schedule entity*, select the helper, and choose its action: **Comfort/Eco** or **turn heating on/off**. For on/off, active turns on the master switch and inactive turns it off. With the *Scheduler card*, you can schedule both the mode and master switch directly.
 
-When the Schedule is active, the integration selects **Comfort**; when inactive, it selects **Eco**. The dashboard's Schedule view shows the selected entity. Edit its time blocks later in **Helpers**.
+With the Comfort/Eco action, an active Schedule selects **Comfort** and an inactive Schedule selects **Eco**. The dashboard's Schedule view shows the selected entity. Edit its time blocks later in **Helpers**.
 
 **Maximum heating runtime:** in **Automation behavior**, set *Maximum heating runtime* (default `0`, disabled). For example, `2` turns off the master heating switch after two continuous hours. With *Notify 10 minutes before automatic shutdown* enabled and a notification service configured, you receive a warning before shutdown. The limit and warning state survive Home Assistant restarts.
 

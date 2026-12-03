@@ -139,9 +139,9 @@ Em **Horário**, escolhe *Cartão Scheduler (atual)* ou *Entidade Schedule*. Par
 3. Dá um nome ao horário, por exemplo *Horário do Aquecimento Central*.
 4. Na grelha semanal, arrasta sobre os dias e horas em que queres aquecimento em **Conforto**. Podes criar vários blocos e editar um bloco selecionando-o.
 5. Seleciona **Criar**. Não são permitidos blocos sobrepostos no mesmo dia nem blocos que atravessem a meia-noite; para esse caso, cria dois blocos consecutivos em dias diferentes.
-6. Volta a **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → Horário**, escolhe *Entidade Schedule* e seleciona o helper criado.
+6. Volta a **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → Horário**, escolhe *Entidade Schedule*, seleciona o helper criado e define a ação: **Conforto/Eco** ou **ligar/desligar aquecimento**. Na ação ligar/desligar, ativo liga o interruptor geral e inativo desliga-o. Com *Cartão Scheduler*, podes programar diretamente tanto o modo como o interruptor geral.
 
-Quando o Schedule está ativo, o modo passa a **Conforto**; quando está inativo, passa a **Eco**. A vista Horário do painel mostra a entidade selecionada. Podes alterar os blocos mais tarde em **Auxiliares (Helpers)**.
+Na ação Conforto/Eco, o Schedule ativo seleciona **Conforto** e o inativo seleciona **Eco**. A vista Horário do painel mostra a entidade selecionada. Podes alterar os blocos mais tarde em **Auxiliares (Helpers)**.
 
 **Duração máxima do aquecimento:** em **Automações**, define *Duração máxima do aquecimento* (por defeito `0`, desativado). Por exemplo, `2` desliga o interruptor geral após duas horas seguidas ligado. Com *Notificar 10 minutos antes do desligar automático* ativo e um serviço de notificação configurado, recebes um aviso antes de desligar. O limite e o aviso continuam corretos após reiniciar o Home Assistant.
 
