@@ -768,6 +768,7 @@ def build_beta_dashboard(
                     "entity": room.climate,
                     "name": room.name,
                     "sensor": room.sensor,
+                    "use_for_boiler": ids.use_for_boiler[room.id],
                     "valves": room.valves,
                 }
                 for room in c.rooms
@@ -838,6 +839,37 @@ def build_beta_dashboard(
         room_cards.extend(deferred_groups)
         sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
         heating_view["sections"] = sections
+    maintenance_view = next(
+        (view for view in dashboard["views"] if view.get("path") == "maintenance"), None
+    )
+    if maintenance_view is not None:
+        maintenance_cards = []
+        for section in maintenance_view.get("sections", []):
+            section_cards = section.get("cards", [])
+            heading = next(
+                (
+                    card
+                    for card in section_cards
+                    if isinstance(card, dict) and card.get("type") == "heading"
+                ),
+                None,
+            )
+            if heading is None:
+                maintenance_cards.extend(section_cards)
+                continue
+            content = [card for card in section_cards if card is not heading]
+            if content:
+                maintenance_cards.append(
+                    {
+                        "type": "custom:aquecimento-ninjas-beta-group",
+                        "title": heading.get("heading", t["maintenance"]),
+                        "icon": heading.get("icon", "mdi:wrench"),
+                        "cards": content,
+                    }
+                )
+        maintenance_view["sections"] = [
+            {"type": "grid", "column_span": 4, "cards": maintenance_cards}
+        ]
     return {
         "title": t["beta_title"],
         "views": [

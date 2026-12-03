@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.9.7 – 2026-12-03
+
+- Keep the schedule editor open when selecting or creating a Schedule helper, and add confirmed deletion for storage schedules.
+- Refine Beta Labs room readings with aligned current and target temperatures, show selected boiler rooms, remove the dashboard masthead, and compact the Maintenance layout.
+
 ## 1.9.9.6 – 2026-12-03
 
 - Remove the redundant Boiler heading, keep the heating controls below the view title and above the boiler, and place Mode and presence after the room cards.

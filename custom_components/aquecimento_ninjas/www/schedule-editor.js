@@ -6,6 +6,7 @@ const LABELS = {
     saving: "Saving…", saved: "Saved", yaml: "This YAML schedule is read-only. Create or select a Home Assistant storage schedule to edit it here.",
     admin: "Only administrators can edit Home Assistant schedules.", noSelected: "No schedule helper selected. Select one above or create a new schedule.",
     noBlocks: "No time blocks", add: "+ Add time", remove: "Remove time block", end: "End",
+    delete: "Delete schedule", confirmDelete: 'Delete schedule "{name}"?', deleteError: "Could not delete schedule",
     createName: "Enter a schedule name", entityReady: "Schedule helper was created but its entity is not ready yet", entityMissing: "Schedule entity is not registered yet",
     loadError: "Could not load schedules", selectError: "Could not select schedule", createError: "Could not create schedule",
     saveError: "Could not save schedule", noGap: "This day has no free 15-minute interval",
@@ -16,6 +17,7 @@ const LABELS = {
     saving: "A guardar…", saved: "Guardado", yaml: "Este horário YAML é só de leitura. Cria ou seleciona um horário de armazenamento do Home Assistant para o editar aqui.",
     admin: "Só administradores podem editar horários do Home Assistant.", noSelected: "Nenhum horário selecionado. Seleciona um acima ou cria um novo.",
     noBlocks: "Sem blocos horários", add: "+ Adicionar hora", remove: "Remover bloco horário", end: "Fim",
+    delete: "Apagar horário", confirmDelete: 'Apagar o horário "{name}"?', deleteError: "Não foi possível apagar o horário",
     createName: "Introduz um nome para o horário", entityReady: "O helper foi criado, mas a entidade ainda não está disponível", entityMissing: "A entidade do horário ainda não está registada",
     loadError: "Não foi possível carregar os horários", selectError: "Não foi possível selecionar o horário", createError: "Não foi possível criar o horário",
     saveError: "Não foi possível guardar o horário", noGap: "Este dia não tem um intervalo livre de 15 minutos",
@@ -149,6 +151,41 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
       this._error = error.message || this._text("createError");
       this._render();
     }
+  }
+
+  async _delete() {
+    const item = this._item;
+    if (!item || !this.hass.user?.is_admin) return;
+    const confirmation = this._text("confirmDelete").replace("{name}", item.name);
+    if (!window.confirm(confirmation) || !(await this._flush())) return;
+
+    const entityId = this._entityIds.get(item.id);
+    const isSelected = entityId && this._selectedEntity === entityId;
+    const nextItem = this._items.find((candidate) => candidate.id !== item.id && this._entityIds.has(candidate.id)) || null;
+    const nextEntity = nextItem ? this._entityIds.get(nextItem.id) : "";
+    this._error = "";
+    try {
+      if (isSelected) {
+        await this.hass.callWS({
+          type: "aquecimento_ninjas/schedule/select",
+          entity_id: nextEntity,
+        });
+        this._selectedEntity = nextEntity;
+        this._item = nextItem;
+        this._readOnlyWeek = null;
+      }
+      await this.hass.callWS({ type: "schedule/delete", schedule_id: item.id });
+      this._items = this._items.filter((candidate) => candidate.id !== item.id);
+      this._entityIds.delete(item.id);
+      this._item = isSelected
+        ? nextItem
+        : this._items.find((candidate) => this._entityIds.get(candidate.id) === this._selectedEntity) || null;
+      this._readOnlyWeek = null;
+      this._revision = this._savedRevision;
+    } catch (error) {
+      this._error = error.message || this._text("deleteError");
+    }
+    this._render();
   }
 
   _week() {
@@ -321,7 +358,8 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
       <div class="head"><div class="heading">${this._text("heading")}</div>
         <div class="controls">${this._items.length ? `<select id="schedule-select" aria-label="${this._text("select")}"><option value="">${this._text("select")}</option>${options}</select>` : ""}
           ${this._item && isAdmin ? `<input class="schedule-name" id="schedule-name" value="${this._escape(this._item.name)}" aria-label="${this._text("name")}">` : ""}
-          ${isAdmin ? `<div class="create"><input id="new-name" placeholder="${this._text("newName")}" aria-label="${this._text("newName")}"><button class="primary" data-action="create">${this._text("create")}</button></div>` : ""}
+          ${isAdmin ? `<div class="create"><input id="new-name" placeholder="${this._text("newName")}" aria-label="${this._text("newName")}"><button type="button" class="primary" data-action="create">${this._text("create")}</button></div>` : ""}
+          ${this._item && isAdmin ? `<button type="button" class="primary" data-action="delete" style="border-color:var(--error-color,#c62828);background:transparent;color:var(--error-color,#c62828)">${this._text("delete")}</button>` : ""}
         </div>
         <span class="status">${this._saving ? this._text("saving") : this._savedAt ? this._text("saved") : ""}</span>
       </div>
@@ -345,7 +383,11 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
       this._scheduleSave();
       this._render();
     });
-    this.shadowRoot.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", (event) => this._onAction(event.currentTarget)));
+    this.shadowRoot.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this._onAction(event.currentTarget);
+    }));
     this.shadowRoot.querySelectorAll("input[data-field]").forEach((input) => input.addEventListener("change", (event) => {
       const target = event.currentTarget;
       this._changeBlock(target.dataset.day, Number(target.dataset.index), target.dataset.field, target.value);
@@ -503,6 +545,7 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
   _onAction(button) {
     const { action, day, index } = button.dataset;
     if (action === "create") return void this._create();
+    if (action === "delete") return void this._delete();
     const week = this._week();
     if (action === "remove") week[day].splice(Number(index), 1);
     if (action === "add") {

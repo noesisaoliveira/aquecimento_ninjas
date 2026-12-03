@@ -313,6 +313,7 @@ class HeatingController:
         self.stats = BoilerStats()
         self._lock = asyncio.Lock()
         self._unsubs: list[CALLBACK_TYPE] = []
+        self._schedule_unsub: CALLBACK_TYPE | None = None
         self._away_timer: CALLBACK_TYPE | None = None
         self._settle_timer: CALLBACK_TYPE | None = None
         self._runtime_warning_timer: CALLBACK_TYPE | None = None
@@ -490,6 +491,36 @@ class HeatingController:
         for rt in self.runtime.values():
             rt.cancel_timers()
 
+    def update_schedule_config(self) -> bool:
+        """Apply schedule-only config changes without reloading the integration."""
+        updated_config = {**self.entry.data, **self.entry.options}
+        schedule_keys = {CONF_SCHEDULE_ENTITY, CONF_SCHEDULER_TYPE}
+        changed_keys = {
+            key
+            for key in self.config.keys() | updated_config.keys()
+            if self.config.get(key) != updated_config.get(key)
+        }
+        if not changed_keys or not changed_keys.issubset(schedule_keys):
+            return False
+        self.config = updated_config
+        self._set_schedule_listener()
+        return True
+
+    def _set_schedule_listener(self) -> None:
+        if self._schedule_unsub is not None:
+            self._schedule_unsub()
+            if self._schedule_unsub in self._unsubs:
+                self._unsubs.remove(self._schedule_unsub)
+            self._schedule_unsub = None
+        schedule_entity = self.config.get(CONF_SCHEDULE_ENTITY)
+        if self.config.get(CONF_SCHEDULER_TYPE) != SCHEDULER_ENTITY or not schedule_entity:
+            return
+        self._schedule_unsub = async_track_state_change_event(
+            self.hass, [schedule_entity], self._on_schedule_change
+        )
+        self._unsubs.append(self._schedule_unsub)
+        self._apply_schedule_state(self.hass.states.get(schedule_entity))
+
     async def _async_on_started(self, hass: HomeAssistant) -> None:
         track = self._unsubs.append
 
@@ -508,17 +539,7 @@ class HeatingController:
         if windows and self.config.get(CONF_ENABLE_WINDOWS, True):
             track(async_track_state_change_event(hass, windows, self._on_window_change))
 
-        schedule_entity = self.config.get(CONF_SCHEDULE_ENTITY)
-        if (
-            self.config.get(CONF_SCHEDULER_TYPE) == SCHEDULER_ENTITY
-            and schedule_entity
-        ):
-            track(
-                async_track_state_change_event(
-                    hass, [schedule_entity], self._on_schedule_change
-                )
-            )
-            self._apply_schedule_state(hass.states.get(schedule_entity))
+        self._set_schedule_listener()
 
         batteries = [b for r in self.rooms for b in r.batteries]
         if batteries and self.config.get(CONF_NOTIFY_BATTERY, True):

@@ -19,6 +19,7 @@ from .const import (
     CONF_SCHEDULER_TYPE,
     DOMAIN,
     PLATFORMS,
+    SCHEDULER_CARD,
     SCHEDULER_ENTITY,
 )
 from .controller import HeatingController
@@ -101,10 +102,13 @@ async def websocket_select_schedule(hass: HomeAssistant, connection, msg: dict) 
     entity_id = msg["entity_id"]
     registry_entry = er.async_get(hass).async_get(entity_id)
     if (
-        not entity_id.startswith("schedule.")
-        or hass.states.get(entity_id) is None
-        or registry_entry is None
-        or registry_entry.platform != "schedule"
+        entity_id
+        and (
+            not entity_id.startswith("schedule.")
+            or hass.states.get(entity_id) is None
+            or registry_entry is None
+            or registry_entry.platform != "schedule"
+        )
     ):
         connection.send_error(msg["id"], "invalid_entity", "Select an existing Schedule helper")
         return
@@ -116,8 +120,14 @@ async def websocket_select_schedule(hass: HomeAssistant, connection, msg: dict) 
 
     entry = entries[0]
     options = dict(entry.options)
-    options.update({CONF_SCHEDULE_ENTITY: entity_id, CONF_SCHEDULER_TYPE: SCHEDULER_ENTITY})
-    hass.config_entries.async_update_entry(entry, options=options)
+    if entity_id:
+        options.update({CONF_SCHEDULE_ENTITY: entity_id, CONF_SCHEDULER_TYPE: SCHEDULER_ENTITY})
+    else:
+        options.update({CONF_SCHEDULE_ENTITY: "", CONF_SCHEDULER_TYPE: SCHEDULER_CARD})
+    if options != entry.options:
+        hass.data.setdefault(f"{DOMAIN}_schedule_option_updates", set()).add(entry.entry_id)
+        hass.config_entries.async_update_entry(entry, options=options)
+        entry.runtime_data.update_schedule_config()
     connection.send_result(msg["id"], {"success": True})
 
 
@@ -138,6 +148,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> None:
+    pending = hass.data.get(f"{DOMAIN}_schedule_option_updates", set())
+    if entry.entry_id in pending:
+        pending.discard(entry.entry_id)
+        return
+    if entry.runtime_data.update_schedule_config():
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
