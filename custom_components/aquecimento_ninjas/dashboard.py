@@ -682,8 +682,6 @@ def build_beta_dashboard(
                     continue
                 if ids.reference and card.get("entity") == ids.reference:
                     continue
-                if card.get("title") == t["boost"]:
-                    continue
                 if card.get("type") == "heading" and card.get("heading") in room_names | {t["heating"], t["boiler"]}:
                     continue
                 if card.get("entity") in room_entity_ids:
@@ -746,7 +744,7 @@ def build_beta_dashboard(
                         "icon": group_icons[group_title],
                         "cards": [item for item in group_cards if item],
                     }
-                    if group_title == t["mode_presence"]:
+                    if group_title in {t["boost"], t["mode_presence"]}:
                         deferred_groups.append(group_card)
                     else:
                         remaining.append(group_card)
@@ -761,7 +759,7 @@ def build_beta_dashboard(
                         "icon": group_icons[group_title],
                         "cards": [grouped_card],
                     }
-                    if group_title == t["mode_presence"]:
+                    if group_title in {t["boost"], t["mode_presence"]}:
                         deferred_groups.append(group_card)
                     else:
                         remaining.append(group_card)
@@ -860,6 +858,7 @@ def build_beta_dashboard(
             1 if controls_section else 0,
             {"type": "grid", "column_span": 4, "cards": [beta_heating]},
         )
+        deferred_groups.sort(key=lambda group: group["title"] != t["boost"])
         room_cards.extend(deferred_groups)
         sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
         heating_view["sections"] = sections
@@ -1034,7 +1033,7 @@ def _weekly_charts(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[di
     windows = [
         {"entity": entity, "name": room.name}
         for room in c.rooms
-        if (entity := ids.window_open.get(room.id))
+        if room.windows and (entity := ids.window_open.get(room.id))
     ]
     if windows:
         charts.append(_history(t["windows_7d"], windows, 168))

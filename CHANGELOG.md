@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.2 – 2026-12-03
+
+- Add plus and minus controls beside the Beta Labs boiler target, using the climate entity's step and temperature limits.
+- Show the Schedule enabled state in the Beta Labs Schedule header, restore Boost before Mode and Presence, and hide window history when no room has a configured window sensor.
+
 ## 2.0.1 – 2026-12-03
 
 - Move the Schedule enable control to the Beta Labs Schedule view header, keeping it in the weekly editor on the standard dashboard.

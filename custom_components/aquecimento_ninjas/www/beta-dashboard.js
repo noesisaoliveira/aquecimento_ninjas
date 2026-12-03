@@ -247,6 +247,9 @@ const COPY = {
     boilerHeating: "Heating",
     boilerStandby: "Standby",
     boilerReference: "Temperature read by the boiler",
+    boilerTargetDecrease: "Decrease boiler target",
+    boilerTargetIncrease: "Increase boiler target",
+    boilerTargetError: "Could not update boiler target",
     flowActive: "Flow active",
     flowWaiting: "Waiting for boiler",
     flowClosed: "Circuit closed",
@@ -261,6 +264,9 @@ const COPY = {
     boilerHeating: "A aquecer",
     boilerStandby: "Em espera",
     boilerReference: "Temperatura lida pela caldeira",
+    boilerTargetDecrease: "Diminuir temperatura alvo da caldeira",
+    boilerTargetIncrease: "Aumentar temperatura alvo da caldeira",
+    boilerTargetError: "Não foi possível alterar a temperatura alvo da caldeira",
     flowActive: "Circuito ativo",
     flowWaiting: "A aguardar caldeira",
     flowClosed: "Circuito fechado",
@@ -383,6 +389,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
         .view-icon{width:46px;height:46px;display:grid;place-items:center;margin-left:auto;border:0;border-radius:15px;background:var(--beta-surface);box-shadow:6px 6px 13px var(--beta-lo),-6px -6px 13px var(--beta-hi);color:var(--beta-accent)}
         button.view-icon{padding:0;cursor:pointer;transition:box-shadow .16s ease,color .16s ease}button.view-icon[aria-pressed="false"]{color:var(--beta-muted);box-shadow:inset 4px 4px 9px var(--beta-lo),inset -4px -4px 9px var(--beta-hi)}button.view-icon:focus-visible{outline:2px solid var(--beta-accent);outline-offset:3px}button.view-icon:disabled{opacity:.6;cursor:progress}
         .view-icon ha-icon{--mdc-icon-size:24px}
+        .view-actions{display:flex;align-items:center;gap:10px;margin-left:auto}.view-actions .view-icon{margin-left:0}.schedule-state{min-width:32px;color:var(--beta-muted);font-size:12px;font-weight:700;text-align:right}.schedule-state[data-enabled="true"]{color:var(--beta-accent)}
         .sections{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}
         .section{grid-column:span 12;min-width:0}
         .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
@@ -394,7 +401,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
       </style>
       <main class="app" data-dark="${dark}"><div class="frame">
         <nav class="nav" aria-label="${this._text("controls")}">${tabs}</nav>
-        ${activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div>${scheduleView && isAdmin ? `<button type="button" class="view-icon schedule-toggle" aria-label="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" title="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" aria-pressed="${this._scheduleEnabled}" ${!this._scheduleStateLoaded || this._scheduleToggleBusy ? "disabled" : ""}><ha-icon icon="${this._scheduleEnabled ? "mdi:calendar-clock" : "mdi:calendar-remove"}"></ha-icon></button>` : `<div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div>`}</div>${this._scheduleError ? `<div class="schedule-error" role="alert">${this._escape(this._scheduleError)}</div>` : ""}<div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
+        ${activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div>${scheduleView && isAdmin ? `<div class="view-actions"><span class="schedule-state" data-enabled="${this._scheduleEnabled}">${this._scheduleEnabled ? "ON" : "OFF"}</span><button type="button" class="view-icon schedule-toggle" aria-label="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" title="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" aria-pressed="${this._scheduleEnabled}" ${!this._scheduleStateLoaded || this._scheduleToggleBusy ? "disabled" : ""}><ha-icon icon="${this._scheduleEnabled ? "mdi:calendar-clock" : "mdi:calendar-remove"}"></ha-icon></button></div>` : `<div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div>`}</div>${this._scheduleError ? `<div class="schedule-error" role="alert">${this._escape(this._scheduleError)}</div>` : ""}<div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
       </div></main>`;
 
     this.shadowRoot.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
@@ -532,7 +539,10 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         .boiler-scene{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px;margin:12px 0}
         .boiler-visual{display:flex;min-width:0;flex-direction:column;align-items:center}
         .boiler-art{display:block;width:104px;height:118px;color:var(--heat-line);overflow:visible}
-        .boiler-target{margin-top:3px;color:var(--primary-text-color);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+        .boiler-target-controls{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:3px}
+        .boiler-target{min-width:38px;color:var(--primary-text-color);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;text-align:center}
+        .boiler-target-button{width:26px;height:26px;display:grid;place-items:center;padding:0;border:1px solid color-mix(in srgb,var(--primary-text-color) 14%,transparent);border-radius:7px;background:var(--card-background-color,#fff);color:var(--primary-text-color);font:inherit;font-size:18px;line-height:1;cursor:pointer}
+        .boiler-target-button:hover:not(:disabled){color:var(--heat-hot);border-color:var(--heat-hot)}.boiler-target-button:disabled{opacity:.4;cursor:not-allowed}.boiler-target-button:focus-visible{outline:2px solid var(--heat-hot);outline-offset:2px}
         .boiler-art .flame{fill:transparent;stroke:currentColor;transform-box:fill-box;transform-origin:50% 100%}
         .boiler[data-heating="true"] .boiler-art .flame{fill:var(--heat-hot);stroke:var(--heat-hot);filter:drop-shadow(0 0 5px var(--heat-hot));animation:flame .8s ease-in-out infinite alternate}
         .boiler-art .flow{stroke-dasharray:4 7;opacity:.34}
@@ -570,7 +580,11 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
                 <path d="M38 100v22h19m25-22v22H63"/><path class="flow" d="M38 106v16h19m25-16v16H63"/><circle class="pump" cx="60" cy="122" r="8"/><path class="pump" d="M60 116v12m-6-6h12"/>
                 <path d="M40 104h40M47 140h26" opacity=".6"/>
               </svg>
-              <div class="boiler-target"></div>
+              <div class="boiler-target-controls">
+                <button type="button" class="boiler-target-button" data-target-step="-1" aria-label="${this._text("boilerTargetDecrease")}">−</button>
+                <div class="boiler-target" aria-live="polite"></div>
+                <button type="button" class="boiler-target-button" data-target-step="1" aria-label="${this._text("boilerTargetIncrease")}">+</button>
+              </div>
             </div>
             <div class="circuits">${circuitMarkup || `<div class="empty">${this._text("flowClosed")}</div>`}<div class="boiler-reference"></div></div>
           </div>
@@ -580,6 +594,12 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
       </div>`;
 
     this._controls = [];
+    this._boilerTargetPending = false;
+    this.shadowRoot.querySelectorAll("[data-target-step]").forEach((button) => {
+      button.addEventListener("click", () => {
+        void this._adjustBoilerTarget(Number(button.dataset.targetStep));
+      });
+    });
     const createControl = (host, entity, name) => {
       if (!entity || !host) return;
       const card = this._helpers.createCardElement({ type: "thermostat", entity, name });
@@ -594,6 +614,41 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
       });
     }
     this._update();
+  }
+
+  async _adjustBoilerTarget(direction) {
+    if (this._boilerTargetPending || !Number.isFinite(direction) || !this.hass) return;
+    const boiler = this._config.boiler || {};
+    const boilerState = this.hass.states?.[boiler.entity];
+    const attributes = boilerState?.attributes || {};
+    const current = Number(attributes.temperature);
+    if (!boiler.entity || attributes.temperature == null || !Number.isFinite(current)) return;
+
+    const rawStep = Number(attributes.target_temp_step);
+    const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 0.1;
+    const rawMin = Number(attributes.min_temp);
+    const rawMax = Number(attributes.max_temp);
+    const minimum = Number.isFinite(rawMin) ? rawMin : 5;
+    const maximum = Number.isFinite(rawMax) ? rawMax : 30;
+    const precision = Math.min(3, (String(step).split(".")[1] || "").length);
+    const target = Math.min(maximum, Math.max(minimum, Number((current + direction * step).toFixed(precision))));
+    if (target === current) return;
+
+    this._boilerTargetPending = true;
+    const controls = this.shadowRoot.querySelector(".boiler-target-controls");
+    controls?.removeAttribute("title");
+    this._update();
+    try {
+      await this.hass.callService("climate", "set_temperature", {
+        entity_id: boiler.entity,
+        temperature: target,
+      });
+    } catch (error) {
+      if (controls) controls.title = error.message || this._text("boilerTargetError");
+    } finally {
+      this._boilerTargetPending = false;
+      this._update();
+    }
   }
 
   _update() {
@@ -620,6 +675,23 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
           }).format(value)
           : "--";
       }
+      const targetButtons = boilerElement.querySelectorAll("[data-target-step]");
+      const hasTarget = boilerState?.attributes?.temperature != null
+        && Number.isFinite(Number(boilerState.attributes.temperature));
+      const targetValue = Number(boilerState?.attributes?.temperature);
+      const rawStep = Number(boilerState?.attributes?.target_temp_step);
+      const targetStep = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 0.1;
+      const rawMinimum = Number(boilerState?.attributes?.min_temp);
+      const rawMaximum = Number(boilerState?.attributes?.max_temp);
+      const minimum = Number.isFinite(rawMinimum) ? rawMinimum : 5;
+      const maximum = Number.isFinite(rawMaximum) ? rawMaximum : 30;
+      targetButtons.forEach((button) => {
+        const direction = Number(button.dataset.targetStep);
+        button.disabled = !hasTarget || this._boilerTargetPending
+          || direction < 0 && targetValue <= minimum
+          || direction > 0 && targetValue >= maximum
+          || !boiler.entity;
+      });
     }
     const reference = states[boiler.reference_entity];
     const referenceReading = this.shadowRoot.querySelector(".boiler-reference");
