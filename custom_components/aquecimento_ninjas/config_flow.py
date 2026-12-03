@@ -646,8 +646,8 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
         registry = er.async_get(self.hass)
         return sorted(
             entry.entity_id
-            for entry in er.async_entries_for_domain(registry, "switch")
-            if entry.platform == "scheduler"
+            for entry in registry.entities.values()
+            if entry.domain == "switch" and entry.platform == "scheduler"
         )
 
     async def async_step_delete_schedules(

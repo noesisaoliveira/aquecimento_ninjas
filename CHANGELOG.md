@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.9.2 – 2026-12-03
+
+- Fix Scheduler schedule cleanup on Home Assistant 2026.11.3 and show the no-schedules result instead of an HTTP 500.
+- Bundle Aura v0.17.5 locally for Beta Labs, removing the separate Aura HACS installation requirement.
+
 ## 1.9.9.1 – 2026-12-03
 
 - Show a friendly no-schedules result before checking whether the Scheduler removal service is loaded.
