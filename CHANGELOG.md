@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.9.72 – 2026-12-03
+
+- Add a Portuguese (Portugal) / English language setting for integration-created dashboards and messages.
+- Show the boiler target below its illustration, keep mobile circuit readings fully visible, and rename the Beta Labs dashboard to "Aquecimento - Beta Labs".
+
 ## 1.9.9.71 – 2026-12-03
 
 - Apply the Maintenance card style to Charts groups and keep charts full-width within each group.

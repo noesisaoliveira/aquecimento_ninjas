@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "aquecimento_ninjas"
-VERSION = "1.9.9.1"
+VERSION = "1.9.9.72"
 DOCS_URL = "https://github.com/noesisaoliveira/aquecimento_ninjas"
 
 PLATFORMS: list[Platform] = [
@@ -74,6 +74,7 @@ CONF_CREATE_DASHBOARD = "create_dashboard"
 CONF_BETA_LABS = "beta_labs"
 CONF_DASHBOARD_TITLE = "dashboard_title"
 CONF_DASHBOARD_STYLE = "dashboard_style"
+CONF_LANGUAGE = "language"
 CONF_REGENERATE_DASHBOARD = "regenerate_dashboard"
 CONF_SCHEDULER_TYPE = "scheduler_type"
 CONF_SCHEDULE_ENTITY = "schedule_entity"
@@ -82,6 +83,9 @@ CONF_SCHEDULE_ACTION = "schedule_action"
 STYLE_AUTO = "auto"
 STYLE_ENHANCED = "enhanced"
 STYLE_STANDARD = "standard"
+
+LANGUAGE_EN = "en"
+LANGUAGE_PT = "pt"
 
 SCHEDULER_CARD = "scheduler_card"
 SCHEDULER_ENTITY = "schedule_entity"

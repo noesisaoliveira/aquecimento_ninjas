@@ -122,12 +122,14 @@
         "title": "Painel",
         "description": "Cria o painel normal de aquecimento; o Beta Labs adiciona um painel experimental separado.",
         "data": {
+          "language": "Idioma",
           "create_dashboard": "Criar painel",
           "beta_labs": "Beta Labs (painel experimental neumórfico)",
           "dashboard_title": "Título do painel",
           "dashboard_style": "Estilo do painel"
         },
         "data_description": {
+          "language": "Escolhe o idioma dos painéis e mensagens da integração. Alterações posteriores não atualizam os painéis existentes; recria-os nas opções de Painel.",
           "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs.",
           "dashboard_style": "Melhorado usa cartões Mushroom (e ApexCharts e mini-graph quando instalados). Automático escolhe Melhorado quando o Mushroom está instalado."
         }
@@ -257,6 +259,7 @@
       "dashboard": {
         "title": "Painel",
         "data": {
+          "language": "Idioma",
           "create_dashboard": "Criar painel",
           "beta_labs": "Beta Labs (painel experimental neumórfico)",
           "dashboard_title": "Título do painel",
@@ -264,6 +267,7 @@
           "regenerate_dashboard": "Recriar o painel agora (substitui alterações manuais)"
         },
         "data_description": {
+          "language": "Alterar esta opção não atualiza os painéis existentes. Seleciona «Recriar o painel agora» para aplicar o novo idioma; as alterações manuais serão substituídas.",
           "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs."
         }
       }
@@ -306,6 +310,12 @@
         "auto": "Automático",
         "enhanced": "Melhorado (cartões Mushroom)",
         "standard": "Padrão (só cartões do Home Assistant)"
+      }
+    },
+    "language": {
+      "options": {
+        "pt": "Português (Portugal)",
+        "en": "English"
       }
     }
   },

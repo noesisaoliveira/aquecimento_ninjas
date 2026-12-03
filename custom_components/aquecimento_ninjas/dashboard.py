@@ -129,7 +129,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "not_heating": "Não chega à temperatura",
         "emergency": "Emergência - ligar caldeira",
         "emergency_btn": "Ligar caldeira (pede PIN)",
-        "beta_title": "Aquecimento Ninjas · Beta Labs",
+        "beta_title": "Aquecimento - Beta Labs",
         "beta_subtitle": "Painel experimental",
     },
     "en": {
@@ -211,7 +211,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "not_heating": "Not reaching target",
         "emergency": "Emergency - boiler on",
         "emergency_btn": "Boiler on (asks for PIN)",
-        "beta_title": "Aquecimento Ninjas · Beta Labs",
+        "beta_title": "Aquecimento - Beta Labs",
         "beta_subtitle": "Experimental dashboard",
     },
 }
@@ -620,7 +620,25 @@ def build_dashboard(
         views = _standard_views(c, ids, t)
     else:
         views = _enhanced_views(c, ids, t, cards)
+    _set_custom_card_language(views, c.lang)
     return {"title": t["heating"], "views": views}
+
+
+def _set_custom_card_language(value: Any, language: str) -> None:
+    if isinstance(value, dict):
+        if value.get("type") in {
+            "custom:aquecimento-ninjas-beta-dashboard",
+            "custom:aquecimento-ninjas-beta-group",
+            "custom:aquecimento-ninjas-beta-heating",
+            "custom:aquecimento-ninjas-beta-room",
+            "custom:aquecimento-ninjas-schedule-card",
+        }:
+            value["language"] = language
+        for child in value.values():
+            _set_custom_card_language(child, language)
+    elif isinstance(value, list):
+        for child in value:
+            _set_custom_card_language(child, language)
 
 
 def build_beta_dashboard(
@@ -887,6 +905,7 @@ def build_beta_dashboard(
         view["sections"] = [
             {"type": "grid", "column_span": 4, "cards": groups}
         ]
+    _set_custom_card_language(dashboard["views"], c.lang)
     return {
         "title": t["beta_title"],
         "views": [
@@ -898,6 +917,7 @@ def build_beta_dashboard(
                 "cards": [
                     {
                         "type": "custom:aquecimento-ninjas-beta-dashboard",
+                        "language": c.lang,
                         "views": dashboard["views"],
                     }
                 ],

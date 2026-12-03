@@ -50,6 +50,7 @@ from .const import (
     CONF_ENABLE_SLIDER_SYNC,
     CONF_ENABLE_WINDOWS,
     CONF_HOT_TOLERANCE,
+    CONF_LANGUAGE,
     CONF_MASTER_SETTLE_SECONDS,
     CONF_MAX_RUNTIME_HOURS,
     CONF_MIN_CYCLE,
@@ -95,6 +96,8 @@ from .const import (
     VERIFY_SECONDS,
     DOMAIN,
     MAX_VALVES,
+    LANGUAGE_EN,
+    LANGUAGE_PT,
     STYLE_AUTO,
     STYLE_ENHANCED,
     STYLE_STANDARD,
@@ -379,6 +382,15 @@ def _schedule_schema(defaults: dict[str, Any]) -> vol.Schema:
 def _dashboard_schema(defaults: dict[str, Any], with_regenerate: bool) -> vol.Schema:
     schema: dict[Any, Any] = {
         vol.Required(
+            CONF_LANGUAGE, default=defaults.get(CONF_LANGUAGE, LANGUAGE_EN)
+        ): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[LANGUAGE_PT, LANGUAGE_EN],
+                translation_key=CONF_LANGUAGE,
+                mode=selector.SelectSelectorMode.LIST,
+            )
+        ),
+        vol.Required(
             CONF_CREATE_DASHBOARD, default=defaults.get(CONF_CREATE_DASHBOARD, True)
         ): bool,
         vol.Required(CONF_BETA_LABS, default=defaults.get(CONF_BETA_LABS, False)): bool,
@@ -399,6 +411,13 @@ def _dashboard_schema(defaults: dict[str, Any], with_regenerate: bool) -> vol.Sc
     if with_regenerate:
         schema[vol.Required(CONF_REGENERATE_DASHBOARD, default=False)] = bool
     return vol.Schema(schema)
+
+
+def _dashboard_defaults(defaults: dict[str, Any], hass: HomeAssistant) -> dict[str, Any]:
+    language = defaults.get(CONF_LANGUAGE)
+    if language not in (LANGUAGE_EN, LANGUAGE_PT):
+        language = LANGUAGE_PT if (hass.config.language or "").lower().startswith("pt") else LANGUAGE_EN
+    return {**defaults, CONF_LANGUAGE: language}
 
 
 # ---------- validation ----------
@@ -612,7 +631,8 @@ class AquecimentoNinjasConfigFlow(ConfigFlow, domain=DOMAIN):
             self._data[CONF_ROOMS] = self._rooms
             return self.async_create_entry(title=self._data[CONF_NAME], data=self._data)
         return self.async_show_form(
-            step_id="dashboard", data_schema=_dashboard_schema(self._data, False)
+            step_id="dashboard",
+            data_schema=_dashboard_schema(_dashboard_defaults(self._data, self.hass), False),
         )
 
 
@@ -793,5 +813,6 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self._save(user_input)
         return self.async_show_form(
-            step_id="dashboard", data_schema=_dashboard_schema(self._config, True)
+            step_id="dashboard",
+            data_schema=_dashboard_schema(_dashboard_defaults(self._config, self.hass), True),
         )

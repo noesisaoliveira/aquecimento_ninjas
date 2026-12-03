@@ -60,6 +60,7 @@ from .const import (
     CONF_ENABLE_PRESENCE,
     CONF_ENABLE_SLIDER_SYNC,
     CONF_ENABLE_WINDOWS,
+    CONF_LANGUAGE,
     CONF_MAX_RUNTIME_HOURS,
     CONF_NOTIFY,
     CONF_NOTIFY_BATTERY,
@@ -97,6 +98,8 @@ from .const import (
     DEFAULT_EMERGENCY_HOURS,
     DEFAULT_MAX_RUNTIME_HOURS,
     DOMAIN,
+    LANGUAGE_EN,
+    LANGUAGE_PT,
     EMERGENCY_LOCK_MINUTES,
     EMERGENCY_MAX_ATTEMPTS,
     MASTER_SETTLE_SECONDS,
@@ -282,7 +285,12 @@ class HeatingController:
             )
             for r in self.config.get(CONF_ROOMS, [])
         ]
-        self.lang = "pt" if (hass.config.language or "").startswith("pt") else "en"
+        configured_language = self.config.get(CONF_LANGUAGE)
+        self.lang = (
+            configured_language
+            if configured_language in (LANGUAGE_EN, LANGUAGE_PT)
+            else LANGUAGE_PT if (hass.config.language or "").lower().startswith("pt") else LANGUAGE_EN
+        )
         self.unique_ids: set[str] = set()
         self.runtime: dict[str, RoomRuntime] = {r.id: RoomRuntime() for r in self.rooms}
         self.window_temperature_detection: AquecimentoSwitch | None = None

@@ -63,9 +63,19 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
     return 8;
   }
 
+  _language() {
+    const selected = this._config?.language;
+    return selected === "pt" || selected === "en"
+      ? selected
+      : (this.hass?.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
+  }
+
+  _locale() {
+    return this._language() === "pt" ? "pt-PT" : "en";
+  }
+
   _text(key) {
-    const language = (this.hass?.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
-    return LABELS[language][key];
+    return LABELS[this._language()][key];
   }
 
   async _load() {
@@ -323,7 +333,7 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
     if (!this.shadowRoot || !this.hass) return;
     const isAdmin = this.hass.user?.is_admin === true;
     const week = this._week();
-    const days = new Intl.DateTimeFormat(this.hass.language || "en", { weekday: "long", timeZone: "UTC" });
+    const days = new Intl.DateTimeFormat(this._locale(), { weekday: "long", timeZone: "UTC" });
     const dayNames = DAYS.map((_, index) => days.format(new Date(Date.UTC(2024, 0, 1 + index))));
     const options = this._items.map((item) => {
       const selected = item.id === this._item?.id ? "selected" : "";

@@ -1,3 +1,14 @@
+function selectedDashboardLanguage(config, hass) {
+  const selected = config?.language;
+  return selected === "pt" || selected === "en"
+    ? selected
+    : (hass?.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
+}
+
+function selectedDashboardLocale(config, hass) {
+  return selectedDashboardLanguage(config, hass) === "pt" ? "pt-PT" : "en";
+}
+
 class AquecimentoNinjasBetaRoom extends HTMLElement {
   constructor() {
     super();
@@ -32,8 +43,7 @@ class AquecimentoNinjasBetaRoom extends HTMLElement {
   }
 
   _text(key) {
-    const language = (this.hass?.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
-    return COPY[language][key];
+    return COPY[selectedDashboardLanguage(this._config, this.hass)][key];
   }
 
   _escape(value) {
@@ -133,7 +143,7 @@ class AquecimentoNinjasBetaRoom extends HTMLElement {
       const value = Number(sensor?.state);
       const formatted = sensor && !["unknown", "unavailable"].includes(sensor.state)
         && Number.isFinite(value)
-        ? new Intl.NumberFormat(this.hass.language || "pt-PT", {
+        ? new Intl.NumberFormat(selectedDashboardLocale(this._config, this.hass), {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         }).format(value)
@@ -297,8 +307,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
   }
 
   _text(key) {
-    const language = (this.hass?.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
-    return COPY[language][key];
+    return COPY[selectedDashboardLanguage(this._config, this.hass)][key];
   }
 
   _render() {
@@ -420,7 +429,7 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
   }
 
   _language() {
-    return (this.hass?.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
+    return selectedDashboardLanguage(this._config, this.hass);
   }
 
   _text(key) {
@@ -470,7 +479,9 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         .boiler[data-heating="true"]{border-color:color-mix(in srgb,var(--heat-hot) 52%,transparent)}
         .boiler-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.title{font-size:16px;font-weight:700}.boiler-state{font-size:12px;color:var(--secondary-text-color)}
         .boiler-scene{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px;margin:12px 0}
+        .boiler-visual{display:flex;min-width:0;flex-direction:column;align-items:center}
         .boiler-art{display:block;width:104px;height:118px;color:var(--heat-line);overflow:visible}
+        .boiler-target{margin-top:3px;color:var(--primary-text-color);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
         .boiler-art .flame{fill:transparent;stroke:currentColor;transform-box:fill-box;transform-origin:50% 100%}
         .boiler[data-heating="true"] .boiler-art .flame{fill:var(--heat-hot);stroke:var(--heat-hot);filter:drop-shadow(0 0 5px var(--heat-hot));animation:flame .8s ease-in-out infinite alternate}
         .boiler-art .flow{stroke-dasharray:4 7;opacity:.34}
@@ -494,19 +505,22 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         .empty{color:var(--secondary-text-color);font-size:13px;padding:12px 2px}
         @keyframes flame{to{transform:scale(1.12,.86)}}@keyframes current{to{stroke-dashoffset:-22}}@keyframes pipe{to{background-position:0 -200%}}@keyframes spin{to{transform:rotate(360deg)}}
         @media(max-width:850px){.system{grid-template-columns:1fr}.boiler-scene{grid-template-columns:100px minmax(0,1fr)}}
-        @media(max-width:540px){.room-list{grid-template-columns:1fr}.boiler,.rooms{padding:12px}.boiler-scene{grid-template-columns:82px minmax(0,1fr);gap:8px}.boiler-art{width:82px;height:105px}.circuit{grid-template-columns:28px minmax(0,1fr) auto}}
+        @media(max-width:540px){.room-list{grid-template-columns:1fr}.boiler,.rooms{padding:12px}.boiler-scene{grid-template-columns:82px minmax(0,1fr);gap:8px}.boiler-art{width:82px;height:105px}.circuit{grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;row-gap:2px}.circuit-pipe{grid-column:1;grid-row:1}.circuit-name{grid-column:2;grid-row:1}.circuit-state{grid-column:2;grid-row:2;justify-self:start;text-align:left}}
         @media(prefers-reduced-motion:reduce){.boiler-art .flame,.boiler-art .flow,.boiler-art .pump,.circuit[data-flow="true"] .circuit-pipe:after,.room[data-flow="true"]:before{animation:none!important}.boiler-art .flow{stroke-dashoffset:0}}
       </style>
       <div class="system ${displayOnly ? "overview" : ""}">
         <article class="boiler" data-heating="false">
           <div class="boiler-head"><span class="title">${this._escape(boiler.name || this._text("controls"))}</span><span class="boiler-state"></span></div>
           <div class="boiler-scene">
-            <svg class="boiler-art" viewBox="0 0 120 150" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M38 8h44a9 9 0 0 1 9 9v82H29V17a9 9 0 0 1 9-9Z"/><path d="M39 20h42v12H39zM43 40h34v42H43z"/>
-              <circle cx="48" cy="26" r="2"/><path d="M54 26h20" opacity=".55"/><path class="flame" d="M60 75c-8-4-8-13-1-22 1 6 5 7 4 12 3-2 4-5 4-7 6 7 5 14-1 17-2 1-4 1-6 0Z"/>
-              <path d="M38 100v22h19m25-22v22H63"/><path class="flow" d="M38 106v16h19m25-16v16H63"/><circle class="pump" cx="60" cy="122" r="8"/><path class="pump" d="M60 116v12m-6-6h12"/>
-              <path d="M40 104h40M47 140h26" opacity=".6"/>
-            </svg>
+            <div class="boiler-visual">
+              <svg class="boiler-art" viewBox="0 0 120 150" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M38 8h44a9 9 0 0 1 9 9v82H29V17a9 9 0 0 1 9-9Z"/><path d="M39 20h42v12H39zM43 40h34v42H43z"/>
+                <circle cx="48" cy="26" r="2"/><path d="M54 26h20" opacity=".55"/><path class="flame" d="M60 75c-8-4-8-13-1-22 1 6 5 7 4 12 3-2 4-5 4-7 6 7 5 14-1 17-2 1-4 1-6 0Z"/>
+                <path d="M38 100v22h19m25-22v22H63"/><path class="flow" d="M38 106v16h19m25-16v16H63"/><circle class="pump" cx="60" cy="122" r="8"/><path class="pump" d="M60 116v12m-6-6h12"/>
+                <path d="M40 104h40M47 140h26" opacity=".6"/>
+              </svg>
+              <div class="boiler-target"></div>
+            </div>
             <div class="circuits">${circuitMarkup || `<div class="empty">${this._text("flowClosed")}</div>`}<div class="boiler-reference"></div></div>
           </div>
           <div class="boiler-control ${displayOnly ? "hidden" : ""}" data-control="boiler"></div>
@@ -544,6 +558,17 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
       status.textContent = !boilerState || ["unknown", "unavailable"].includes(boilerState.state)
         ? this._text("flowClosed")
         : this._text(heating ? "boilerHeating" : "boilerStandby");
+      const target = boilerElement.querySelector(".boiler-target");
+      if (target) {
+        const setpoint = boilerState?.attributes?.temperature;
+        const value = Number(setpoint);
+        target.textContent = setpoint != null && Number.isFinite(value)
+          ? new Intl.NumberFormat(selectedDashboardLocale(this._config, this.hass), {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          }).format(value)
+          : "--";
+      }
     }
     const reference = states[boiler.reference_entity];
     const referenceReading = this.shadowRoot.querySelector(".boiler-reference");
@@ -601,7 +626,7 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         if (reading) {
           const value = Number(sensor?.state);
           const formatted = Number.isFinite(value)
-            ? new Intl.NumberFormat(this.hass.language || "pt-PT", {
+            ? new Intl.NumberFormat(selectedDashboardLocale(this._config, this.hass), {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             }).format(value)
@@ -609,7 +634,7 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
           const unit = sensor?.attributes?.unit_of_measurement || "°C";
           const target = Number(climate?.attributes?.temperature);
           const targetText = wants && Number.isFinite(target)
-            ? ` → ${new Intl.NumberFormat(this.hass.language || "pt-PT", {
+            ? ` → ${new Intl.NumberFormat(selectedDashboardLocale(this._config, this.hass), {
               maximumFractionDigits: 1,
             }).format(target)} ${climate.attributes.unit_of_measurement || unit}`
             : "";
