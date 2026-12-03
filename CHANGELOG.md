@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.5 – 2026-12-03
+
+- Add room humidity sensor configuration and 24-hour and weekly humidity charts.
+- Export seven days of chart data to XLSX with native charts linked to their data sheets.
+
 ## 2.0.4 – 2026-12-03
 
 - Migrate existing installations to turn heating on during active schedule blocks and off when inactive.

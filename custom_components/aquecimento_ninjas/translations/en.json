@@ -43,6 +43,7 @@
           "direct_control": "Control this valve directly (without Better Thermostat)",
           "valves": "Radiator valves (TRV) of the room",
           "sensor": "Room temperature sensor",
+          "humidity_sensor": "Room humidity sensor",
           "batteries": "Valve battery sensors",
           "windows": "Window sensors",
           "add_another": "Add another room"
@@ -51,6 +52,7 @@
           "climate": "Select the Better Thermostat climate, or the Zigbee2MQTT climate entity when direct control is enabled.",
           "direct_control": "For a direct test, enable this and select the TRV climate entity. Remove that TRV from Better Thermostat first to prevent competing commands. Direct mode counts the selected climate as one valve.",
           "valves": "For Better Thermostat mode, select its TRVs (counted for the 5-valve limit). Direct mode uses the selected climate as its only valve.",
+          "humidity_sensor": "Optional. Select a separate humidity entity. If omitted, humidity is read from the temperature sensor when available.",
           "batteries": "Optional. Used for the dashboard and low-battery notifications.",
           "windows": "Optional. Used for the dashboard and open-window notifications."
         }
@@ -352,6 +354,7 @@
     "sensor": {
       "reference_temperature": { "name": "Reference temperature" },
       "target_temperature": { "name": "{room} target temperature" },
+      "room_humidity": { "name": "{room} humidity" },
       "average_temperature": { "name": "Average temperature" },
       "minimum_temperature": { "name": "Minimum temperature" },
       "maximum_temperature": { "name": "Maximum temperature" },

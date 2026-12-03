@@ -41,6 +41,9 @@ ICON = "mdi:radiator"
 
 SCHEDULE_CARD_URL = "/aquecimento_ninjas/schedule-editor.js"
 BETA_CARD_URL = "/aquecimento_ninjas/beta-dashboard.js"
+CHART_EXPORT_URL = "/aquecimento_ninjas/charts-export.js"
+EXCELJS_URL = "/aquecimento_ninjas/exceljs.min.js"
+FFLATE_URL = "/aquecimento_ninjas/fflate.js"
 LEGACY_AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
 
 CARD_RESOURCES = {
@@ -113,12 +116,16 @@ TEXTS: dict[str, dict[str, str]] = {
         "history": "Histórico",
         "rooms_temp_24h": "Divisões - temperatura (24h)",
         "rooms_24h": "Divisões - temperatura e objetivo (24h)",
+        "humidity_24h": "Humidade - divisões (24h)",
         "boiler_24h": "Caldeira - temperatura e objetivo (24h)",
         "sensors_24h": "Sensores de divisão (24h)",
         "weekly": "Temperaturas - média semanal",
+        "humidity_weekly": "Humidade - média horária semanal",
         "boiler_hours": "Caldeira - horas ligada por dia (7 dias)",
         "battery_7d": "Bateria das válvulas (7 dias)",
         "windows_7d": "Janelas abertas (7 dias)",
+        "battery_sensor": "Bateria",
+        "window_sensor": "Janela",
         "average": "Média",
         "hours_on": "Horas ligada",
         "room_sensors": "Sensores de divisão",
@@ -197,12 +204,16 @@ TEXTS: dict[str, dict[str, str]] = {
         "history": "History",
         "rooms_temp_24h": "Rooms - temperature (24h)",
         "rooms_24h": "Rooms - temperature and target (24h)",
+        "humidity_24h": "Humidity - rooms (24h)",
         "boiler_24h": "Boiler - temperature and target (24h)",
         "sensors_24h": "Room sensors (24h)",
         "weekly": "Temperatures - weekly average",
+        "humidity_weekly": "Humidity - weekly hourly average",
         "boiler_hours": "Boiler - hours on per day (7 days)",
         "battery_7d": "Valve batteries (7 days)",
         "windows_7d": "Open windows (7 days)",
+        "battery_sensor": "Battery",
+        "window_sensor": "Window",
         "average": "Average",
         "hours_on": "Hours on",
         "room_sensors": "Room sensors",
@@ -300,6 +311,23 @@ async def _register_beta_card(hass: HomeAssistant) -> None:
     )
 
 
+async def _register_chart_export_card(hass: HomeAssistant) -> None:
+    """Serve the chart export card and its local XLSX writer."""
+    await _register_module_card(
+        hass, CHART_EXPORT_URL, "charts-export.js", f"{DOMAIN}_chart_export_static"
+    )
+    registry_key = f"{DOMAIN}_exceljs_static"
+    if not hass.data.get(registry_key):
+        www_path = Path(__file__).parent / "www"
+        await hass.http.async_register_static_paths(
+            [
+                StaticPathConfig(EXCELJS_URL, str(www_path / "exceljs.min.js"), cache_headers=False),
+                StaticPathConfig(FFLATE_URL, str(www_path / "fflate.js"), cache_headers=False),
+            ]
+        )
+        hass.data[registry_key] = True
+
+
 async def _unregister_legacy_aura_resource(hass: HomeAssistant) -> None:
     """Remove the full Aura module resource left by version 1.9.9.2."""
     data = _lovelace_data(hass)
@@ -346,6 +374,7 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
     title = controller.config.get(CONF_DASHBOARD_TITLE) or controller.config.get(CONF_NAME)
     try:
         await _register_schedule_card(hass)
+        await _register_chart_export_card(hass)
         dashboards = _lovelace_dashboards(hass)
         if dashboards is None:
             _LOGGER.warning("Lovelace is not loaded; dashboard not created")
@@ -394,9 +423,12 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
                     if schedule_view is not None:
                         updated_views.append(schedule_view)
                         changed = True
-                if changed:
-                    updated = dict(existing)
-                    updated["views"] = updated_views
+                updated = dict(existing)
+                updated["views"] = updated_views
+                updated, export_changed = _update_chart_views(
+                    updated, _chart_export_card(controller, _ids(hass, controller), TEXTS[controller.lang])
+                )
+                if changed or export_changed:
                     await storage.async_save(updated)
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception(
@@ -434,6 +466,7 @@ async def async_setup_beta_dashboard(
         await _unregister_legacy_aura_resource(hass)
         await _register_schedule_card(hass)
         await _register_beta_card(hass)
+        await _register_chart_export_card(hass)
         dashboards = _lovelace_dashboards(hass)
         if dashboards is None:
             _LOGGER.warning("Lovelace is not loaded; Beta Labs dashboard not created")
@@ -461,6 +494,13 @@ async def async_setup_beta_dashboard(
         cards = await _installed_cards(hass)
         if force or not existing or _is_generated_aura_dashboard(existing):
             await storage.async_save(build_beta_dashboard(hass, controller, cards))
+        else:
+            updated, changed = _update_chart_views(
+                existing,
+                _chart_export_card(controller, _ids(hass, controller), TEXTS[controller.lang]),
+            )
+            if changed:
+                await storage.async_save(updated)
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception("Could not create the Beta Labs dashboard")
 
@@ -536,6 +576,62 @@ def _replace_legacy_schedule_cards(value: Any) -> tuple[Any, bool]:
     return value, False
 
 
+def _update_chart_views(
+    dashboard: dict[str, Any], export_card: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
+    """Add the export card to saved chart views without replacing user cards."""
+    views = dashboard.get("views")
+    if not isinstance(views, list):
+        return dashboard, False
+    updated_views = []
+    changed = False
+    for view in views:
+        if isinstance(view, dict) and view.get("path") == "charts":
+            view, view_changed = _inject_chart_export_card(view, export_card)
+            changed = changed or view_changed
+        updated_views.append(view)
+    if not changed:
+        return dashboard, False
+    updated = dict(dashboard)
+    updated["views"] = updated_views
+    return updated, True
+
+
+def _inject_chart_export_card(
+    view: dict[str, Any], export_card: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
+    def contains_export(value: Any) -> bool:
+        if isinstance(value, dict):
+            return value.get("type") == export_card["type"] or any(
+                contains_export(item) for item in value.values()
+            )
+        if isinstance(value, list):
+            return any(contains_export(item) for item in value)
+        return False
+
+    if contains_export(view):
+        return view, False
+
+    updated = dict(view)
+    sections = view.get("sections")
+    if isinstance(sections, list):
+        updated_sections = list(sections)
+        for index, section in enumerate(updated_sections):
+            if isinstance(section, dict) and isinstance(section.get("cards"), list):
+                updated_section = dict(section)
+                updated_section["cards"] = [export_card, *section["cards"]]
+                updated_sections[index] = updated_section
+                break
+        else:
+            updated_sections.insert(0, {"type": "grid", "cards": [export_card]})
+        updated["sections"] = updated_sections
+    elif isinstance(view.get("cards"), list):
+        updated["cards"] = [export_card, *view["cards"]]
+    else:
+        updated["sections"] = [{"type": "grid", "cards": [export_card]}]
+    return updated, True
+
+
 # ---------- entity ids ----------
 
 
@@ -569,6 +665,7 @@ class Ids:
     window_open: dict[str, str | None] = field(default_factory=dict)
     last_command: dict[str, str | None] = field(default_factory=dict)
     target_temperature: dict[str, str | None] = field(default_factory=dict)
+    humidity: dict[str, str | None] = field(default_factory=dict)
     sensor_problem: dict[str, str | None] = field(default_factory=dict)
     not_heating: dict[str, str | None] = field(default_factory=dict)
 
@@ -607,6 +704,7 @@ def _ids(hass: HomeAssistant, c: HeatingController) -> Ids:
         ids.eco[room.id] = eid("number", "eco", room.id)
         ids.use_for_boiler[room.id] = eid("switch", "use_for_boiler", room.id)
         ids.target_temperature[room.id] = eid("sensor", "target_temperature", room.id)
+        ids.humidity[room.id] = eid("sensor", "room_humidity", room.id)
         ids.boost_room[room.id] = eid("switch", "boost_room", room.id)
         ids.window_open[room.id] = eid("binary_sensor", "window_open", room.id)
         ids.last_command[room.id] = eid("sensor", "last_command", room.id)
@@ -999,11 +1097,71 @@ def _room_chart_series(c: HeatingController, ids: Ids, t: dict[str, str]) -> lis
     return sensors
 
 
+def _room_humidity_series(c: HeatingController, ids: Ids) -> list[dict[str, Any]]:
+    sensors: list[dict[str, Any]] = []
+    for room in c.rooms:
+        entity = ids.humidity.get(room.id)
+        if not entity:
+            continue
+        if not room.humidity_sensor:
+            state = c.hass.states.get(room.sensor)
+            if not state or not any(
+                state.attributes.get(key) is not None
+                for key in ("humidity", "relative_humidity")
+            ):
+                continue
+        sensors.append({"entity": entity, "name": room.name})
+    return sensors
+
+
 def _room_sensors(c: HeatingController, t: dict[str, str], ids: Ids) -> list[dict[str, Any]]:
     sensors = _room_chart_series(c, ids, t)
     if ids.average:
         sensors.append({"entity": ids.average, "name": t["average"]})
     return sensors
+
+
+def _chart_export_card(
+    c: HeatingController, ids: Ids, t: dict[str, str]
+) -> dict[str, Any]:
+    series: list[dict[str, str]] = []
+
+    def add(
+        entity: str | None,
+        name: str,
+        group: str,
+        attribute: str | None = None,
+        binary_state: bool = False,
+    ) -> None:
+        if entity:
+            item = {"entity": entity, "name": name, "group": group}
+            if attribute:
+                item["attribute"] = attribute
+            if binary_state:
+                item["binary_state"] = True
+            series.append(item)
+
+    for room in c.rooms:
+        add(room.sensor, room.name, "temperature")
+        add(
+            ids.target_temperature.get(room.id),
+            f"{room.name} · {t['target']}",
+            "temperature",
+        )
+        add(room.climate, room.name, "temperature", "current_temperature")
+        add(ids.humidity.get(room.id), room.name, "humidity")
+        for battery in room.batteries:
+            add(battery, f"{room.name} · {t['battery_sensor']}", "battery")
+        for window in room.windows:
+            add(window, f"{room.name} · {t['window_sensor']}", "window", binary_state=True)
+    add(ids.average, t["average"], "temperature")
+    add(ids.boiler, t["boiler"], "other")
+    add(ids.on_time, t["hours_on"], "boiler")
+    return {
+        "type": "custom:aquecimento-ninjas-chart-export",
+        "language": c.lang,
+        "series": series,
+    }
 
 
 def _common_charts(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[dict[str, Any]]:
@@ -1013,6 +1171,9 @@ def _common_charts(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[di
     charts = [
         _history(t["rooms_24h"], room_series, 24)
     ]
+    humidity_series = _room_humidity_series(c, ids)
+    if humidity_series:
+        charts.append(_history(t["humidity_24h"], humidity_series, 24))
     if ids.boiler:
         charts.append(_history(t["boiler_24h"], [{"entity": ids.boiler, "name": t["boiler"]}], 24))
     return charts
@@ -1020,6 +1181,11 @@ def _common_charts(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[di
 
 def _weekly_charts(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[dict[str, Any]]:
     charts = [_statistics(t["weekly"], _room_sensors(c, t, ids), "hour", "line", "mean")]
+    humidity_series = _room_humidity_series(c, ids)
+    if humidity_series:
+        charts.append(
+            _statistics(t["humidity_weekly"], humidity_series, "hour", "line", "mean")
+        )
     if ids.on_time:
         charts.append(
             _statistics(
@@ -1130,7 +1296,8 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
         _entities(t["balance"], [ids.spread]),
     ]
     graphs = (
-        _common_charts(c, ids, t)
+        [_chart_export_card(c, ids, t)]
+        + _common_charts(c, ids, t)
         + _weekly_charts(c, ids, t)
     )
     return [
@@ -1592,7 +1759,10 @@ def _enhanced_charts(
         ]
     )
 
-    history: list[Any] = [_heading(t["history"], "mdi:chart-line")]
+    history: list[Any] = [
+        _heading(t["history"], "mdi:chart-line"),
+        _chart_export_card(c, ids, t),
+    ]
     if "apexcharts" in cards:
         history.append(
             {

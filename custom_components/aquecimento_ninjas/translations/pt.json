@@ -43,6 +43,7 @@
           "direct_control": "Controlar esta válvula diretamente (sem Better Thermostat)",
           "valves": "Válvulas de radiador (TRV) da divisão",
           "sensor": "Sensor de temperatura da divisão",
+          "humidity_sensor": "Sensor de humidade da divisão",
           "batteries": "Sensores de bateria das válvulas",
           "windows": "Sensores de janela",
           "add_another": "Adicionar outra divisão"
@@ -51,6 +52,7 @@
           "climate": "Seleciona o climate do Better Thermostat ou, com o controlo direto ativo, a entidade climate da válvula Zigbee2MQTT.",
           "direct_control": "Para testar diretamente, ativa esta opção e seleciona o climate da TRV. Remove primeiro essa válvula do Better Thermostat para evitar comandos concorrentes. Em modo direto, a entidade selecionada conta como uma válvula.",
           "valves": "No modo Better Thermostat, seleciona as TRV que ele controla (contam para o limite de 5). No modo direto, a entidade climate selecionada é usada como única válvula.",
+          "humidity_sensor": "Opcional. Seleciona uma entidade de humidade separada. Se ficar vazio, lê a humidade do sensor de temperatura, quando disponível.",
           "batteries": "Opcional. Usado no painel e nas notificações de bateria fraca.",
           "windows": "Opcional. Usado no painel e nas notificações de janela aberta."
         }
@@ -352,6 +354,7 @@
     "sensor": {
       "reference_temperature": { "name": "Temperatura de referência" },
       "target_temperature": { "name": "Temperatura alvo - {room}" },
+      "room_humidity": { "name": "Humidade - {room}" },
       "average_temperature": { "name": "Temperatura média" },
       "minimum_temperature": { "name": "Temperatura mínima" },
       "maximum_temperature": { "name": "Temperatura máxima" },

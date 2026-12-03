@@ -72,6 +72,7 @@ from .const import (
     CONF_ROOM_BATTERIES,
     CONF_ROOM_CLIMATE,
     CONF_ROOM_DIRECT,
+    CONF_ROOM_HUMIDITY_SENSOR,
     CONF_ROOM_ID,
     CONF_ROOM_NAME,
     CONF_ROOM_SENSOR,
@@ -194,6 +195,7 @@ class Room:
     valves: list[str] = field(default_factory=list)
     batteries: list[str] = field(default_factory=list)
     windows: list[str] = field(default_factory=list)
+    humidity_sensor: str | None = None
 
 
 @dataclass
@@ -283,6 +285,7 @@ class HeatingController:
                 valves=list(r.get(CONF_ROOM_VALVES, [])),
                 batteries=list(r.get(CONF_ROOM_BATTERIES, [])),
                 windows=list(r.get(CONF_ROOM_WINDOWS, [])),
+                humidity_sensor=r.get(CONF_ROOM_HUMIDITY_SENSOR),
             )
             for r in self.config.get(CONF_ROOMS, [])
         ]

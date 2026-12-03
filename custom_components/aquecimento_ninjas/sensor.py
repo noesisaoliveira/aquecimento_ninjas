@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
+from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -46,6 +46,11 @@ async def async_setup_entry(
         [
             ReferenceSensor(c),
             *[RoomTargetTemperatureSensor(c, room) for room in c.rooms],
+            *[
+                RoomHumiditySensor(c, room)
+                for room in c.rooms
+                if _room_has_humidity_source(c, room)
+            ],
             TemperatureSensor(c, "average_temperature", "mdi:home-thermometer-outline", _avg),
             TemperatureSensor(
                 c, "minimum_temperature", "mdi:thermometer-chevron-down",
@@ -64,6 +69,16 @@ async def async_setup_entry(
             BoostEndSensor(c),
             *[LastCommandSensor(c, room) for room in c.rooms],
         ]
+    )
+
+
+def _room_has_humidity_source(controller: HeatingController, room: Room) -> bool:
+    if room.humidity_sensor:
+        return True
+    state = controller.hass.states.get(room.sensor)
+    return bool(
+        state
+        and any(state.attributes.get(key) is not None for key in ("humidity", "relative_humidity"))
     )
 
 
@@ -160,6 +175,54 @@ class RoomTargetTemperatureSensor(AquecimentoEntity, SensorEntity):
         try:
             self._attr_native_value = float(state.attributes["temperature"]) if state else None
         except (KeyError, TypeError, ValueError):
+            self._attr_native_value = None
+
+
+class RoomHumiditySensor(AquecimentoEntity, SensorEntity):
+    """Record each room's humidity for history and statistics."""
+
+    _attr_device_class = SensorDeviceClass.HUMIDITY
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+    _attr_icon = "mdi:water-percent"
+
+    def __init__(self, controller: HeatingController, room: Room) -> None:
+        super().__init__(controller, "room_humidity", room)
+        self._room = room
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        source_entities = [self._room.sensor]
+        if self._room.humidity_sensor:
+            source_entities.append(self._room.humidity_sensor)
+        self.async_on_remove(
+            async_track_state_change_event(
+                self.hass, source_entities, self._handle_source_change
+            )
+        )
+        self._refresh()
+        self.async_write_ha_state()
+
+    @callback
+    def _handle_source_change(self, _event: Any) -> None:
+        self._refresh()
+        self.async_write_ha_state()
+
+    def _refresh(self) -> None:
+        if self._room.humidity_sensor:
+            state = self.hass.states.get(self._room.humidity_sensor)
+            value = state.state if state else None
+        else:
+            state = self.hass.states.get(self._room.sensor)
+            value = (
+                state.attributes.get("humidity", state.attributes.get("relative_humidity"))
+                if state
+                else None
+            )
+        try:
+            self._attr_native_value = float(value) if value is not None else None
+        except (TypeError, ValueError):
             self._attr_native_value = None
 
 

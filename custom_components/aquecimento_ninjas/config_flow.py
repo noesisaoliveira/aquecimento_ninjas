@@ -65,6 +65,7 @@ from .const import (
     CONF_ROOM_BATTERIES,
     CONF_ROOM_CLIMATE,
     CONF_ROOM_DIRECT,
+    CONF_ROOM_HUMIDITY_SENSOR,
     CONF_ROOM_ID,
     CONF_ROOM_NAME,
     CONF_ROOM_SENSOR,
@@ -232,6 +233,10 @@ def _room_schema(defaults: dict[str, Any], add_another: bool) -> vol.Schema:
             vol.Required(
                 CONF_ROOM_SENSOR, description=_suggested(defaults, CONF_ROOM_SENSOR)
             ): _entity_selector("sensor", device_class="temperature"),
+            vol.Optional(
+                CONF_ROOM_HUMIDITY_SENSOR,
+                description=_suggested(defaults, CONF_ROOM_HUMIDITY_SENSOR),
+            ): _entity_selector("sensor", device_class="humidity"),
             vol.Optional(
                 CONF_ROOM_BATTERIES, description=_suggested(defaults, CONF_ROOM_BATTERIES)
             ): _entity_selector("sensor", multiple=True, device_class="battery"),
@@ -498,6 +503,7 @@ def _build_room(
         CONF_ROOM_DIRECT: bool(user_input.get(CONF_ROOM_DIRECT, False)),
         CONF_ROOM_VALVES: list(user_input.get(CONF_ROOM_VALVES) or []),
         CONF_ROOM_SENSOR: user_input[CONF_ROOM_SENSOR],
+        CONF_ROOM_HUMIDITY_SENSOR: user_input.get(CONF_ROOM_HUMIDITY_SENSOR),
         CONF_ROOM_BATTERIES: list(user_input.get(CONF_ROOM_BATTERIES) or []),
         CONF_ROOM_WINDOWS: list(user_input.get(CONF_ROOM_WINDOWS) or []),
     }
