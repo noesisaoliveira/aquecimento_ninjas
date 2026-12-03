@@ -137,6 +137,89 @@ class AquecimentoNinjasBetaRoom extends HTMLElement {
   }
 }
 
+class AquecimentoNinjasBetaGroup extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._controls = [];
+    this._helpers = null;
+    this._helpersPromise = null;
+  }
+
+  setConfig(config) {
+    this._config = config || {};
+    this._ensureHelpers();
+    this._render();
+  }
+
+  set hass(value) {
+    this._hass = value;
+    for (const control of this._controls) control.hass = value;
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  connectedCallback() {
+    this._ensureHelpers();
+  }
+
+  _escape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[char]);
+  }
+
+  _ensureHelpers() {
+    if (!this.isConnected || this._helpers || this._helpersPromise || typeof window.loadCardHelpers !== "function") return;
+    this._helpersPromise = window.loadCardHelpers().then((helpers) => {
+      this._helpers = helpers;
+      this._render();
+    }).catch(() => {
+      this.shadowRoot.innerHTML = "";
+    });
+  }
+
+  _render() {
+    if (!this._helpers || !this._config) return;
+    const cards = Array.isArray(this._config.cards) ? this._config.cards : [];
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host{display:block;min-width:0;color:var(--primary-text-color);--group-accent:#e47b4e}
+        *{box-sizing:border-box}
+        .group-card{min-width:0;overflow:hidden;padding:13px 14px 14px 18px;border:1px solid color-mix(in srgb,var(--primary-text-color) 10%,transparent);border-radius:14px;background:color-mix(in srgb,var(--card-background-color,#202629) 92%,var(--primary-text-color));box-shadow:0 8px 20px rgba(0,0,0,.2);--ha-card-background:transparent;--ha-card-box-shadow:none;--ha-card-border-width:0;--ha-card-border-color:transparent;--ha-card-border-radius:9px}
+        .group-head{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:9px}
+        .group-mark{width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:50%;background:color-mix(in srgb,var(--group-accent) 18%,transparent);color:var(--group-accent)}
+        .group-mark ha-icon{--mdc-icon-size:18px}.group-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:700;line-height:1.3}
+        .group-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch}
+        .control{min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--primary-text-color) 7%,transparent);border-radius:10px;background:color-mix(in srgb,var(--primary-background-color,#111) 25%,var(--card-background-color,#202629));padding:2px;--ha-card-background:transparent;--ha-card-box-shadow:none;--ha-card-border-width:0;--ha-card-border-radius:8px}
+        .control.wide{grid-column:1/-1}.control>*{width:100%;max-width:100%}
+        @media(max-width:540px){.group-card{padding:11px 10px 12px 14px}}
+      </style>
+      <article class="group-card">
+        <header class="group-head">
+          <span class="group-mark"><ha-icon icon="${this._escape(this._config.icon || "mdi:tune-variant")}"></ha-icon></span>
+          <div class="group-title">${this._escape(this._config.title)}</div>
+        </header>
+        <div class="group-controls">${cards.map((card, index) => {
+          const wide = card.type === "entities" || card.type === "button" || card.grid_options?.columns === 12;
+          return `<div class="control${wide ? " wide" : ""}" data-control="${index}"></div>`;
+        }).join("")}</div>
+      </article>`;
+
+    this._controls = [];
+    cards.forEach((cardConfig, index) => {
+      const host = this.shadowRoot.querySelector(`[data-control="${index}"]`);
+      if (!host) return;
+      const card = this._helpers.createCardElement(cardConfig);
+      if (this.hass) card.hass = this.hass;
+      host.append(card);
+      this._controls.push(card);
+    });
+  }
+}
+
 const COPY = {
   en: {
     beta: "BETA LABS",
@@ -146,6 +229,7 @@ const COPY = {
     controls: "Home controls",
     boilerHeating: "Heating",
     boilerStandby: "Standby",
+    boilerReference: "Temperature read by the boiler",
     flowActive: "Flow active",
     flowWaiting: "Waiting for boiler",
     flowClosed: "Circuit closed",
@@ -158,6 +242,7 @@ const COPY = {
     controls: "Controlos da casa",
     boilerHeating: "A aquecer",
     boilerStandby: "Em espera",
+    boilerReference: "Temperatura lida pela caldeira",
     flowActive: "Circuito ativo",
     flowWaiting: "A aguardar caldeira",
     flowClosed: "Circuito fechado",
@@ -283,7 +368,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
         try {
           const card = this._helpers.createCardElement(cardConfig);
           card.hass = this.hass;
-          if (["custom:aquecimento-ninjas-beta-heating", "custom:aquecimento-ninjas-beta-room"].includes(cardConfig.type)) {
+          if (["custom:aquecimento-ninjas-beta-heating", "custom:aquecimento-ninjas-beta-room", "custom:aquecimento-ninjas-beta-group"].includes(cardConfig.type)) {
             grid.append(card);
           } else {
             const shell = document.createElement("div");
@@ -376,7 +461,8 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
       </article>`).join("");
     const circuitMarkup = rooms.map((room, index) => `
       <div class="circuit" data-circuit="${index}" data-flow="false" data-wait="false">
-        <span class="circuit-pipe" aria-hidden="true"></span><span class="circuit-name">${this._escape(room.name || room.entity)}</span>
+        <span class="circuit-pipe" aria-hidden="true"></span>
+        <span class="circuit-name"><span class="circuit-room">${this._escape(room.name || room.entity)}</span><span class="circuit-reading"></span></span>
         <span class="circuit-state"></span>
       </div>`).join("");
 
@@ -402,7 +488,8 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         .circuit[data-flow="true"] .circuit-pipe{background:color-mix(in srgb,var(--heat-hot) 30%,var(--heat-line));opacity:1}
         .circuit[data-flow="true"] .circuit-pipe:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--heat-hot),transparent);animation:current 1.1s linear infinite}
         .circuit[data-wait="true"] .circuit-pipe{background:var(--heat-hot);opacity:.7}
-        .circuit-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.circuit-state{color:var(--secondary-text-color);font-size:10px;text-align:right}
+        .circuit-name{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}.circuit-room{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700}.circuit-reading{flex:none;color:var(--secondary-text-color);font-size:10px;font-variant-numeric:tabular-nums}.circuit-state{color:var(--secondary-text-color);font-size:10px;text-align:right}
+        .boiler-reference{padding-top:6px;border-top:1px solid color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--secondary-text-color);font-size:11px;line-height:1.4}
         .boiler-control{margin-top:12px}.boiler-control.hidden{display:none}.room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
         .room{position:relative;min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--primary-text-color) 9%,transparent);border-radius:12px;background:var(--card-background-color,#fff);padding:11px 10px 10px 17px}
         .room:before{content:"";position:absolute;left:6px;top:12px;bottom:12px;width:3px;border-radius:4px;background:color-mix(in srgb,var(--primary-text-color) 22%,transparent)}
@@ -426,7 +513,7 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
               <path d="M38 100v22h19m25-22v22H63"/><path class="flow" d="M38 106v16h19m25-16v16H63"/><circle class="pump" cx="60" cy="122" r="8"/><path class="pump" d="M60 116v12m-6-6h12"/>
               <path d="M40 104h40M47 140h26" opacity=".6"/>
             </svg>
-            <div class="circuits">${circuitMarkup || `<div class="empty">${this._text("flowClosed")}</div>`}</div>
+            <div class="circuits">${circuitMarkup || `<div class="empty">${this._text("flowClosed")}</div>`}<div class="boiler-reference"></div></div>
           </div>
           <div class="boiler-control ${displayOnly ? "hidden" : ""}" data-control="boiler"></div>
         </article>
@@ -464,9 +551,23 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         ? this._text("flowClosed")
         : this._text(heating ? "boilerHeating" : "boilerStandby");
     }
+    const reference = states[boiler.reference_entity];
+    const referenceReading = this.shadowRoot.querySelector(".boiler-reference");
+    if (referenceReading) {
+      const value = reference && !["unknown", "unavailable"].includes(reference.state)
+        ? reference.state
+        : "--";
+      const unit = reference?.attributes?.unit_of_measurement || "°C";
+      const rooms = reference?.attributes?.rooms;
+      const selectedRooms = Array.isArray(rooms)
+        ? rooms.filter(Boolean).join(", ")
+        : typeof rooms === "string" ? rooms : "";
+      referenceReading.textContent = `${this._text("boilerReference")}: ${value} ${unit}${selectedRooms ? ` - ${selectedRooms}` : ""}`;
+    }
     const rooms = Array.isArray(this._config.rooms) ? this._config.rooms : [];
     rooms.forEach((room, index) => {
       const climate = states[room.entity];
+      const sensor = states[room.sensor];
       const valveOpen = (room.valves || []).some((entity) => {
         const valve = states[entity];
         if (!valve || ["unknown", "unavailable"].includes(valve.state)) return false;
@@ -495,6 +596,18 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         circuit.querySelector(".circuit-state").textContent = this._text(
           flow ? "flowActive" : waiting ? "flowWaiting" : "flowClosed",
         );
+        const reading = circuit.querySelector(".circuit-reading");
+        if (reading) {
+          const value = Number(sensor?.state);
+          const formatted = Number.isFinite(value)
+            ? new Intl.NumberFormat(this.hass.language || "pt-PT", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }).format(value)
+            : "--";
+          const unit = sensor?.attributes?.unit_of_measurement || "°C";
+          reading.textContent = `Temp: ${formatted} ${unit}`;
+        }
       }
     });
   }
@@ -506,6 +619,10 @@ if (!customElements.get("aquecimento-ninjas-beta-heating")) {
 
 if (!customElements.get("aquecimento-ninjas-beta-room")) {
   customElements.define("aquecimento-ninjas-beta-room", AquecimentoNinjasBetaRoom);
+}
+
+if (!customElements.get("aquecimento-ninjas-beta-group")) {
+  customElements.define("aquecimento-ninjas-beta-group", AquecimentoNinjasBetaGroup);
 }
 
 customElements.define("aquecimento-ninjas-beta-dashboard", AquecimentoNinjasBetaDashboard);

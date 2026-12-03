@@ -656,12 +656,24 @@ def build_beta_dashboard(
                 if not isinstance(card, dict):
                     filtered.append(card)
                     continue
+                if ids.reference and card.get("entity") == ids.reference:
+                    continue
                 if card.get("title") == t["boost"]:
                     continue
-                if card.get("type") == "heading" and card.get("heading") in room_names:
+                if card.get("type") == "heading" and card.get("heading") in room_names | {t["heating"]}:
                     continue
                 if card.get("entity") in room_entity_ids:
                     continue
+                chips = card.get("chips")
+                if isinstance(chips, list):
+                    chips = [
+                        chip
+                        for chip in chips
+                        if not isinstance(chip, dict) or chip.get("entity") != ids.boiler
+                    ]
+                    if not chips:
+                        continue
+                    card = {**card, "chips": chips}
                 nested = card.get("cards")
                 if isinstance(nested, list):
                     nested = filter_room_cards(nested)
@@ -682,34 +694,73 @@ def build_beta_dashboard(
                 filtered.append(card)
             return filtered
 
+        group_icons = {
+            t["mode_presence"]: "mdi:account-clock",
+            t["boost"]: "mdi:fire-circle",
+        }
         sections = []
         for section in heating_view.get("sections", []):
             section_cards = section.get("cards")
-            if isinstance(section_cards, list):
-                if any(
-                    isinstance(card, dict)
-                    and (
-                        card.get("heading") == t["boost"]
-                        or card.get("title") == t["boost"]
+            if not isinstance(section_cards, list):
+                sections.append(section)
+                continue
+            remaining = []
+            index = 0
+            while index < len(section_cards):
+                card = section_cards[index]
+                if not isinstance(card, dict):
+                    remaining.append(card)
+                    index += 1
+                    continue
+                group_title = card.get("heading")
+                if group_title in group_icons:
+                    group_cards = section_cards[index + 1 :]
+                    remaining.append(
+                        {
+                            "type": "custom:aquecimento-ninjas-beta-group",
+                            "title": group_title,
+                            "icon": group_icons[group_title],
+                            "cards": [item for item in group_cards if item],
+                        }
                     )
-                    for card in section_cards
-                ):
-                    continue
-                section_cards = filter_room_cards(section_cards)
-                if not section_cards:
-                    continue
-                section = {**section, "cards": section_cards}
-            sections.append(section)
+                    break
+                group_title = card.get("title")
+                if group_title in group_icons:
+                    grouped_card = {**card}
+                    grouped_card.pop("title", None)
+                    remaining.append(
+                        {
+                            "type": "custom:aquecimento-ninjas-beta-group",
+                            "title": group_title,
+                            "icon": group_icons[group_title],
+                            "cards": [grouped_card],
+                        }
+                    )
+                else:
+                    remaining.append(card)
+                index += 1
+            filtered = filter_room_cards(remaining)
+            if filtered:
+                sections.append({**section, "cards": filtered})
         heading_section = bool(
             sections
             and any(card.get("type") == "heading" for card in sections[0].get("cards", []))
         )
         beta_heating = {
             "type": "custom:aquecimento-ninjas-beta-heating",
-            "boiler": {"entity": ids.boiler, "name": t["boiler"]},
+            "boiler": {
+                "entity": ids.boiler,
+                "name": t["boiler"],
+                "reference_entity": ids.reference,
+            },
             "display_only": True,
             "rooms": [
-                {"entity": room.climate, "name": room.name, "valves": room.valves}
+                {
+                    "entity": room.climate,
+                    "name": room.name,
+                    "sensor": room.sensor,
+                    "valves": room.valves,
+                }
                 for room in c.rooms
             ],
         }
@@ -776,27 +827,6 @@ def build_beta_dashboard(
             {"type": "grid", "column_span": 4, "cards": [beta_heating]},
         )
         sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
-        if "mushroom" in cards:
-            sections.append(_boost_section(c, ids, t))
-        else:
-            sections.append(
-                _section(
-                    [
-                        _heading(t["boost"], "mdi:fire-circle"),
-                        _entities(
-                            t["boost"],
-                            [
-                                ids.boost,
-                                ids.boost_end,
-                                ids.boost_hours,
-                                ids.boost_temp,
-                                *[ids.boost_room[room.id] for room in c.rooms],
-                            ],
-                            show_header_toggle=False,
-                        ),
-                    ]
-                )
-            )
         heating_view["sections"] = sections
     return {
         "title": t["beta_title"],
@@ -970,9 +1000,9 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
     if ids.boiler:
         heating_cards.append({"type": "thermostat", "entity": ids.boiler, "name": t["boiler"]})
     heating_cards += thermostats
-    heating_cards.append(_diagnostics_entities(c, ids, t))
+    maintenance_cards: list[Any] = [_diagnostics_entities(c, ids, t)]
     if ids.emergency:
-        heating_cards.append(
+        maintenance_cards.append(
             {
                 "type": "alarm-panel",
                 "entity": ids.emergency,
@@ -981,8 +1011,8 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
             }
         )
     if valves:
-        heating_cards.append(_entities(t["valves"], valves))
-    heating_cards.append(_docs_button(t))
+        maintenance_cards.append(_entities(t["valves"], valves))
+    maintenance_cards.append(_docs_button(t))
 
     room_sensors = [{"entity": r.sensor, "name": r.name} for r in c.rooms]
     summary = [
@@ -1004,6 +1034,10 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
     return [
         _view(t["heating"], "heating", ICON, [_section(heating_cards, 4)]),
         _schedule_view(t),
+        _view(
+            t["maintenance"], "maintenance", "mdi:wrench",
+            [_section(maintenance_cards, 4)],
+        ),
         _view(
             t["charts"], "charts", "mdi:chart-line",
             [_section(summary), _section(graphs, 3)],
@@ -1199,23 +1233,6 @@ def _enhanced_heating(c: HeatingController, ids: Ids, t: dict[str, str]) -> dict
                 ]
             )
         )
-    sections.append(
-        _section(
-            [
-                _heading(t["docs"], "mdi:book-open-variant"),
-                {
-                    "type": "custom:mushroom-template-card",
-                    "primary": t["docs"],
-                    "secondary": t["docs_sub"],
-                    "icon": "mdi:book-open-variant",
-                    "icon_color": "blue",
-                    "tap_action": {"action": "url", "url_path": DOCS_URL},
-                    "grid_options": {"columns": 12},
-                },
-            ],
-            2,
-        )
-    )
     return _view(t["heating"], "heating", ICON, sections, dense_section_placement=True)
 
 
@@ -1411,6 +1428,23 @@ def _maintenance_view(c: HeatingController, ids: Ids, t: dict[str, str]) -> dict
                 2,
             )
         )
+    sections.append(
+        _section(
+            [
+                _heading(t["docs"], "mdi:book-open-variant"),
+                {
+                    "type": "custom:mushroom-template-card",
+                    "primary": t["docs"],
+                    "secondary": t["docs_sub"],
+                    "icon": "mdi:book-open-variant",
+                    "icon_color": "blue",
+                    "tap_action": {"action": "url", "url_path": DOCS_URL},
+                    "grid_options": {"columns": 12},
+                },
+            ],
+            2,
+        )
+    )
     return _view(t["maintenance"], "maintenance", "mdi:wrench", sections)
 
 

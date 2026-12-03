@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.9.4 – 2026-12-03
+
+- Refine Beta Labs with current room temperatures, the boiler reference temperature and selected rooms, and remove redundant heating and boiler indicators.
+- Group Boost and mode/presence controls into room-style cards, and move documentation to Maintenance.
+
 ## 1.9.9.3 – 2026-12-03
 
 - Restore the integration-owned Beta Labs dashboard and keep its existing heating-only visualization, controls, and other views.
