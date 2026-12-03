@@ -367,7 +367,7 @@ def _schedule_schema(defaults: dict[str, Any]) -> vol.Schema:
         {
             vol.Required(
                 CONF_SCHEDULE_ACTION,
-                default=defaults.get(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_MODE),
+                default=defaults.get(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_HEATING),
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[SCHEDULE_ACTION_MODE, SCHEDULE_ACTION_HEATING],
@@ -478,7 +478,7 @@ def _validate_notify(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[st
 
 
 def _validate_schedule(user_input: dict[str, Any]) -> dict[str, str]:
-    user_input.setdefault(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_MODE)
+    user_input.setdefault(CONF_SCHEDULE_ACTION, SCHEDULE_ACTION_HEATING)
     return {}
 
 
