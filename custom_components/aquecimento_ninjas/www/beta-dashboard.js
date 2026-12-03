@@ -241,6 +241,9 @@ const COPY = {
     loading: "Loading dashboard...",
     unavailable: "This dashboard view is unavailable.",
     controls: "Home controls",
+    scheduleOn: "Schedule enabled",
+    scheduleOff: "Schedule disabled",
+    scheduleToggleError: "Could not change schedule control",
     boilerHeating: "Heating",
     boilerStandby: "Standby",
     boilerReference: "Temperature read by the boiler",
@@ -252,6 +255,9 @@ const COPY = {
     loading: "A carregar o painel...",
     unavailable: "Esta vista do painel não está disponível.",
     controls: "Controlos da casa",
+    scheduleOn: "Horário ativado",
+    scheduleOff: "Horário desativado",
+    scheduleToggleError: "Não foi possível alterar o controlo do horário",
     boilerHeating: "A aquecer",
     boilerStandby: "Em espera",
     boilerReference: "Temperatura lida pela caldeira",
@@ -271,9 +277,15 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
     this._helpersPromise = null;
     this._activePath = "";
     this._error = "";
+    this._scheduleEnabled = true;
+    this._scheduleStateLoaded = false;
+    this._scheduleStatePromise = null;
+    this._scheduleToggleBusy = false;
+    this._scheduleError = "";
   }
 
   setConfig(config) {
+    this._config = config;
     this._views = Array.isArray(config.views) ? config.views : [];
     this._activePath = this._views[0]?.path || "";
     this._render();
@@ -281,6 +293,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
 
   set hass(value) {
     this._hass = value;
+    if (!this._scheduleStateLoaded && !this._scheduleStatePromise) this._loadScheduleState();
     for (const card of this._cardElements) card.hass = value;
     const app = this.shadowRoot.querySelector(".app");
     if (app) app.dataset.dark = Boolean(value.themes?.darkMode);
@@ -306,6 +319,37 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
     return 12;
   }
 
+  async _loadScheduleState() {
+    this._scheduleStatePromise = this.hass.callWS({ type: "aquecimento_ninjas/schedule/get" });
+    try {
+      const state = await this._scheduleStatePromise;
+      this._scheduleEnabled = state.enabled !== false;
+    } catch {
+      this._scheduleError = this._text("scheduleToggleError");
+    }
+    this._scheduleStateLoaded = true;
+    this._scheduleStatePromise = null;
+    this._render();
+  }
+
+  async _toggleSchedule() {
+    if (!this.hass.user?.is_admin || this._scheduleToggleBusy || !this._scheduleStateLoaded) return;
+    this._scheduleToggleBusy = true;
+    this._scheduleError = "";
+    this._render();
+    try {
+      const state = await this.hass.callWS({
+        type: "aquecimento_ninjas/schedule/set_enabled",
+        enabled: !this._scheduleEnabled,
+      });
+      this._scheduleEnabled = state.enabled === true;
+    } catch (error) {
+      this._scheduleError = error.message || this._text("scheduleToggleError");
+    }
+    this._scheduleToggleBusy = false;
+    this._render();
+  }
+
   _text(key) {
     return COPY[selectedDashboardLanguage(this._config, this.hass)][key];
   }
@@ -314,6 +358,8 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
     if (!this.shadowRoot || !this.hass) return;
     const activeView = this._views.find((view) => view.path === this._activePath);
     const dark = Boolean(this.hass.themes?.darkMode);
+    const scheduleView = activeView?.path === "schedule";
+    const isAdmin = this.hass.user?.is_admin === true;
     const tabs = this._views.map((view) => `
       <button class="tab" type="button" data-path="${this._escape(view.path)}" aria-current="${view.path === this._activePath}">
         <ha-icon icon="${this._escape(view.icon || "mdi:view-dashboard-outline")}"></ha-icon>
@@ -334,7 +380,8 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
         .view-head{display:flex;align-items:end;gap:12px;margin:10px 0 18px;padding:0 3px}
         .eyebrow{margin-bottom:5px;color:var(--beta-accent);font-size:11px;font-weight:800;text-transform:uppercase}
         h1{margin:0;font-size:30px;line-height:1.15;font-weight:700}
-        .view-icon{width:46px;height:46px;display:grid;place-items:center;margin-left:auto;border-radius:15px;background:var(--beta-surface);box-shadow:6px 6px 13px var(--beta-lo),-6px -6px 13px var(--beta-hi);color:var(--beta-accent)}
+        .view-icon{width:46px;height:46px;display:grid;place-items:center;margin-left:auto;border:0;border-radius:15px;background:var(--beta-surface);box-shadow:6px 6px 13px var(--beta-lo),-6px -6px 13px var(--beta-hi);color:var(--beta-accent)}
+        button.view-icon{padding:0;cursor:pointer;transition:box-shadow .16s ease,color .16s ease}button.view-icon[aria-pressed="false"]{color:var(--beta-muted);box-shadow:inset 4px 4px 9px var(--beta-lo),inset -4px -4px 9px var(--beta-hi)}button.view-icon:focus-visible{outline:2px solid var(--beta-accent);outline-offset:3px}button.view-icon:disabled{opacity:.6;cursor:progress}
         .view-icon ha-icon{--mdc-icon-size:24px}
         .sections{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}
         .section{grid-column:span 12;min-width:0}
@@ -347,13 +394,14 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
       </style>
       <main class="app" data-dark="${dark}"><div class="frame">
         <nav class="nav" aria-label="${this._text("controls")}">${tabs}</nav>
-        ${activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div><div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div></div><div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
+        ${activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div>${scheduleView && isAdmin ? `<button type="button" class="view-icon schedule-toggle" aria-label="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" title="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" aria-pressed="${this._scheduleEnabled}" ${!this._scheduleStateLoaded || this._scheduleToggleBusy ? "disabled" : ""}><ha-icon icon="${this._scheduleEnabled ? "mdi:calendar-clock" : "mdi:calendar-remove"}"></ha-icon></button>` : `<div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div>`}</div>${this._scheduleError ? `<div class="schedule-error" role="alert">${this._escape(this._scheduleError)}</div>` : ""}<div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
       </div></main>`;
 
     this.shadowRoot.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
       this._activePath = tab.dataset.path;
       this._render();
     }));
+    this.shadowRoot.querySelector(".schedule-toggle")?.addEventListener("click", () => void this._toggleSchedule());
 
     this._cardElements = [];
     if (!activeView || !this._helpers) return;
@@ -366,7 +414,10 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
       grid.className = "cards";
       for (const cardConfig of sectionConfig.cards || []) {
         try {
-          const card = this._helpers.createCardElement(cardConfig);
+          const effectiveConfig = scheduleView && cardConfig.type === "custom:aquecimento-ninjas-schedule-card"
+            ? { ...cardConfig, hide_schedule_toggle: true }
+            : cardConfig;
+          const card = this._helpers.createCardElement(effectiveConfig);
           card.hass = this.hass;
           if (["custom:aquecimento-ninjas-beta-heating", "custom:aquecimento-ninjas-beta-room", "custom:aquecimento-ninjas-beta-group"].includes(cardConfig.type)) {
             grid.append(card);

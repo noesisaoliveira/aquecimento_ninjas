@@ -335,6 +335,7 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
   _render() {
     if (!this.shadowRoot || !this.hass) return;
     const isAdmin = this.hass.user?.is_admin === true;
+    const showScheduleToggle = this._config?.hide_schedule_toggle !== true;
     const week = this._week();
     const days = new Intl.DateTimeFormat(this._locale(), { weekday: "long", timeZone: "UTC" });
     const dayNames = DAYS.map((_, index) => days.format(new Date(Date.UTC(2024, 0, 1 + index))));
@@ -370,7 +371,7 @@ class AquecimentoNinjasScheduleCard extends HTMLElement {
     </style>
     <div class="panel">
       <div class="head"><div class="heading">${this._text("heading")}</div>
-        <div class="controls">${isAdmin ? `<button type="button" class="schedule-toggle" data-action="toggle-schedule" aria-pressed="${this._scheduleEnabled}" ${this._scheduleToggleBusy ? "disabled" : ""}>${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}</button>` : `<span class="schedule-state">${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}</span>`}
+        <div class="controls">${showScheduleToggle ? isAdmin ? `<button type="button" class="schedule-toggle" data-action="toggle-schedule" aria-pressed="${this._scheduleEnabled}" ${this._scheduleToggleBusy ? "disabled" : ""}>${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}</button>` : `<span class="schedule-state">${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}</span>` : ""}
           ${this._items.length ? `<select id="schedule-select" aria-label="${this._text("select")}"><option value="">${this._text("select")}</option>${options}</select>` : ""}
           ${this._item && isAdmin ? `<input class="schedule-name" id="schedule-name" value="${this._escape(this._item.name)}" aria-label="${this._text("name")}">` : ""}
           ${isAdmin ? `<div class="create"><input id="new-name" placeholder="${this._text("newName")}" aria-label="${this._text("newName")}"><button type="button" class="primary" data-action="create">${this._text("create")}</button></div>` : ""}

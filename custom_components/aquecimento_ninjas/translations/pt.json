@@ -351,6 +351,7 @@
     },
     "sensor": {
       "reference_temperature": { "name": "Temperatura de referência" },
+      "target_temperature": { "name": "Temperatura alvo - {room}" },
       "average_temperature": { "name": "Temperatura média" },
       "minimum_temperature": { "name": "Temperatura mínima" },
       "maximum_temperature": { "name": "Temperatura máxima" },

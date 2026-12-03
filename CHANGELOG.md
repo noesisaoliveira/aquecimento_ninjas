@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 – 2026-12-03
+
+- Move the Schedule enable control to the Beta Labs Schedule view header, keeping it in the weekly editor on the standard dashboard.
+- Chart room temperatures against their targets over 24 hours and by weekly hourly averages, and add seven-day open-window history.
+
 ## 2.0.0 – 2026-12-03
 
 - Add a persistent Schedule toggle to the weekly schedule card. When disabled, the selected Schedule helper no longer controls heating; it remains enabled by default for existing setups.

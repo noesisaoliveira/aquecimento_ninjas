@@ -78,6 +78,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "one_hour": "1 hora",
         "two_hours": "2 horas",
         "room_temp": "Temperatura",
+        "target": "Objetivo",
         "use_for_boiler": "Usar na caldeira",
         "comfort": "Conforto",
         "eco": "Eco",
@@ -117,6 +118,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "weekly": "Temperaturas - média semanal",
         "boiler_hours": "Caldeira - horas ligada por dia (7 dias)",
         "battery_7d": "Bateria das válvulas (7 dias)",
+        "windows_7d": "Janelas abertas (7 dias)",
         "average": "Média",
         "hours_on": "Horas ligada",
         "room_sensors": "Sensores de divisão",
@@ -160,6 +162,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "one_hour": "1 hour",
         "two_hours": "2 hours",
         "room_temp": "Temperature",
+        "target": "Target",
         "use_for_boiler": "Use for boiler",
         "comfort": "Comfort",
         "eco": "Eco",
@@ -199,6 +202,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "weekly": "Temperatures - weekly average",
         "boiler_hours": "Boiler - hours on per day (7 days)",
         "battery_7d": "Valve batteries (7 days)",
+        "windows_7d": "Open windows (7 days)",
         "average": "Average",
         "hours_on": "Hours on",
         "room_sensors": "Room sensors",
@@ -564,6 +568,7 @@ class Ids:
     boost_room: dict[str, str | None] = field(default_factory=dict)
     window_open: dict[str, str | None] = field(default_factory=dict)
     last_command: dict[str, str | None] = field(default_factory=dict)
+    target_temperature: dict[str, str | None] = field(default_factory=dict)
     sensor_problem: dict[str, str | None] = field(default_factory=dict)
     not_heating: dict[str, str | None] = field(default_factory=dict)
 
@@ -601,6 +606,7 @@ def _ids(hass: HomeAssistant, c: HeatingController) -> Ids:
         ids.comfort[room.id] = eid("number", "comfort", room.id)
         ids.eco[room.id] = eid("number", "eco", room.id)
         ids.use_for_boiler[room.id] = eid("switch", "use_for_boiler", room.id)
+        ids.target_temperature[room.id] = eid("sensor", "target_temperature", room.id)
         ids.boost_room[room.id] = eid("switch", "boost_room", room.id)
         ids.window_open[room.id] = eid("binary_sensor", "window_open", room.id)
         ids.last_command[room.id] = eid("sensor", "last_command", room.id)
@@ -985,16 +991,28 @@ def _room_icon(index: int) -> str:
     return "mdi:sofa" if index == 0 else "mdi:bed"
 
 
+def _room_chart_series(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[dict[str, Any]]:
+    sensors: list[dict[str, Any]] = []
+    for room in c.rooms:
+        sensors.append({"entity": room.sensor, "name": room.name})
+        if target := ids.target_temperature.get(room.id):
+            sensors.append({"entity": target, "name": f"{room.name} · {t['target']}"})
+    return sensors
+
+
 def _room_sensors(c: HeatingController, t: dict[str, str], ids: Ids) -> list[dict[str, Any]]:
-    sensors = [{"entity": r.sensor, "name": r.name} for r in c.rooms]
+    sensors = _room_chart_series(c, ids, t)
     if ids.average:
         sensors.append({"entity": ids.average, "name": t["average"]})
     return sensors
 
 
 def _common_charts(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[dict[str, Any]]:
+    room_series = _room_chart_series(c, ids, t)
+    if ids.average:
+        room_series.append({"entity": ids.average, "name": t["average"]})
     charts = [
-        _history(t["rooms_24h"], [{"entity": r.climate, "name": r.name} for r in c.rooms], 24)
+        _history(t["rooms_24h"], room_series, 24)
     ]
     if ids.boiler:
         charts.append(_history(t["boiler_24h"], [{"entity": ids.boiler, "name": t["boiler"]}], 24))
@@ -1013,6 +1031,13 @@ def _weekly_charts(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[di
     batteries = [{"entity": b} for r in c.rooms for b in r.batteries]
     if batteries:
         charts.append(_history(t["battery_7d"], batteries, 168))
+    windows = [
+        {"entity": entity, "name": room.name}
+        for room in c.rooms
+        if (entity := ids.window_open.get(room.id))
+    ]
+    if windows:
+        charts.append(_history(t["windows_7d"], windows, 168))
     return charts
 
 
@@ -1107,7 +1132,6 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
     ]
     graphs = (
         _common_charts(c, ids, t)
-        + [_history(t["sensors_24h"], _room_sensors(c, t, ids), 24)]
         + _weekly_charts(c, ids, t)
     )
     return [

@@ -16,7 +16,7 @@ from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import AquecimentoConfigEntry
@@ -45,6 +45,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             ReferenceSensor(c),
+            *[RoomTargetTemperatureSensor(c, room) for room in c.rooms],
             TemperatureSensor(c, "average_temperature", "mdi:home-thermometer-outline", _avg),
             TemperatureSensor(
                 c, "minimum_temperature", "mdi:thermometer-chevron-down",
@@ -124,6 +125,42 @@ class TemperatureSensor(_TemperatureBase):
 
     def _refresh(self) -> None:
         self._attr_native_value = self._compute()
+
+
+class RoomTargetTemperatureSensor(AquecimentoEntity, SensorEntity):
+    """Record each room climate's target temperature for history and statistics."""
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+    _attr_icon = "mdi:thermometer-chevron-up"
+
+    def __init__(self, controller: HeatingController, room: Room) -> None:
+        super().__init__(controller, "target_temperature", room)
+        self._room = room
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_state_change_event(
+                self.hass, [self._room.climate], self._handle_climate_change
+            )
+        )
+        self._refresh()
+        self.async_write_ha_state()
+
+    @callback
+    def _handle_climate_change(self, _event: Any) -> None:
+        self._refresh()
+        self.async_write_ha_state()
+
+    def _refresh(self) -> None:
+        state = self.hass.states.get(self._room.climate)
+        try:
+            self._attr_native_value = float(state.attributes["temperature"]) if state else None
+        except (KeyError, TypeError, ValueError):
+            self._attr_native_value = None
 
 
 class _StatsBase(AquecimentoEntity, RestoreSensor):
