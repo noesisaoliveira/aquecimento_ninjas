@@ -25,9 +25,27 @@ ThermalSample = model_module.ThermalSample
 fit_thermal_model = model_module.fit_thermal_model
 latest_start_time = model_module.latest_start_time
 predict_temperature = model_module.predict_temperature
+parse_forecast_datetime = model_module.parse_forecast_datetime
 
 
 class ThermalModelTests(unittest.TestCase):
+    def test_forecast_datetime_accepts_native_datetime(self) -> None:
+        timestamp = datetime(2026, 12, 4, 22, tzinfo=timezone.utc)
+
+        self.assertIs(parse_forecast_datetime(timestamp), timestamp)
+
+    def test_forecast_datetime_accepts_iso_string(self) -> None:
+        timestamp = "2026-12-04T22:00:00Z"
+
+        self.assertEqual(
+            parse_forecast_datetime(timestamp),
+            datetime(2026, 12, 4, 22, tzinfo=timezone.utc),
+        )
+
+    def test_forecast_datetime_rejects_invalid_values(self) -> None:
+        self.assertIsNone(parse_forecast_datetime("not-a-datetime"))
+        self.assertIsNone(parse_forecast_datetime(None))
+
     def test_fit_recovers_heating_and_heat_loss_rates(self) -> None:
         samples = _synthetic_samples()
 

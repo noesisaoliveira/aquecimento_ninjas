@@ -8,6 +8,18 @@ from datetime import datetime, timedelta
 from math import exp, isfinite, sqrt
 
 
+def parse_forecast_datetime(value: object) -> datetime | None:
+    """Accept native datetimes and ISO strings from weather providers."""
+    if isinstance(value, datetime):
+        return value
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 @dataclass(frozen=True)
 class ThermalSample:
     """A synchronized room, outdoor and heating-state observation."""

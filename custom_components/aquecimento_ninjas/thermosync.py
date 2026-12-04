@@ -35,6 +35,7 @@ from .thermosync_model import (
     ThermalSample,
     fit_thermal_model,
     latest_start_time,
+    parse_forecast_datetime,
     predict_temperature,
 )
 
@@ -541,7 +542,7 @@ def _forecast_points(
     points: list[tuple[datetime, float]] = []
     for item in forecasts:
         try:
-            at = dt_util.parse_datetime(item["datetime"])
+            at = parse_forecast_datetime(item["datetime"])
             temperature = TemperatureConverter.convert(
                 float(item["temperature"]), unit, UnitOfTemperature.CELSIUS
             )

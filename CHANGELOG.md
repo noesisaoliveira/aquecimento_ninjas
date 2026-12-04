@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.3 – 2026-12-04
+
+- Accept native datetime values in hourly weather forecasts so ThermoSync can build projections.
+
 ## 2.1.2 – 2026-12-04
 
 - Keep ThermoSync recommendations available when Schedule heating control is disabled.
