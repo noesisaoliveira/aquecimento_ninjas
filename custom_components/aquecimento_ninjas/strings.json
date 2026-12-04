@@ -124,17 +124,15 @@
       },
       "dashboard": {
         "title": "Dashboard",
-        "description": "Creates the regular heating dashboard; Beta Labs adds a separate experimental dashboard.",
+        "description": "Creates the Aquecimento dashboard with the current integrated interface.",
         "data": {
           "language": "Language",
           "create_dashboard": "Create dashboard",
-          "beta_labs": "Beta Labs (experimental neumorphic dashboard)",
           "dashboard_title": "Dashboard title",
           "dashboard_style": "Dashboard style"
         },
         "data_description": {
           "language": "Choose the language for integration-created dashboards and messages. Later changes do not update existing dashboards; recreate them from Dashboard settings.",
-          "beta_labs": "Creates a separate neumorphic dashboard with the same heating controls. Uncheck to remove only the Beta Labs dashboard.",
           "dashboard_style": "Enhanced uses Mushroom cards (and ApexCharts and mini-graph when installed). Automatic picks Enhanced when Mushroom is installed."
         }
       }
@@ -167,6 +165,7 @@
           "schedule": "Schedule",
           "delete_schedules": "Delete all Scheduler schedules",
           "boiler": "Boiler",
+          "trv_valves": "TRV Valves",
           "rooms": "Rooms",
           "dashboard": "Dashboard"
         }
@@ -187,6 +186,15 @@
           "pump_overrun_protection": "Turn the boiler off 0.1 °C before its target so radiator valves can remain open and residual heat can circulate. For an existing boiler thermostat, the integration lowers the target it sends by 0.1 °C.",
           "emergency_pin": "Numeric PIN (4 to 8 digits) asked before the emergency button in the Maintenance panel turns the boiler on, ignoring all sensors. Empty = button disabled.",
           "emergency_hours": "The boiler is turned off automatically after this time."
+        }
+      },
+      "trv_valves": {
+        "title": "TRV Valves",
+        "data": {
+          "trv_danfoss_eco_sequence_commands": "TRV Danfoss ECO sequence commands"
+        },
+        "data_description": {
+          "trv_danfoss_eco_sequence_commands": "Space commands to each room's Better Thermostat group at least 30 seconds apart. Commands within one group are sent together."
         }
       },
       "room": {
@@ -267,14 +275,12 @@
         "data": {
           "language": "Language",
           "create_dashboard": "Create dashboard",
-          "beta_labs": "Beta Labs (experimental neumorphic dashboard)",
           "dashboard_title": "Dashboard title",
           "dashboard_style": "Dashboard style",
           "regenerate_dashboard": "Recreate the dashboard now (overwrites manual edits)"
         },
         "data_description": {
           "language": "Changing this setting does not update existing dashboards. Select 'Recreate the dashboard now' to apply the new language; this overwrites manual dashboard edits.",
-          "beta_labs": "Creates a separate neumorphic dashboard with the same heating controls. Uncheck to remove only the Beta Labs dashboard."
         }
       }
     },

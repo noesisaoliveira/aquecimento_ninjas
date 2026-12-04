@@ -61,6 +61,7 @@ from .const import (
     CONF_ENABLE_PRESENCE,
     CONF_ENABLE_SLIDER_SYNC,
     CONF_ENABLE_WINDOWS,
+    CONF_TRV_DANFOSS_ECO_SEQUENCE,
     CONF_LANGUAGE,
     CONF_MAX_RUNTIME_HOURS,
     CONF_NOTIFY,
@@ -106,6 +107,7 @@ from .const import (
     EMERGENCY_LOCK_MINUTES,
     EMERGENCY_MAX_ATTEMPTS,
     MASTER_SETTLE_SECONDS,
+    TRV_GROUP_COMMAND_INTERVAL_SECONDS,
     RUNTIME_WARNING_MINUTES,
     MAX_RETRIES,
     MAX_TEMP,
@@ -328,6 +330,8 @@ class HeatingController:
 
         self.stats = BoilerStats()
         self._lock = asyncio.Lock()
+        self._trv_sequence_lock = asyncio.Lock()
+        self._last_trv_sequence_command_at: float | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
         self._schedule_unsub: CALLBACK_TYPE | None = None
         self._away_timer: CALLBACK_TYPE | None = None
@@ -1331,6 +1335,13 @@ class HeatingController:
         await self._issue(room)
 
     async def _issue(self, room: Room) -> None:
+        if not self.config.get(CONF_TRV_DANFOSS_ECO_SEQUENCE, False):
+            await self._issue_room(room, sequence=False)
+            return
+        async with self._trv_sequence_lock:
+            await self._issue_room(room, sequence=True)
+
+    async def _issue_room(self, room: Room, *, sequence: bool) -> None:
         rt = self.runtime[room.id]
         desired = rt.desired
         state = self.hass.states.get(room.climate)
@@ -1341,17 +1352,54 @@ class HeatingController:
             rt.command_status = None
             async_dispatcher_send(self.hass, self.signal_diagnostics)
             return
-        self._mark_own_change()
         mode = desired.get("hvac_mode")
+        target = desired.get("temperature")
+        send_mode = bool(mode and state.state != mode)
+        send_temperature = bool(
+            target is not None
+            and mode != HVACMode.OFF
+            and (
+                _as_float(state.attributes.get("temperature")) != target
+                or state.state != mode
+            )
+        )
+        if sequence and (send_mode or send_temperature):
+            last_sent_at = self._last_trv_sequence_command_at
+            if last_sent_at is not None:
+                delay = TRV_GROUP_COMMAND_INTERVAL_SECONDS - (time.monotonic() - last_sent_at)
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                desired = rt.desired
+                state = self.hass.states.get(room.climate)
+                if not desired or state is None or state.state in _INVALID:
+                    rt.desired = None
+                    rt.command_status = None
+                    async_dispatcher_send(self.hass, self.signal_diagnostics)
+                    return
+                mode = desired.get("hvac_mode")
+                target = desired.get("temperature")
+                send_mode = bool(mode and state.state != mode)
+                send_temperature = bool(
+                    target is not None
+                    and mode != HVACMode.OFF
+                    and (
+                        _as_float(state.attributes.get("temperature")) != target
+                        or state.state != mode
+                    )
+                )
+
+        self._mark_own_change()
         sent = False
-        if mode and state.state != mode:
+        if send_mode:
+            if sequence:
+                self._last_trv_sequence_command_at = time.monotonic()
             await self._call("climate", "set_hvac_mode", room.climate, hvac_mode=mode)
             sent = True
-        target = desired.get("temperature")
-        if target is not None and mode != HVACMode.OFF:
-            if _as_float(state.attributes.get("temperature")) != target or state.state != mode:
-                await self._call("climate", "set_temperature", room.climate, temperature=target)
-                sent = True
+        if send_temperature:
+            if sequence and not send_mode:
+                self._last_trv_sequence_command_at = time.monotonic()
+            await self._call("climate", "set_temperature", room.climate, temperature=target)
+            sent = True
         if sent:
             rt.last_command_at = dt_util.utcnow()
             rt.last_command = {"hvac_mode": mode, "temperature": target}

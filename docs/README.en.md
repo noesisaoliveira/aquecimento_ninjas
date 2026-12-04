@@ -15,7 +15,7 @@ Up to **5 radiator valves (TRVs)**, a setup wizard, and an automatically created
 - **Change on the thermostat = new setting** – changing a room's target on its thermostat card (or the valve knob)
   saves it as that room's comfort or eco temperature.
 - **Away mode** – automatic when everyone has been away for a configurable time, or manual; uses an away temperature.
-- **Multizone** – a switch in the Beta Labs Heating header, beside master heating; in the regular dashboard it is in Mode & presence. When on, heat demand stays active while any participating room is below its current target. Rooms paused by windows or excluded from Boost do not block the others.
+- **Multizone** – a switch in the Aquecimento dashboard's Heating header, beside master heating. When on, heat demand stays active while any participating room is below its current target. Its live ON/OFF state also appears below the boiler reference temperature. Rooms paused by windows or excluded from Boost do not block the others.
 - **Boiler reference rooms** – when Multizone is off, choose which room sensors the boiler thermostat reads; with two or more it uses their average. When Multizone is on, this selection is ignored and the reference represents the largest temperature-to-target deficit among active rooms.
 - **Boiler thermostat** – use an existing one (e.g. `generic_thermostat`) or let the integration create one.
 - **Direct TRV test** – in a room's configuration, enable "Control this valve directly" and select the Zigbee2MQTT climate entity for the valve. The integration sends mode and temperature directly, bypassing Better Thermostat. Remove that valve from Better Thermostat first to prevent competing commands; Better Thermostat remains required for other rooms.
@@ -23,11 +23,12 @@ Up to **5 radiator valves (TRVs)**, a setup wizard, and an automatically created
 - **Emergency** – a button in the Maintenance panel that turns the heating on without looking at any temperature sensor: the boiler is switched on and the valves get the temperature of the boiler card (which you can change during the emergency). It asks for the PIN set in Settings > Boiler (4 to 8 digits; without a PIN the button is not shown), stops by itself after the maximum duration (default 2 h) and locks for 5 minutes after 5 wrong PINs. Turning it off does not ask for the PIN.
 - **Windows** – pauses the room 10 s after the window sensor opens and resumes 10 s after it closes; without a sensor, detects an open window from a fast temperature drop.
 - **Reliability** – every command to the valve is verified and resent up to 3 times; if the room sensor fails, the room switches to emergency mode (eco temperature).
+- **Danfoss ECO TRV command sequencing** – an optional setting under *Configure → TRV Valves* that spaces commands from this integration at least 30 seconds apart between room control groups; off by default.
 - **Diagnostics** – "room not heating", "sensor problem", failed command count and diagnostics download. In the Maintenance panel, per room: the requested target and why, the sensor reading, the thermostat state, the last command sent and the last report from each valve.
 - **Notifications** – open windows, low batteries, sensor problems and rooms not heating.
 - **Statistics** – average, minimum, maximum, spread between rooms, boiler hours/cycles today.
 - **Dashboard** – *Heating*, *Schedule*, *Maintenance* and *Charts* (Enhanced), or *Heating*, *Schedule* and *Charts* (Standard).
-- **Beta Labs** – an optional separate dashboard with neumorphic navigation and surfaces, reusing the regular dashboard's views and controls.
+- **Aquecimento dashboard** – the main dashboard now uses the integrated neumorphic navigation and current controls and views.
 - Portuguese and English.
 
 ## Requirements
@@ -112,7 +113,7 @@ Then: *Developer tools → Check configuration* → **restart** → in *Settings
 | 5. Automations | Enable/disable Comfort/Eco apply, valve sync, presence, away temperature and master switch; set a maximum heating runtime and adjust verification settings; "Slow temperature sensors" for sensors that only report when the temperature changes (failure after 8 h without readings instead of 3 h) |
 | 6. Windows | Enable/disable pausing and adjust debounce, temperature drop and pause duration |
 | 7. Schedule | Choose whether active blocks mean Comfort/Eco or turn heating on/off |
-| 8. Dashboard | Create dashboard, its title and style (Automatic / Enhanced / Standard), and optionally enable Beta Labs |
+| 8. Dashboard | Create dashboard, its title and style (Automatic / Enhanced / Standard) |
 
 Change anything later in **Settings → Devices & services → Aquecimento Ninjas → Configure**.
 
@@ -137,6 +138,8 @@ Schedules made with the legacy Scheduler integration are not converted or delete
 To delete all schedules created by the Scheduler integration, go to **Settings → Devices & services → Aquecimento Ninjas → Configure → Delete all Scheduler schedules**. The integration shows how many it found and asks for confirmation before permanently removing them.
 
 **Maximum heating runtime:** in **Automation behavior**, set *Maximum heating runtime* (default `0`, disabled). For example, `2` turns off the master heating switch after two continuous hours. With *Notify 10 minutes before automatic shutdown* enabled and a notification service configured, you receive a warning before shutdown. The limit and warning state survive Home Assistant restarts.
+
+**Danfoss ECO TRV command sequencing:** under **Settings → Devices & services → Aquecimento Ninjas → Configure → TRV Valves**, enable *TRV Danfoss ECO sequence commands* to leave at least 30 seconds between commands sent to different room control groups. It covers heating, shutdown, target changes, pauses, resumes and retries. Commands for the same room are sent together; the first room does not wait. It is off by default and does not control Better Thermostat's internal commands or other automations.
 
 ### Using an existing boiler thermostat
 Set its target sensor to the integration's **Reference temperature** sensor, e.g. for `generic_thermostat`:
@@ -227,10 +230,10 @@ Created at `/aquecimento-ninjas`. Two styles (*Configure → Dashboard → Style
 | **Enhanced** | Heating (with Boost), Schedule, Maintenance, Charts | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Optional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card) |
 | **Standard** | Heating, Schedule, Charts | Nothing (built-in cards) |
 | **Automatic** (default) | Enhanced when Mushroom is installed, otherwise Standard | |
-| **Beta Labs** (optional) | An additional dashboard with the same views and controls in a neumorphic design | Enable under *Configure → Dashboard → Beta Labs* |
+| **Aquecimento dashboard** | Main dashboard with the interface previously available in Beta Labs | Created at `/aquecimento-ninjas` |
 
 It is a normal dashboard: you can edit it.
-- Enabling **Beta Labs** under *Configure → Dashboard* creates `/aquecimiento-ninjas-beta`; disabling it removes only that dashboard. The regular dashboard is unchanged.
+- On upgrade to 2.0.21, the Aquecimento dashboard is recreated with the integrated interface; Beta Labs is disabled and removed from the sidebar. Manual edits to the generated dashboard are replaced.
 - **Recreate** (overwrites edits): *Configure → Dashboard → Recreate*, or action `aquecimento_ninjas.create_dashboard`.
 - Room changes in *Configure → Rooms* recreate it automatically.
 - The dashboard uses internal Home Assistant APIs. If a future Home Assistant version changes them, the heating keeps

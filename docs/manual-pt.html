@@ -220,21 +220,22 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   </tbody></table>
   <h2 id="s-4-2"><span class="hn">4.2</span>Opções de configuração</h2>
   <p>Após a configuração inicial, abra <b>Definições &gt; Dispositivos e serviços &gt; Aquecimento Ninjas &gt; Configurar</b>. As opções estão agrupadas por tarefa:</p>
-  <figure class="shot wide"><img src="assets/integration-dashboard-options.png" alt="Opções do painel Aquecimento Ninjas no Home Assistant"><figcaption>Figura 2 - Opções do painel: idioma, criação, Beta Labs e estilo. Recriar substitui as alterações manuais ao painel.</figcaption></figure>
+  <figure class="shot wide"><img src="assets/integration-dashboard-options.png" alt="Opções do painel Aquecimento Ninjas no Home Assistant"><figcaption>Figura 2 - Idioma, criação, título e estilo do painel. A opção Beta Labs desta captura antiga foi removida na versão 2.0.21. Recriar substitui as alterações manuais.</figcaption></figure>
   <table><thead><tr><th>Secção</th><th>O que controla</th></tr></thead><tbody>
     <tr><td>Caldeira</td><td>Termóstato existente e relé opcional, ou termóstato criado para o relé. Inclui PumpOverrun Protection, tolerâncias, ciclo mínimo, PIN e duração máxima de emergência.</td></tr>
+    <tr><td>TRV Valves</td><td>Ativa o sequenciamento opcional dos comandos enviados aos grupos de controlo das divisões, com pelo menos 30 segundos entre grupos.</td></tr>
     <tr><td>Divisões</td><td>Nome, entidade Better Thermostat ou TRV direta, sensor de temperatura, humidade opcional, baterias e janelas. Alterações atualizam as entidades e o painel.</td></tr>
     <tr><td>Presença e notificações</td><td>Pessoas, atraso de ausência, serviço de notificações, tipos de alerta e limite de bateria fraca.</td></tr>
     <tr><td>Comportamento das automações</td><td>Aplicação de Conforto/Eco, sincronização de temperaturas, presença, objetivo de ausência, interruptor geral, reaplicação, verificação e tentativas, sensores lentos, hora da verificação diária e duração máxima.</td></tr>
     <tr><td>Comportamento das janelas</td><td>Pausa, debounce do contacto, deteção de descida de temperatura e duração mínima/máxima da pausa.</td></tr>
     <tr><td>Horário</td><td>Escolhe se os blocos ativos mudam entre Conforto/Eco ou ligam/desligam o aquecimento; permite remover horários antigos do Scheduler.</td></tr>
-    <tr><td>Painel</td><td>Idioma, criação/remoção, Beta Labs, título e estilo. Recriar aplica o idioma e substitui alterações manuais.</td></tr>
+    <tr><td>Painel</td><td>Idioma, criação/remoção, título e estilo. Recriar aplica o idioma e substitui alterações manuais.</td></tr>
   </tbody></table>
 </section>
 
 <section class="newpage">
   <h1 id="s-5"><span class="hn">5</span>Painéis</h1>
-  <p>A integração pode criar um painel normal e um painel experimental separado, o <b>Beta Labs</b>. Este apresenta os mesmos controlos de aquecimento com um estilo neumórfico alternativo. As capturas usam nomes genéricos; estados e leituras são exemplos em tempo real e variam entre instalações.</p>
+  <p>A integração cria o painel Aquecimento com navegação integrada e a interface anteriormente apresentada como <b>Beta Labs</b>. As capturas usam nomes genéricos; estados e leituras são exemplos em tempo real e variam entre instalações.</p>
   <h2>Aquecimento</h2>
   <p>Apresenta o interruptor geral, os modos Conforto/Eco/Manual, o controlo de ausência e a presença. Em cada divisão mostra a leitura, a temperatura alvo, os valores Conforto e Eco e se participa na referência da caldeira. O cartão da caldeira mostra o estado e a temperatura alvo.</p>
   <figure class="shot"><img src="assets/beta-heating.png" alt="Vista de aquecimento Beta Labs com nomes genéricos"><figcaption>Figura 3 - Controlos gerais e de modo, estado da caldeira, objetivos das divisões e seleção das divisões de referência.</figcaption></figure>
@@ -242,7 +243,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>Permite consultar e editar o horário semanal selecionado. Pode criar um horário, selecionar um existente ou mudar-lhe o nome. Um administrador pode adicionar, mover e redimensionar blocos. Consulte a secção 6.4 para conhecer as ações e limitações.</p>
   <figure class="shot"><img src="assets/beta-schedule.png" alt="Editor semanal de horários do Beta Labs"><figcaption>Figura 4 - Vista semanal do horário; o nome e os blocos são exemplos do painel.</figcaption></figure>
   <h2>Manutenção</h2>
-  <p>Os painéis Enhanced e Beta Labs apresentam diagnósticos por divisão, deteção de janelas, comunicação das válvulas, estado das baterias e janelas. O aquecimento de emergência está disponível quando é configurado um PIN.</p>
+  <p>O painel Aquecimento apresenta diagnósticos por divisão, deteção de janelas, comunicação das válvulas, estado das baterias e janelas. O aquecimento de emergência está disponível quando é configurado um PIN.</p>
   <figure class="shot"><img src="assets/beta-maintenance.png" alt="Diagnósticos de manutenção Beta Labs com nomes genéricos"><figcaption>Figura 5 - Diagnósticos do detetor geral de janelas e das divisões.</figcaption></figure>
   <h2>Gráficos</h2>
   <p>Os resumos e históricos incluem temperaturas atuais, média/mínimo/máximo e dispersão da casa, referência da caldeira, últimas leituras, objetivos e evolução da temperatura. Conforme os cartões e o histórico disponíveis, podem também incluir humidade, médias semanais, tempo/ciclos da caldeira, baterias e janelas.</p>
@@ -251,9 +252,8 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Automático</td><td>Enhanced se o Mushroom estiver instalado; caso contrário, Standard.</td><td>Detetado automaticamente.</td></tr>
     <tr><td>Enhanced</td><td>Aquecimento, Horário, Manutenção e Gráficos.</td><td>Mushroom; ApexCharts e mini-graph-card melhoram as opções de gráficos.</td></tr>
     <tr><td>Standard</td><td>Aquecimento, Horário e Gráficos.</td><td>Apenas cartões integrados no Home Assistant.</td></tr>
-    <tr><td>Beta Labs</td><td>Painel experimental separado, com os controlos e vistas atuais da integração.</td><td>Ative em Configurar &gt; Painel.</td></tr>
   </tbody></table>
-  <div class="note warn"><div class="note-t">Recriar substitui alterações</div><div>Alterar o idioma não atualiza um painel existente até o recriar. Recrie nas opções do Painel ou através do serviço da integração. As alterações manuais ao painel gerado serão substituídas.</div></div>
+  <div class="note warn"><div class="note-t">Recriar substitui alterações</div><div>Alterar o idioma não atualiza um painel existente até o recriar. Recrie nas opções do Painel ou através do serviço da integração. As alterações manuais ao painel gerado serão substituídas. Na atualização para 2.0.21, o painel Aquecimento é recriado com a interface anteriormente disponível em Beta Labs e a entrada Beta Labs é removida do menu lateral.</div></div>
 </section>
 
 <section class="newpage">
@@ -293,6 +293,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h2 id="s-6-8"><span class="hn">6.8</span>Better Thermostat e controlo direto</h2>
   <p>O Better Thermostat é necessário. Uma divisão com várias válvulas deve normalmente usar um único Better Thermostat configurado com o sensor da divisão e todas as válvulas. Para um teste de controlo direto, selecione a entidade de clima da TRV Zigbee2MQTT e ative o controlo direto. Remova primeiro essa válvula do Better Thermostat para evitar comandos concorrentes; o modo direto conta como uma válvula.</p>
   <p>Quando a válvula o suporta, o Better Thermostat pode usar a calibração <b>Offset Based</b> com <b>External Sensor Offset Only</b> para alinhar a leitura local com o sensor da divisão. Não altere separadamente a calibração enquanto o Better Thermostat controlar esse desvio.</p>
+  <p><b>TRV Danfoss ECO sequence commands:</b> em <b>Configurar &gt; TRV Valves</b>, ative a opção para espaçar por pelo menos 30 segundos os comandos reais enviados pelo Aquecimento Ninjas a grupos de controlo diferentes. Aplica-se a comandos de aquecimento, desligamento, alteração de objetivo, pausa, retoma e novas tentativas. Os comandos necessários à mesma divisão são enviados juntos; a primeira divisão não espera. A opção vem desligada por predefinição. O intervalo coordena os envios da integração, mas não interceta comandos internos ou automações independentes do Better Thermostat.
   <h2 id="s-6-9"><span class="hn">6.9</span>Fiabilidade, notificações e emergência</h2>
   <div class="table-scroll"><table><thead><tr><th>Funcionalidade</th><th>Comportamento</th><th>Configuração</th></tr></thead><tbody>
     <tr><td>Confirmação de comandos</td><td>Verifica se o termóstato aplicou o comando e volta a tentar se necessário (verificação após 90 segundos e até 3 tentativas, por predefinição). Os objetivos automáticos são reaplicados a cada 30 minutos, por predefinição.</td><td>Atraso de verificação, tentativas e intervalo de reaplicação.</td></tr>
@@ -350,7 +351,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <table><thead><tr><th>Serviço</th><th>Utilização</th><th>Campos</th></tr></thead><tbody>
     <tr><td><code>aquecimento_ninjas.start_boost</code></td><td>Inicia o Boost nas divisões selecionadas na integração.</td><td><code>hours</code> e <code>temperature</code> são opcionais; se forem omitidos, usam-se os valores configurados.</td></tr>
     <tr><td><code>aquecimento_ninjas.stop_boost</code></td><td>Termina o Boost e restaura o estado guardado.</td><td>Nenhum.</td></tr>
-    <tr><td><code>aquecimento_ninjas.create_dashboard</code></td><td>Recria o painel normal e, se estiver ativo, o Beta Labs.</td><td>Substitui alterações manuais às vistas geradas.</td></tr>
+    <tr><td><code>aquecimento_ninjas.create_dashboard</code></td><td>Recria o painel Aquecimento.</td><td>Substitui alterações manuais às vistas geradas.</td></tr>
   </tbody></table>
   <p>Para transferir um pacote de diagnóstico, abra <b>Definições &gt; Dispositivos e serviços &gt; Aquecimento Ninjas &gt; menu &gt; Transferir diagnósticos</b>. Reveja o pacote antes de o partilhar; pode incluir detalhes das entidades e dispositivos configurados.</p>
   <div class="note warn"><div class="note-t">Mantenha as credenciais privadas</div><div>Nunca publique cópias de segurança do Home Assistant, tokens de acesso, credenciais de notificações, chaves da rede Zigbee ou exportações de configuração/diagnóstico sem as rever.</div></div>

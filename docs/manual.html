@@ -1,3 +1,4 @@
+  <p>The interval is global across groups: if another group received a command within the previous 30 seconds, even the first send in a later operation waits for the remaining interval.</p>
 <!doctype html>
 <html lang="en">
 <head>
@@ -231,21 +232,23 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
 
   <h2 id="s-4-2"><span class="hn">4.2</span>Configuration options</h2>
   <p>After setup, use <b>Settings &gt; Devices &amp; services &gt; Aquecimento Ninjas &gt; Configure</b>. The options menu is grouped by task:</p>
-  <figure class="shot wide"><img src="assets/integration-dashboard-options.png" alt="Aquecimento Ninjas dashboard options in Home Assistant"><figcaption>Figure 2 - Integration options for dashboard language, creation, Beta Labs and style. Recreating a dashboard replaces manual dashboard edits.</figcaption></figure>
+  <figure class="shot wide"><img src="assets/integration-dashboard-options.png" alt="Aquecimento Ninjas dashboard options in Home Assistant"><figcaption>Figure 2 - Dashboard language, creation, title and style. The Beta Labs option shown in this older screenshot is removed in 2.0.21. Recreating a dashboard replaces manual edits.</figcaption></figure>
   <table><thead><tr><th>Options section</th><th>What it controls</th></tr></thead><tbody>
     <tr><td>Boiler</td><td>Existing boiler climate and optional relay; or created relay thermostat. Includes pump overrun protection, cold/hot tolerances, minimum cycle, emergency PIN and emergency maximum duration.</td></tr>
+    <tr><td>TRV Valves</td><td>Optionally sequences commands sent to room control groups, with at least 30 seconds between groups.</td></tr>
     <tr><td>Rooms</td><td>Room name, Better Thermostat climate or direct TRV climate, temperature sensor, optional humidity sensor, valve battery sensors and window sensors. Room changes refresh the integration's entities and dashboard.</td></tr>
     <tr><td>Presence and notifications</td><td>People, away delay, notification service, notification types and low-battery threshold.</td></tr>
     <tr><td>Automation behavior</td><td>Comfort/Eco apply, thermostat-to-target sync, presence, away target, master switch enforcement, re-apply interval, verification delay/retries, slow-sensor handling, daily battery check time and maximum runtime.</td></tr>
     <tr><td>Window behavior</td><td>Window pause enablement, contact debounce, temperature-drop threshold and period, and minimum/maximum pause.</td></tr>
     <tr><td>Schedule</td><td>Choose whether active schedule blocks switch Comfort/Eco mode or turn heating on/off; remove legacy Scheduler schedules when needed.</td></tr>
-    <tr><td>Dashboard</td><td>Language, create/remove dashboard, Beta Labs, title and style. Recreate applies changed language and replaces manual dashboard edits.</td></tr>
+    <tr><td>Dashboard</td><td>Language, create/remove dashboard, title and style. Recreate applies changed language and replaces manual dashboard edits.</td></tr>
+    <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Aquecimento Heating header beside master heating. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
   </tbody></table>
 </section>
 
 <section class="newpage">
   <h1 id="s-5"><span class="hn">5</span>Dashboards</h1>
-  <p>The integration can create a regular dashboard and a separate experimental <b>Beta Labs</b> dashboard. Beta Labs uses the same heating controls with an alternate neumorphic presentation. The following screenshots use generic room labels; displayed readings and states are live examples and will differ between homes.</p>
+  <p>The integration creates the Aquecimento dashboard with integrated navigation and the interface previously introduced as <b>Beta Labs</b>. The following screenshots use generic room labels; displayed readings and states are live examples and will differ between homes.</p>
   <h2>Heating</h2>
   <p>Shows the master switch, Comfort/Eco/Manual mode, away control and presence. Room controls show the current reading and target, Comfort and Eco values, and whether that room contributes to the boiler reference. The boiler card shows its current action and target.</p>
   <figure class="shot"><img src="assets/beta-heating.png" alt="Beta Labs heating view with generic room names"><figcaption>Figure 3 - Heating view: master and mode controls, boiler status, room targets and reference-room switches.</figcaption></figure>
@@ -253,7 +256,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>View and edit the selected weekly Schedule helper. Create a helper, select an existing one, or rename the selected helper. An administrator can add, move and resize time blocks. See section 6.4 for schedule actions and limitations.</p>
   <figure class="shot"><img src="assets/beta-schedule.png" alt="Beta Labs weekly schedule editor"><figcaption>Figure 4 - Weekly schedule view. The schedule name and time blocks shown are examples from the live dashboard.</figcaption></figure>
   <h2>Maintenance</h2>
-  <p>Enhanced and Beta Labs dashboards show per-room diagnostics, window pause detection, valve communication, battery and window status. Emergency heating is available here when an emergency PIN is configured.</p>
+  <p>The Aquecimento dashboard shows per-room diagnostics, window pause detection, valve communication, battery and window status. Emergency heating is available here when an emergency PIN is configured.</p>
   <figure class="shot"><img src="assets/beta-maintenance.png" alt="Beta Labs maintenance diagnostics with generic room names"><figcaption>Figure 5 - Maintenance diagnostics for the master window detector and generic rooms.</figcaption></figure>
   <h2>Charts</h2>
   <p>Read-only summaries and history include current room temperatures, house average/minimum/maximum and spread, boiler reference, last sensor readings, room targets and temperature history. Depending on available cards and history, views can also include humidity, weekly averages, boiler on-time/cycles, battery trends and window history.</p>
@@ -262,9 +265,8 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Automatic</td><td>Enhanced when Mushroom is installed; otherwise Standard.</td><td>Detected automatically.</td></tr>
     <tr><td>Enhanced</td><td>Heating, Schedule, Maintenance and Charts.</td><td>Mushroom; ApexCharts and mini-graph-card improve chart options.</td></tr>
     <tr><td>Standard</td><td>Heating, Schedule and Charts.</td><td>Built-in Home Assistant cards only.</td></tr>
-    <tr><td>Beta Labs</td><td>Separate experimental dashboard; follows the integration's current controls and views.</td><td>Enable separately in Configure &gt; Dashboard.</td></tr>
   </tbody></table>
-  <div class="note warn"><div class="note-t">Recreate replaces edits</div><div>Changing dashboard language does not update an existing dashboard until it is recreated. Recreate from the integration's Dashboard options or use the integration service. This overwrites manual edits to the generated dashboard.</div></div>
+  <div class="note warn"><div class="note-t">Recreate replaces edits</div><div>Changing dashboard language does not update an existing dashboard until it is recreated. Recreate from the integration's Dashboard options or use the integration service. This overwrites manual edits to the generated dashboard. On upgrade to 2.0.21, the Aquecimento dashboard is recreated with the former Beta Labs interface and the Beta Labs sidebar entry is removed.</div></div>
 </section>
 
 <section class="newpage">
@@ -288,7 +290,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   </tbody></table></div>
   <p>Blocks can be added, moved and resized in the editor; they cannot overlap or cross midnight. YAML Schedule helpers are read-only in the editor. The weekly editor requires Home Assistant 2026.5 or newer. Existing Scheduler integration schedules are not converted automatically; the integration offers a separate confirmed action to delete them.</p>
   <h2 id="s-6-5"><span class="hn">6.5</span>Boiler and reference temperature</h2>
-  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Beta Labs Heating header beside master heating, or in Mode and presence on the regular dashboard. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
+  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Aquecimento Heating header beside master heating. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
   <table><thead><tr><th>Boiler option</th><th>Purpose</th></tr></thead><tbody>
     <tr><td>Boiler switch</td><td>Relay used by an integration-created boiler climate; optional with an existing climate entity.</td></tr>
     <tr><td>Cold / hot tolerance</td><td>For an integration-created boiler thermostat, define how far the reference can fall below or rise above the target before switching.</td></tr>
@@ -304,6 +306,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h2 id="s-6-8"><span class="hn">6.8</span>Better Thermostat and direct control</h2>
   <p>Better Thermostat is required for the integration. A room with multiple valves should normally use one Better Thermostat configured with its room sensor and all of those valves. For a direct-control test, select the Zigbee2MQTT TRV climate and enable direct control for that room. Remove that valve from Better Thermostat first to prevent competing commands; direct mode counts as one valve.</p>
   <p>When supported by the valve, Better Thermostat can use <b>Offset Based</b> calibration with <b>External Sensor Offset Only</b> to align the valve's local reading with the room sensor. Do not separately change valve calibration while Better Thermostat owns that offset.</p>
+  <p><b>TRV Danfoss ECO sequence commands:</b> under <b>Configure &gt; TRV Valves</b>, enable this option to leave at least 30 seconds between actual commands Aquecimento Ninjas sends to different room control groups. It covers heating, shutdown, target changes, pauses, resumes and retries. Commands needed by the same room are sent together; the first room does not wait. The option is off by default. It coordinates commands from this integration only and does not intercept Better Thermostat's internal commands or independent automations.</p>
   <h2 id="s-6-9"><span class="hn">6.9</span>Reliability, notifications and emergency</h2>
   <div class="table-scroll"><table><thead><tr><th>Feature</th><th>Behaviour</th><th>Configuration</th></tr></thead><tbody>
     <tr><td>Verified thermostat commands</td><td>Checks whether a command was applied, then retries if needed (default check after 90 seconds; up to 3 retries). Automatic targets are reapplied periodically (30 minutes by default).</td><td>Verification delay, retry count and re-apply interval.</td></tr>
@@ -361,7 +364,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <table><thead><tr><th>Service</th><th>Use</th><th>Fields</th></tr></thead><tbody>
     <tr><td><code>aquecimento_ninjas.start_boost</code></td><td>Start boost for the rooms selected in the integration.</td><td><code>hours</code> and <code>temperature</code> are optional; omitted values use the configured settings.</td></tr>
     <tr><td><code>aquecimento_ninjas.stop_boost</code></td><td>Stop boost and restore the saved state.</td><td>None.</td></tr>
-    <tr><td><code>aquecimento_ninjas.create_dashboard</code></td><td>Recreate the regular dashboard and, when enabled, Beta Labs.</td><td>Overwrites manual edits to generated dashboard views.</td></tr>
+    <tr><td><code>aquecimento_ninjas.create_dashboard</code></td><td>Recreate the Aquecimento dashboard.</td><td>Overwrites manual edits to generated dashboard views.</td></tr>
   </tbody></table>
   <p>To download a diagnostic package, open <b>Settings &gt; Devices &amp; services &gt; Aquecimento Ninjas &gt; menu &gt; Download diagnostics</b>. Review the package before sharing it; it may contain details about the configured entities and devices.</p>
   <div class="note warn"><div class="note-t">Keep credentials private</div><div>Never publish Home Assistant backups, access tokens, notification credentials, Zigbee network keys or unreviewed diagnostic/configuration exports.</div></div>

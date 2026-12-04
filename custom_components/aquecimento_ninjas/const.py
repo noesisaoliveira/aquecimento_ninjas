@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "aquecimento_ninjas"
-VERSION = "2.0.20"
+VERSION = "2.0.21"
 DOCS_URL = "https://github.com/noesisaoliveira/aquecimento_ninjas"
 
 PLATFORMS: list[Platform] = [
@@ -58,6 +58,7 @@ CONF_ENABLE_PRESENCE = "enable_presence"
 CONF_ENABLE_AWAY_TARGET = "enable_away_target"
 CONF_ENABLE_MASTER = "enable_master"
 CONF_ENABLE_WINDOWS = "enable_windows"
+CONF_TRV_DANFOSS_ECO_SEQUENCE = "trv_danfoss_eco_sequence_commands"
 CONF_APPLY_INTERVAL = "apply_interval"
 CONF_MASTER_SETTLE_SECONDS = "master_settle_seconds"
 CONF_MAX_RUNTIME_HOURS = "max_runtime_hours"
@@ -74,6 +75,7 @@ CONF_WINDOW_MAX_PAUSE_MINUTES = "window_max_pause_minutes"
 
 CONF_CREATE_DASHBOARD = "create_dashboard"
 CONF_BETA_LABS = "beta_labs"
+CONF_MIGRATE_BETA_TO_MAIN = "migrate_beta_to_main"
 CONF_DASHBOARD_TITLE = "dashboard_title"
 CONF_DASHBOARD_STYLE = "dashboard_style"
 CONF_LANGUAGE = "language"
@@ -134,6 +136,7 @@ BETA_DASHBOARD_ID = "aquecimento_ninjas_beta"
 APPLY_INTERVAL_MINUTES = 30
 SUPPRESS_SECONDS = 10
 MASTER_SETTLE_SECONDS = 5
+TRV_GROUP_COMMAND_INTERVAL_SECONDS = 30
 RUNTIME_WARNING_MINUTES = 10
 
 # Verified commands: check the thermostat accepted it, resend otherwise.

@@ -33,7 +33,6 @@ from .const import (
     CONF_BATTERY_THRESHOLD,
     CONF_BATTERY_CHECK_HOUR,
     CONF_BATTERY_CHECK_MINUTE,
-    CONF_BETA_LABS,
     CONF_BOILER_CLIMATE,
     CONF_BOILER_MODE,
     CONF_BOILER_SWITCH,
@@ -50,6 +49,7 @@ from .const import (
     CONF_ENABLE_PRESENCE,
     CONF_ENABLE_SLIDER_SYNC,
     CONF_ENABLE_WINDOWS,
+    CONF_TRV_DANFOSS_ECO_SEQUENCE,
     CONF_HOT_TOLERANCE,
     CONF_LANGUAGE,
     CONF_MASTER_SETTLE_SECONDS,
@@ -403,7 +403,6 @@ def _dashboard_schema(defaults: dict[str, Any], with_regenerate: bool) -> vol.Sc
         vol.Required(
             CONF_CREATE_DASHBOARD, default=defaults.get(CONF_CREATE_DASHBOARD, True)
         ): bool,
-        vol.Required(CONF_BETA_LABS, default=defaults.get(CONF_BETA_LABS, False)): bool,
         vol.Required(
             CONF_DASHBOARD_TITLE,
             default=defaults.get(CONF_DASHBOARD_TITLE, defaults.get(CONF_NAME, DEFAULT_NAME)),
@@ -533,7 +532,7 @@ def _valves_left(rooms: list[dict[str, Any]]) -> int:
 class AquecimentoNinjasConfigFlow(ConfigFlow, domain=DOMAIN):
     """Installation wizard."""
 
-    VERSION = 2
+    VERSION = 3
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -669,7 +668,7 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
             step_id="init",
             menu_options=[
                 "presence", "automation", "windows", "schedule", "delete_schedules",
-                "boiler", "rooms", "dashboard",
+                "boiler", "trv_valves", "rooms", "dashboard",
             ],
         )
 
@@ -792,6 +791,23 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
         self._old_rooms = list(self._config.get(CONF_ROOMS, []))
         self._rooms = []
         return await self.async_step_room()
+
+    async def async_step_trv_valves(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self._save(user_input)
+        return self.async_show_form(
+            step_id="trv_valves",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_TRV_DANFOSS_ECO_SEQUENCE,
+                        default=bool(self._config.get(CONF_TRV_DANFOSS_ECO_SEQUENCE, False)),
+                    ): bool
+                }
+            ),
+        )
 
     async def async_step_room(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}

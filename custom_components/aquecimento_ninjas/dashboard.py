@@ -65,6 +65,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "boiler": "Caldeira",
         "boiler_reads": "Temperatura lida pela caldeira",
         "mode_presence": "Modo e presença",
+        "multizone": "Multizone",
+        "multizone_help": "Mantém a procura de calor até todas as divisões ativas atingirem o seu objetivo.",
         "heating_on": "Aquecimento ligado",
         "away": "Ausente",
         "mode": "Modo",
@@ -155,6 +157,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "boiler": "Boiler",
         "boiler_reads": "Temperature read by the boiler",
         "mode_presence": "Mode and presence",
+        "multizone": "Multizone",
+        "multizone_help": "Keeps heat demand active until every participating room reaches its target.",
         "heating_on": "Heating on",
         "away": "Away",
         "mode": "Mode",
@@ -419,6 +423,8 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
     title = controller.config.get(CONF_DASHBOARD_TITLE) or controller.config.get(CONF_NAME)
     try:
         await _register_schedule_card(hass)
+        await _register_beta_card(hass)
+        await _register_manual_static(hass)
         await _register_chart_export_card(hass)
         dashboards = _lovelace_dashboards(hass)
         if dashboards is None:
@@ -443,7 +449,7 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
         except Exception:  # noqa: BLE001 - ConfigNotFound when nothing saved yet
             existing = None
         cards = await _installed_cards(hass)
-        generated = build_dashboard(hass, controller, cards)
+        generated = build_beta_dashboard(hass, controller, cards, primary=True)
         if force or not existing:
             await storage.async_save(generated)
         else:
@@ -546,8 +552,8 @@ async def async_setup_beta_dashboard(
             await storage.async_save(build_beta_dashboard(hass, controller, cards))
         else:
             ids = _ids(hass, controller)
-            updated, controls_changed = _update_multizone_controls(
-                existing, ids.master, ids.multizone
+            updated, controls_changed = _update_beta_multizone_card(
+                existing, ids.multizone, TEXTS[controller.lang]
             )
             updated, export_changed = _update_chart_views(
                 updated,
@@ -733,6 +739,125 @@ def _update_multizone_controls(
     return updated, True
 
 
+def _multizone_beta_group(
+    multizone_entity: str | None, text: dict[str, str]
+) -> dict[str, Any] | None:
+    if not multizone_entity:
+        return None
+    return {
+        "type": "custom:aquecimento-ninjas-beta-group",
+        "title": text["multizone"],
+        "icon": "mdi:chart-box-outline",
+        "multizone_control": True,
+        "description": text["multizone_help"],
+        "grid_options": {"columns": 12},
+        "cards": [
+            {
+                "type": "entities",
+                "entities": [{"entity": multizone_entity, "name": text["multizone"]}],
+                "show_header_toggle": False,
+                "grid_options": {"columns": 12},
+            }
+        ],
+    }
+
+
+def _update_beta_multizone_card(
+    dashboard: dict[str, Any], multizone_entity: str | None, text: dict[str, str]
+) -> tuple[dict[str, Any], bool]:
+    """Move Multizone from saved controls into its own card before the room cards."""
+    group = _multizone_beta_group(multizone_entity, text)
+    views = dashboard.get("views")
+    if group is None or not isinstance(views, list):
+        return dashboard, False
+
+    def entity_id(item: Any) -> Any:
+        return item.get("entity") if isinstance(item, dict) else item
+
+    def strip_multizone(value: Any) -> tuple[Any, bool]:
+        if isinstance(value, list):
+            items = []
+            changed = False
+            for item in value:
+                if entity_id(item) == multizone_entity:
+                    changed = True
+                    continue
+                item, item_changed = strip_multizone(item)
+                if item is not None:
+                    items.append(item)
+                changed = changed or item_changed
+            return (items if changed else value), changed
+        if not isinstance(value, dict):
+            return value, False
+        if value.get("multizone_control") or value.get("entity") == multizone_entity:
+            return None, True
+
+        changed = False
+        if value.get("type") == "custom:aquecimento-ninjas-beta-heating":
+            boiler = value.get("boiler")
+            if isinstance(boiler, dict) and boiler.get("multizone_entity") != multizone_entity:
+                value = {**value, "boiler": {**boiler, "multizone_entity": multizone_entity}}
+                changed = True
+
+        updated = {}
+        for key, item in value.items():
+            item, item_changed = strip_multizone(item)
+            updated[key] = item
+            changed = changed or item_changed
+        if updated.get("type") == "entities" and not updated.get("entities"):
+            return None, True
+        if updated.get("type") == "custom:mushroom-chips-card" and not updated.get("chips"):
+            return None, True
+        if changed and updated.get("type") == "grid" and not updated.get("cards"):
+            return None, True
+        return (updated if changed else value), changed
+
+    def has_room_card(value: Any) -> bool:
+        if isinstance(value, dict):
+            return value.get("type") == "custom:aquecimento-ninjas-beta-room" or any(
+                has_room_card(item) for item in value.values()
+            )
+        if isinstance(value, list):
+            return any(has_room_card(item) for item in value)
+        return False
+
+    updated_views = []
+    for view in views:
+        if not isinstance(view, dict) or view.get("path") != "heating":
+            updated_views.append(view)
+            continue
+        cleaned, _ = strip_multizone(view)
+        if not isinstance(cleaned, dict):
+            updated_views.append(view)
+            continue
+        sections = cleaned.get("sections")
+        if isinstance(sections, list):
+            room_index = next(
+                (index for index, section in enumerate(sections) if has_room_card(section)),
+                len(sections),
+            )
+            sections.insert(
+                room_index,
+                {"type": "grid", "column_span": 4, "cards": [group]},
+            )
+            cleaned = {**cleaned, "sections": sections}
+        else:
+            cards = cleaned.get("cards")
+            if not isinstance(cards, list):
+                updated_views.append(view)
+                continue
+            room_index = next(
+                (index for index, card in enumerate(cards) if has_room_card(card)),
+                len(cards),
+            )
+            cards.insert(room_index, group)
+            cleaned = {**cleaned, "cards": cards}
+        updated_views.append(cleaned)
+
+    updated = {**dashboard, "views": updated_views}
+    return updated, updated != dashboard
+
+
 def _inject_chart_export_card(
     view: dict[str, Any], export_card: dict[str, Any]
 ) -> tuple[dict[str, Any], bool]:
@@ -884,7 +1009,11 @@ def _set_custom_card_language(value: Any, language: str) -> None:
 
 
 def build_beta_dashboard(
-    hass: HomeAssistant, c: HeatingController, cards: set[str]
+    hass: HomeAssistant,
+    c: HeatingController,
+    cards: set[str],
+    *,
+    primary: bool = False,
 ) -> dict[str, Any]:
     """Wrap the integration's dashboard views in the Beta Labs interface."""
     dashboard = build_dashboard(hass, c, cards)
@@ -907,6 +1036,8 @@ def build_beta_dashboard(
             )
             if entity_id
         }
+        if ids.multizone:
+            room_entity_ids.add(ids.multizone)
         if ids.boiler:
             room_entity_ids.add(ids.boiler)
 
@@ -927,7 +1058,8 @@ def build_beta_dashboard(
                     chips = [
                         chip
                         for chip in chips
-                        if not isinstance(chip, dict) or chip.get("entity") != ids.boiler
+                        if not isinstance(chip, dict)
+                        or chip.get("entity") not in {ids.boiler, ids.multizone}
                     ]
                     if not chips:
                         continue
@@ -978,7 +1110,7 @@ def build_beta_dashboard(
                         "type": "custom:aquecimento-ninjas-beta-group",
                         "title": group_title,
                         "icon": group_icons[group_title],
-                        "cards": [item for item in group_cards if item],
+                        "cards": filter_room_cards([item for item in group_cards if item]),
                     }
                     if group_title in {t["boost"], t["mode_presence"]}:
                         deferred_groups.append(group_card)
@@ -993,7 +1125,7 @@ def build_beta_dashboard(
                         "type": "custom:aquecimento-ninjas-beta-group",
                         "title": group_title,
                         "icon": group_icons[group_title],
-                        "cards": [grouped_card],
+                        "cards": filter_room_cards([grouped_card]),
                     }
                     if group_title in {t["boost"], t["mode_presence"]}:
                         deferred_groups.append(group_card)
@@ -1019,6 +1151,7 @@ def build_beta_dashboard(
                 "entity": ids.boiler,
                 "name": t["boiler"],
                 "reference_entity": ids.reference,
+                "multizone_entity": ids.multizone,
             },
             "display_only": True,
             "rooms": [
@@ -1096,6 +1229,11 @@ def build_beta_dashboard(
         )
         deferred_groups.sort(key=lambda group: group["title"] != t["boost"])
         room_cards.extend(deferred_groups)
+        multizone_group = _multizone_beta_group(ids.multizone, t)
+        if multizone_group:
+            sections.append(
+                {"type": "grid", "column_span": 4, "cards": [multizone_group]}
+            )
         sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
         heating_view["sections"] = sections
     for view_path in ("maintenance", "charts"):
@@ -1147,13 +1285,14 @@ def build_beta_dashboard(
             {"type": "grid", "column_span": 4, "cards": groups}
         ]
     _set_custom_card_language(dashboard["views"], c.lang)
+    primary_title = c.config.get(CONF_DASHBOARD_TITLE) or c.config.get(CONF_NAME) or t["heating"]
     return {
-        "title": t["beta_title"],
+        "title": primary_title if primary else t["beta_title"],
         "views": [
             {
-                "title": t["beta_subtitle"],
-                "path": "beta-labs",
-                "icon": "mdi:flask-outline",
+                "title": t["heating"] if primary else t["beta_subtitle"],
+                "path": "heating" if primary else "beta-labs",
+                "icon": ICON if primary else "mdi:flask-outline",
                 "type": "panel",
                 "cards": [
                     {

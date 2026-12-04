@@ -15,7 +15,7 @@ Até **5 válvulas de radiador (TRV)**, assistente de configuração e painel co
 - **Mudar no termóstato = novo valor** – mudar o objetivo de uma divisão no cartão do termóstato (ou no botão da
   válvula) guarda-o como temperatura de conforto ou eco dessa divisão.
 - **Modo ausente** – automático quando todos estão fora durante um tempo configurável, ou manual; usa uma temperatura ausente.
-- **Multizone** – interruptor no cabeçalho de Aquecimento do Beta Labs, junto ao aquecimento geral; no painel normal fica em Modo e presença. Ligado, mantém a procura de calor enquanto qualquer divisão ativa estiver abaixo do seu alvo atual. Divisões pausadas por janela e divisões excluídas do Boost não bloqueiam as restantes.
+- **Multizone** – interruptor no cabeçalho do painel Aquecimento, junto ao aquecimento geral. Ligado, mantém a procura de calor enquanto qualquer divisão ativa estiver abaixo do seu alvo atual. O estado ON/OFF também aparece sob a leitura de temperatura da caldeira. Divisões pausadas por janela e divisões excluídas do Boost não bloqueiam as restantes.
 - **Referência da caldeira** – com Multizone desligado, escolhes que divisões a caldeira lê; com duas ou mais usa a média. Com Multizone ligado, a seleção é ignorada e a referência representa a maior diferença entre a temperatura e o alvo das divisões ativas.
 - **Termóstato da caldeira** – usa um existente (ex.: `generic_thermostat`) ou a integração cria um.
 - **Teste direto de uma TRV** – na configuração da divisão, ativa "Controlar esta válvula diretamente" e seleciona o climate Zigbee2MQTT da válvula. A integração envia o modo e a temperatura diretamente, sem passar pelo Better Thermostat. Remove primeiro essa válvula do Better Thermostat para evitar comandos concorrentes; o Better Thermostat continua necessário para as restantes divisões.
@@ -23,11 +23,12 @@ Até **5 válvulas de radiador (TRV)**, assistente de configuração e painel co
 - **Emergência** – botão no painel Manutenção que liga o aquecimento sem olhar aos sensores de temperatura: a caldeira fica ligada e as válvulas recebem a temperatura do cartão da caldeira (que podes alterar durante a emergência). Pede o PIN definido em Configurar > Caldeira (4 a 8 dígitos; sem PIN o botão não aparece), termina sozinho ao fim da duração máxima (por omissão 2 h) e bloqueia 5 minutos após 5 PINs errados. Desligar não pede PIN.
 - **Janelas** – pausa a divisão 10 s depois de o sensor de janela abrir e retoma 10 s depois de fechar; sem sensor, deteta a janela aberta por uma queda rápida de temperatura.
 - **Fiabilidade** – cada comando à válvula é confirmado e reenviado até 3 vezes; se o sensor da divisão falhar, a divisão passa a modo de emergência (temperatura eco).
+- **Sequência de comandos TRV Danfoss ECO** – opção em *Configurar → TRV Valves* que espaça pelo menos 30 segundos os comandos da integração entre grupos de controlo de divisões; desligada por omissão.
 - **Diagnóstico** – "divisão não aquece", "sensor parado", contagem de comandos falhados e descarga de diagnóstico. No painel Manutenção, por divisão: o objetivo pedido e o motivo, a leitura do sensor, o estado do termóstato, o último comando enviado e a última resposta de cada válvula.
 - **Notificações** – janelas abertas, bateria fraca, sensor parado e divisão que não aquece.
 - **Estatísticas** – média, mínima, máxima, diferença entre divisões, horas/ciclos da caldeira hoje.
 - **Painel** – criado automaticamente: Aquecimento, Horário, Manutenção e Gráficos (estilo Melhorado) ou Aquecimento, Horário e Gráficos (estilo Padrão).
-- **Beta Labs** – painel opcional separado com navegação e superfícies neumórficas; reutiliza os controlos e vistas do painel normal.
+- **Painel Aquecimento** – navegação e superfícies neumórficas integradas no painel principal, com controlos e vistas atuais.
 - Português e inglês.
 
 ## Requisitos
@@ -112,7 +113,7 @@ Depois: *Ferramentas de programador → Verificar configuração* → **reinicia
 | 5. Automações | Ativar/desativar aplicação Conforto/Eco, sincronização da válvula, presença, temperatura ausente e interruptor geral; definir a duração máxima do aquecimento; ajustar intervalos e verificações; "Sensores de temperatura lentos" para sensores que só enviam quando a temperatura muda (falha após 8 h sem leituras em vez de 3 h) |
 | 6. Janelas | Ativar/desativar a pausa e ajustar estabilização, queda de temperatura e duração da pausa |
 | 7. Horário | Escolher se os blocos ativos representam Conforto/Eco ou ligam/desligam o aquecimento |
-| 8. Painel | Criar painel, o título, o estilo (Automático / Melhorado / Padrão) e, opcionalmente, ativar Beta Labs |
+| 8. Painel | Criar painel, título e estilo (Automático / Melhorado / Padrão) |
 
 Para mudar depois: **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar**.
 
@@ -137,6 +138,8 @@ Os horários criados pela integração Scheduler antiga não são convertidos ne
 Para apagar em conjunto os horários do Scheduler, vai a **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → Apagar todos os horários Scheduler**. A integração mostra quantos encontrou e pede confirmação antes da remoção permanente.
 
 **Duração máxima do aquecimento:** em **Automações**, define *Duração máxima do aquecimento* (por defeito `0`, desativado). Por exemplo, `2` desliga o interruptor geral após duas horas seguidas ligado. Com *Notificar 10 minutos antes do desligar automático* ativo e um serviço de notificação configurado, recebes um aviso antes de desligar. O limite e o aviso continuam corretos após reiniciar o Home Assistant.
+
+**Sequência de comandos TRV Danfoss ECO:** em **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → TRV Valves**, ativa *TRV Danfoss ECO sequence commands* para deixar pelo menos 30 segundos entre comandos enviados a grupos de divisões diferentes. Abrange aquecimento, desligamento, alterações de objetivo, pausas, retomas e novas tentativas. Os comandos da mesma divisão seguem juntos; a primeira divisão não espera. Está desligada por omissão e não controla comandos internos do Better Thermostat nem outras automações.
 
 ### Usar um termóstato de caldeira existente
 Define o sensor alvo dele como o sensor **Temperatura de referência** da integração, ex. no `generic_thermostat`:
@@ -227,10 +230,10 @@ Criado em `/aquecimento-ninjas`. Dois estilos (*Configurar → Painel → Estilo
 | **Melhorado** | Aquecimento (com Boost), Horário, Manutenção, Gráficos | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Opcional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card) |
 | **Padrão** | Aquecimento, Horário, Gráficos | Nada (cartões do Home Assistant) |
 | **Automático** (por omissão) | Melhorado se o Mushroom estiver instalado, senão Padrão | |
-| **Beta Labs** (opcional) | Painel adicional com as mesmas vistas e controlos, num design neumórfico | Ativa em *Configurar → Painel → Beta Labs* |
+| **Painel Aquecimento** | Painel principal com navegação e controlos na interface anteriormente disponível em Beta Labs | Criado em `/aquecimento-ninjas` |
 
 É um painel normal: podes editá-lo.
-- Ativar **Beta Labs** em *Configurar → Painel* cria `/aquecimento-ninjas-beta`; desativar a opção remove apenas esse painel. O painel normal não é alterado.
+- Na atualização para 2.0.21, o painel Aquecimento é recriado com a interface integrada atual; Beta Labs é desativado e removido do menu lateral. As alterações manuais ao painel gerado são substituídas.
 - **Recriar** (substitui as alterações): *Configurar → Painel → Recriar*, ou a ação `aquecimento_ninjas.create_dashboard`.
 - Mudar as divisões em *Configurar → Divisões* recria-o automaticamente.
 - O painel usa APIs internas do Home Assistant. Se uma versão futura as mudar, o aquecimento continua a funcionar e

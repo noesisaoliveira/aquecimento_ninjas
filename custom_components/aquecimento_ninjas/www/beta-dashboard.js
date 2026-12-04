@@ -211,6 +211,7 @@ class AquecimentoNinjasBetaGroup extends HTMLElement {
         .group-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch}
         .control{min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--primary-text-color) 7%,transparent);border-radius:10px;background:color-mix(in srgb,var(--primary-background-color,#111) 25%,var(--card-background-color,#202629));padding:2px;--ha-card-background:transparent;--ha-card-box-shadow:none;--ha-card-border-width:0;--ha-card-border-radius:8px}
         .control.wide{grid-column:1/-1}.control>*{width:100%;max-width:100%}
+        .group-helper{margin:8px 2px 0;color:var(--secondary-text-color);font-size:12px;line-height:1.4}
         @media(max-width:540px){.group-card{padding:11px 10px 12px 14px}}
       </style>
       <article class="group-card">
@@ -222,6 +223,7 @@ class AquecimentoNinjasBetaGroup extends HTMLElement {
           const wide = card.type === "entities" || card.type === "button" || card.grid_options?.columns === 12;
           return `<div class="control${wide ? " wide" : ""}" data-control="${index}"></div>`;
         }).join("")}</div>
+        ${this._config.description ? `<p class="group-helper">${this._escape(this._config.description)}</p>` : ""}
       </article>`;
 
     this._controls = [];
@@ -273,6 +275,9 @@ const COPY = {
     boilerHeating: "Heating",
     boilerStandby: "Standby",
     boilerReference: "Temperature read by the boiler",
+    multizone: "Multizone",
+    multizoneOn: "ON",
+    multizoneOff: "OFF",
     boilerTargetDecrease: "Decrease boiler target",
     boilerTargetIncrease: "Increase boiler target",
     boilerTargetError: "Could not update boiler target",
@@ -316,6 +321,9 @@ const COPY = {
     boilerHeating: "A aquecer",
     boilerStandby: "Em espera",
     boilerReference: "Temperatura lida pela caldeira",
+    multizone: "Multizone",
+    multizoneOn: "ON",
+    multizoneOff: "OFF",
     boilerTargetDecrease: "Diminuir temperatura alvo da caldeira",
     boilerTargetIncrease: "Aumentar temperatura alvo da caldeira",
     boilerTargetError: "Não foi possível alterar a temperatura alvo da caldeira",
@@ -332,6 +340,7 @@ const SETTINGS_GROUPS = [
   { id: "schedule", icon: "mdi:calendar-clock" },
   { id: "delete_schedules", icon: "mdi:calendar-remove" },
   { id: "boiler", icon: "mdi:water-boiler" },
+  { id: "trv_valves", icon: "mdi:valve" },
   { id: "rooms", icon: "mdi:home-floor-1" },
   { id: "dashboard", icon: "mdi:view-dashboard-outline" },
 ];
@@ -995,7 +1004,7 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         .circuit[data-flow="true"] .circuit-pipe:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--heat-hot),transparent);animation:current 1.1s linear infinite}
         .circuit[data-wait="true"] .circuit-pipe{background:var(--heat-hot);opacity:.7}
         .circuit-name{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:baseline;justify-content:start;column-gap:.6em;min-width:0;overflow:hidden;white-space:nowrap}.circuit-room{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700}.circuit-reading{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--secondary-text-color);font-size:10px;font-variant-numeric:tabular-nums;text-align:left}.circuit-state{color:var(--secondary-text-color);font-size:10px;text-align:right}
-        .boiler-reference{padding-top:6px;border-top:1px solid color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--secondary-text-color);font-size:11px;line-height:1.4}
+        .boiler-reference{padding-top:6px;border-top:1px solid color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--secondary-text-color);font-size:11px;line-height:1.4;white-space:pre-line}
         .boiler-control{margin-top:12px}.boiler-control.hidden{display:none}.room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
         .room{position:relative;min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--primary-text-color) 9%,transparent);border-radius:12px;background:var(--card-background-color,#fff);padding:11px 10px 10px 17px}
         .room:before{content:"";position:absolute;left:6px;top:12px;bottom:12px;width:3px;border-radius:4px;background:color-mix(in srgb,var(--primary-text-color) 22%,transparent)}
@@ -1151,7 +1160,8 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         : Array.isArray(referenceRooms)
           ? referenceRooms.filter(Boolean).join(", ")
           : typeof referenceRooms === "string" ? referenceRooms : "";
-      referenceReading.textContent = `${this._text("boilerReference")}: ${value} ${unit}${selectedRooms ? ` - ${selectedRooms}` : ""}`;
+      const multizoneOn = states[boiler.multizone_entity]?.state === "on";
+      referenceReading.textContent = `${this._text("boilerReference")}: ${value} ${unit}${selectedRooms ? ` - ${selectedRooms}` : ""}\n${this._text("multizone")}: ${this._text(multizoneOn ? "multizoneOn" : "multizoneOff")}`;
     }
     const rooms = Array.isArray(this._config.rooms) ? this._config.rooms : [];
     rooms.forEach((room, index) => {

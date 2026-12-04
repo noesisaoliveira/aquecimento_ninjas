@@ -125,17 +125,15 @@
       },
       "dashboard": {
         "title": "Painel",
-        "description": "Cria o painel normal de aquecimento; o Beta Labs adiciona um painel experimental separado.",
+        "description": "Cria o painel Aquecimento com a interface integrada atual.",
         "data": {
           "language": "Idioma",
           "create_dashboard": "Criar painel",
-          "beta_labs": "Beta Labs (painel experimental neumórfico)",
           "dashboard_title": "Título do painel",
           "dashboard_style": "Estilo do painel"
         },
         "data_description": {
           "language": "Escolhe o idioma dos painéis e mensagens da integração. Alterações posteriores não atualizam os painéis existentes; recria-os nas opções de Painel.",
-          "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs.",
           "dashboard_style": "Melhorado usa cartões Mushroom (e ApexCharts e mini-graph quando instalados). Automático escolhe Melhorado quando o Mushroom está instalado."
         }
       }
@@ -168,6 +166,7 @@
           "schedule": "Horário",
           "delete_schedules": "Apagar todos os horários Scheduler",
           "boiler": "Caldeira",
+          "trv_valves": "TRV Valves",
           "rooms": "Divisões",
           "dashboard": "Painel"
         }
@@ -193,6 +192,15 @@
           "pump_overrun_protection": "Desliga a caldeira 0,1 °C antes do objetivo para manter as válvulas dos radiadores abertas e aproveitar o calor residual. Com um termóstato existente, a integração reduz em 0,1 °C o objetivo que lhe envia.",
           "emergency_pin": "PIN numérico (4 a 8 dígitos) pedido antes de o botão de emergência do painel Manutenção ligar a caldeira, ignorando todos os sensores. Vazio = botão desativado.",
           "emergency_hours": "A caldeira é desligada automaticamente passado este tempo."
+        }
+      },
+      "trv_valves": {
+        "title": "TRV Valves",
+        "data": {
+          "trv_danfoss_eco_sequence_commands": "TRV Danfoss ECO sequence commands"
+        },
+        "data_description": {
+          "trv_danfoss_eco_sequence_commands": "Espaça os comandos enviados a cada grupo Better Thermostat de divisão por pelo menos 30 segundos. Os comandos dentro do mesmo grupo são enviados em conjunto."
         }
       },
       "room": {
@@ -322,7 +330,6 @@
         "data": {
           "language": "Idioma",
           "create_dashboard": "Criar painel",
-          "beta_labs": "Beta Labs (painel experimental neumórfico)",
           "dashboard_title": "Título do painel",
           "dashboard_style": "Estilo do painel",
           "regenerate_dashboard": "Recriar o painel agora (substitui alterações manuais)"
@@ -330,7 +337,6 @@
         "data_description": {
           "language": "Alterar esta opção não atualiza os painéis existentes. Seleciona «Recriar o painel agora» para aplicar o novo idioma; as alterações manuais serão substituídas.",
           "create_dashboard": "Cria ou mantém o painel normal do Aquecimento Ninjas. Desativar esta opção não remove um painel existente.",
-          "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs.",
           "dashboard_title": "Título apresentado nos painéis criados pela integração.",
           "dashboard_style": "Escolhe os cartões Melhorados com Mushroom ou os cartões normais do Home Assistant. Automático usa Melhorados quando o Mushroom está instalado.",
           "regenerate_dashboard": "Reconstrói já o painel para aplicar opções como idioma ou estilo. As alterações manuais ao painel serão substituídas."

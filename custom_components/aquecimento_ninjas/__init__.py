@@ -14,6 +14,7 @@ import voluptuous as vol
 from .const import (
     CONF_BETA_LABS,
     CONF_CREATE_DASHBOARD,
+    CONF_MIGRATE_BETA_TO_MAIN,
     CONF_REGENERATE_DASHBOARD,
     CONF_SCHEDULE_ACTION,
     CONF_SCHEDULE_ENTITY,
@@ -29,7 +30,6 @@ from .controller import HeatingController
 from .dashboard import (
     async_remove_beta_dashboard,
     async_remove_dashboard,
-    async_setup_beta_dashboard,
     async_setup_dashboard,
     async_unload_beta_dashboard,
     async_unload_dashboard,
@@ -46,8 +46,12 @@ SERVICE_STOP_BOOST = "stop_boost"
 
 async def async_migrate_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
     """Set schedule blocks to control heating for existing installations."""
-    options = {**entry.options, CONF_SCHEDULE_ACTION: SCHEDULE_ACTION_HEATING}
-    hass.config_entries.async_update_entry(entry, options=options, version=2)
+    options = dict(entry.options)
+    options[CONF_SCHEDULE_ACTION] = SCHEDULE_ACTION_HEATING
+    options[CONF_MIGRATE_BETA_TO_MAIN] = bool(options.get(CONF_BETA_LABS, False))
+    options[CONF_BETA_LABS] = False
+    options[CONF_REGENERATE_DASHBOARD] = True
+    hass.config_entries.async_update_entry(entry, options=options, version=3)
     return True
 
 
@@ -59,11 +63,12 @@ def _import_platforms() -> None:
 async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
     """Set up the integration from a config entry."""
     await hass.async_add_import_executor_job(_import_platforms)
-    force_dashboard = False
-    if entry.options.get(CONF_REGENERATE_DASHBOARD):
-        force_dashboard = True
-        options = dict(entry.options)
-        options.pop(CONF_REGENERATE_DASHBOARD)
+    options = dict(entry.options)
+    force_dashboard = bool(options.pop(CONF_REGENERATE_DASHBOARD, False))
+    promote_beta = bool(options.pop(CONF_MIGRATE_BETA_TO_MAIN, False))
+    if options.get(CONF_BETA_LABS):
+        options[CONF_BETA_LABS] = False
+    if options != entry.options:
         hass.config_entries.async_update_entry(entry, options=options)
 
     controller = HeatingController(hass, entry)
@@ -82,12 +87,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
         controller.request_multizone_update()
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
-    if controller.config.get(CONF_CREATE_DASHBOARD, True):
-        await async_setup_dashboard(hass, entry, force=force_dashboard)
-    if controller.config.get(CONF_BETA_LABS, False):
-        await async_setup_beta_dashboard(hass, entry, force=force_dashboard)
-    else:
-        await async_remove_beta_dashboard(hass)
+    if controller.config.get(CONF_CREATE_DASHBOARD, True) or promote_beta:
+        await async_setup_dashboard(hass, entry, force=force_dashboard or promote_beta)
+    await async_remove_beta_dashboard(hass)
 
     _async_register_services(hass)
     return True
@@ -228,8 +230,6 @@ def _async_register_services(hass: HomeAssistant) -> None:
     async def _create_dashboard(call: ServiceCall) -> None:
         for entry in _loaded():
             await async_setup_dashboard(hass, entry, force=True)
-            if entry.runtime_data.config.get(CONF_BETA_LABS, False):
-                await async_setup_beta_dashboard(hass, entry, force=True)
 
     async def _start_boost(call: ServiceCall) -> None:
         for entry in _loaded():

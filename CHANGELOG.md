@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.21 – 2026-12-04
+
+- Promote the former Beta Labs interface to the Aquecimento dashboard and remove the separate Beta Labs panel during upgrade.
+- Show live Multizone ON/OFF status below the boiler reference temperature.
+- Add optional 30-second pacing between room-group TRV commands.
+
 ## 2.0.20 – 2026-12-04
 
 - Fix Home Assistant manifest validation by declaring the HTTP dependency and removing the obsolete minimum-version field.
