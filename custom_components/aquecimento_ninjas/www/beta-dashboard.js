@@ -124,6 +124,7 @@ class AquecimentoNinjasBetaRoom extends HTMLElement {
       const position = Number(valve.attributes?.current_position);
       const percent = Number(valve.attributes?.valve_open_percent);
       return ["on", "open", "opening", "heating", "true"].includes(valve.state)
+        || valve.attributes?.hvac_action === "heating"
         || Number.isFinite(position) && position > 0
         || Number.isFinite(percent) && percent > 0;
     });
@@ -1173,6 +1174,7 @@ class AquecimentoNinjasBetaHeating extends HTMLElement {
         const position = Number(valve.attributes?.current_position);
         const percent = Number(valve.attributes?.valve_open_percent);
         return ["on", "open", "opening", "heating", "true"].includes(valve.state)
+          || valve.attributes?.hvac_action === "heating"
           || Number.isFinite(position) && position > 0
           || Number.isFinite(percent) && percent > 0;
       });

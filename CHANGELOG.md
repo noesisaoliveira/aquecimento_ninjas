@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.10 – 2026-12-04
+
+- Show a room circuit as open when one of its TRV climate entities reports `hvac_action: heating`, even if the room thermostat is idle.
+
 ## 2.1.9 – 2026-12-04
 
 - Resample Recorder history into five-minute medians to prevent quantized, high-frequency updates from inflating thermal rates.
