@@ -331,10 +331,10 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   </ol>
   <p>The existing weekly Schedule helper supplies comfort-period start times, even while its control toggle is off. Home Assistant Recorder must retain usable history for room temperature, outdoor temperature (or weather temperature), boiler state and any window sensors. ThermoSync refreshes every 30 minutes and after relevant state changes, with a 30-second debounce.</p>
   <h2>Thermal model</h2>
-  <p>For each room, consecutive observations are synchronized from Recorder. Pairs are excluded if the gap exceeds 90 minutes, the boiler changes state, a window is open, or a required value is unavailable. At least 12 valid pairs are required, including at least 3 with heating on and 3 with heating off. A separate model is fitted for every selected room using ordinary least squares:</p>
+  <p>For each room, Recorder observations are aggregated into five-minute intervals using the median to reduce sensor and rounding noise. Intervals that include a boiler-state change are discarded. Pairs are also excluded if the gap exceeds 90 minutes, a window is open, or a required value is unavailable. At least 12 valid pairs are required, including at least 3 with heating on and 3 with heating off. A separate model is fitted for every selected room using ordinary least squares:</p>
   <p><code>xᵢ = average(Tout − Tin) for pair i</code>; <code>yᵢ = ΔTin / Δt</code>; <code>Hᵢ = 1</code> while heating and <code>0</code> otherwise.</p>
   <p><code>yᵢ = α Hᵢ + β xᵢ</code>, equivalently <code>dTin/dt = α H + β (Tout − Tin)</code>.</p>
-  <p><code>α</code> estimates the room's heating gain in °C/hour; <code>β</code> estimates its heat-loss rate in 1/hour. The model is rejected if the fit is degenerate or either coefficient is not positive.</p>
+  <p><code>α</code> estimates the room's heating gain in °C/hour; <code>β</code> estimates its heat-loss rate in 1/hour. The model is rejected if the fit is degenerate, either coefficient is not positive, or confidence is below 5%.</p>
   <h2>Forecast and start-time calculation</h2>
   <p>Hourly outdoor forecast values are linearly interpolated. The model advances in five-minute steps. For each step, the outdoor temperature is treated as constant and the room approaches the model's equilibrium:</p>
   <p><code>Teq = Tout + α H / β</code></p>
@@ -344,7 +344,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>The fit error is <code>RMSE = sqrt(Σ(yᵢ − ŷᵢ)² / N)</code>. Its confidence score combines heating/cooling coverage, fit conditioning and error:</p>
   <p><code>coverage = min(1, Nheat / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>conditioning = min(1, D / (Sxx Suu))</code>.</p>
   <p>Here <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> and <code>Suu = ΣHᵢ²</code>. The resulting score is <code>confidence = coverage × sqrt(conditioning) × exp(−RMSE / 0.5)</code>.</p>
-  <p>This bounded score is not a probability or a guarantee. A usable forecast, a future Schedule block, current room readings, sufficient heating and cooling samples and a valid model are all needed. When available, the report shows the comfort period, recommended start, projected temperature, data sources and coverage, and per-room model metrics. It can send at most one optional notification per comfort period; sent periods are remembered across restarts. It does not control heating or measure or guarantee gas savings.</p>
+  <p>This bounded score is not a probability or a guarantee. Models below 5% confidence are rejected to prevent recommendations from unstable fits. A usable forecast, a future Schedule block, current room readings, sufficient heating and cooling samples and a valid model are all needed. When available, the report shows the comfort period, recommended start, projected temperature, data sources and coverage, and per-room model metrics. It can send at most one optional notification per comfort period; sent periods are remembered across restarts. It does not control heating or measure or guarantee gas savings.</p>
 </section>
 
 <section class="newpage">

@@ -113,6 +113,21 @@ class ThermalModelTests(unittest.TestCase):
 
         self.assertIsNone(fit_thermal_model(samples))
 
+    def test_fit_handles_high_frequency_quantized_sensor_history(self) -> None:
+        samples = _quantized_high_frequency_samples()
+
+        model = fit_thermal_model(samples)
+
+        self.assertIsNotNone(model)
+        assert model is not None
+        self.assertGreater(model.confidence, 0.05)
+        self.assertAlmostEqual(model.heat_gain_c_per_hour, 2.0, delta=0.3)
+        self.assertAlmostEqual(model.heat_loss_per_hour, 0.08, delta=0.02)
+        self.assertLess(model.rmse_c_per_hour, 0.6)
+
+    def test_fit_rejects_high_error_model(self) -> None:
+        self.assertIsNone(fit_thermal_model(_high_error_samples()))
+
     def test_prediction_interpolates_outdoor_forecast(self) -> None:
         model = _model()
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -228,6 +243,53 @@ def _synthetic_samples() -> list[ThermalSample]:
             indoor = equilibrium + (indoor - equilibrium) * math.exp(
                 -0.08 * elapsed_hours
             )
+    return samples
+
+
+def _quantized_high_frequency_samples() -> list[ThermalSample]:
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    step = timedelta(seconds=10)
+    elapsed_seconds = int(timedelta(hours=24).total_seconds())
+    indoor = 18.0
+    samples: list[ThermalSample] = []
+    for index in range(elapsed_seconds // 10 + 1):
+        at = start + index * step
+        heating_on = (index // 720) % 2 == 0
+        samples.append(
+            ThermalSample(
+                at,
+                round(indoor, 1),
+                5.0,
+                heating_on,
+            )
+        )
+        equilibrium = 5.0 + (2.0 / 0.08 if heating_on else 0.0)
+        indoor = equilibrium + (indoor - equilibrium) * math.exp(
+            -0.08 * step.total_seconds() / 3600
+        )
+    return samples
+
+
+def _high_error_samples() -> list[ThermalSample]:
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    step = timedelta(minutes=5)
+    indoor = 18.0
+    samples: list[ThermalSample] = []
+    for index in range(24 * 12 + 1):
+        at = start + index * step
+        heating_on = (index // 24) % 2 == 0
+        outdoor = 5.0 + 2.0 * math.sin(index * math.pi / 144)
+        noise = 0.25 if index % 2 == 0 else -0.25
+        samples.append(
+            ThermalSample(at, round(indoor + noise, 1), outdoor, heating_on)
+        )
+        next_outdoor = 5.0 + 2.0 * math.sin((index + 1) * math.pi / 144)
+        equilibrium = (outdoor + next_outdoor) / 2
+        if heating_on:
+            equilibrium += 2.0 / 0.08
+        indoor = equilibrium + (indoor - equilibrium) * math.exp(
+            -0.08 * step.total_seconds() / 3600
+        )
     return samples
 
 

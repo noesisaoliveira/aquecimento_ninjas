@@ -149,7 +149,7 @@ Configura em **Definições → Dispositivos e serviços → Aquecimento Ninjas 
 4. Mantém selecionado um helper Schedule semanal com blocos futuros. O ThermoSync lê esses blocos mesmo com o controlo **Schedule** desligado; esse controlo separado pode ativar automações que alteram o modo ou ligam/desligam o aquecimento.
 5. Confirma que o Recorder conserva histórico das temperaturas das divisões e do exterior, estado da caldeira e sensores de janela. Abre o painel ThermoSync na barra lateral. Atualiza a cada 30 minutos e 30 segundos após alterações relevantes.
 
-O ThermoSync ajusta um modelo independente por divisão com pares consecutivos dos últimos sete dias. Exclui pares com janela aberta, mudança do estado da caldeira ou intervalo superior a 90 minutos. Requer pelo menos 12 pares válidos, dos quais 3 com aquecimento ligado e 3 desligado.
+O ThermoSync ajusta um modelo independente por divisão usando o histórico do Recorder dos últimos sete dias. Primeiro agrega as observações em intervalos de cinco minutos, usando medianas para reduzir ruído de quantização; descarta intervalos que incluem uma mudança do estado da caldeira. Depois exclui pares com janela aberta ou intervalo superior a 90 minutos. Requer pelo menos 12 pares válidos, dos quais 3 com aquecimento ligado e 3 desligado. Modelos com confiança inferior a 5% são recusados.
 
 Para cada par, `xᵢ = média(Texterior − Tinterior)`, `yᵢ = ΔTinterior/Δt` e `Hᵢ = 1` com aquecimento ligado ou `0` desligado. Por mínimos quadrados, ajusta:
 
@@ -159,7 +159,7 @@ $$yᵢ = αHᵢ + βxᵢ = αHᵢ + β(Texterior − Tinterior)$$
 
 $$T_{eq} = T_{exterior} + αH/β, \qquad T_{interior}(t+Δt)=T_{eq}+[T_{interior}(t)-T_{eq}]e^{-βΔt}$$
 
-Uma busca binária em passos de cinco minutos procura o início mais tardio que ainda atinge o objetivo, acrescido de uma margem entre 0,2 °C e 1,0 °C baseada no erro RMSE. O erro é `RMSE = sqrt(Σ(yᵢ − ŷᵢ)²/N)`. Com `Sxx = Σxᵢ²`, `Sxu = ΣxᵢHᵢ`, `Suu = ΣHᵢ²` e `D = Sxx·Suu − Sxu²`, calcula-se `conditioning = min(1, D/(Sxx·Suu))` e `coverage = min(1, N_on/8, N_off/8)`. A confiança é `coverage × sqrt(conditioning) × exp(−RMSE/0.5)`: um indicador de qualidade, não uma probabilidade. Se faltar histórico, um bloco futuro ou cobertura da previsão, não há recomendação. O painel mostra a projeção e pode enviar no máximo uma notificação por período, guardando a deduplicação após reinícios. As estimativas não controlam o aquecimento nem medem ou garantem poupanças de gás.
+Uma busca binária em passos de cinco minutos procura o início mais tardio que atinge o objetivo configurado, sem margem adicional. Se a projeção sem aquecimento para o início do bloco de conforto atingir ou exceder o objetivo, o relatório aconselha a não ligar o aquecimento nesse período. O erro é `RMSE = sqrt(Σ(yᵢ − ŷᵢ)²/N)`. Com `Sxx = Σxᵢ²`, `Sxu = ΣxᵢHᵢ`, `Suu = ΣHᵢ²` e `D = Sxx·Suu − Sxu²`, calcula-se `conditioning = min(1, D/(Sxx·Suu))` e `coverage = min(1, N_on/8, N_off/8)`. A confiança é `coverage × sqrt(conditioning) × exp(−RMSE/0.5)`: um indicador de qualidade, não uma probabilidade. Se faltar histórico, um bloco futuro ou cobertura da previsão, não há recomendação. O painel mostra a projeção e pode enviar no máximo uma notificação por período, guardando a deduplicação após reinícios. As estimativas não controlam o aquecimento nem medem ou garantem poupanças de gás.
 
 As horas são estimativas e não controlam o interruptor geral. Sem contador de gás, a integração não mede nem garante poupança; fatores como sol, vento e ocupação também podem alterar o resultado.
 

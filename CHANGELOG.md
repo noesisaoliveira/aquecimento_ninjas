@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.9 – 2026-12-04
+
+- Resample Recorder history into five-minute medians to prevent quantized, high-frequency updates from inflating thermal rates.
+- Reject ThermoSync fits below 5% confidence so unstable models cannot produce heating recommendations.
+
 ## 2.1.8 – 2026-12-04
 
 - Report when the no-heating projection already meets the next comfort target, and show its projected temperature at the scheduled time.

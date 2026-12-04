@@ -6,6 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from math import exp, isfinite, sqrt
+from statistics import median
+
+_FIT_INTERVAL = timedelta(minutes=5)
+_MIN_FIT_CONFIDENCE = 0.05
 
 
 def parse_forecast_datetime(value: object) -> datetime | None:
@@ -87,9 +91,8 @@ def fit_thermal_model(
     maximum_gap: timedelta = timedelta(hours=1, minutes=30),
 ) -> ThermalModel | None:
     """Fit dT/dt = heat_gain * heating + heat_loss * (Tout - Tin)."""
-    try:
-        ordered = sorted(samples, key=lambda sample: sample.at)
-    except TypeError:
+    ordered = _resample_samples(samples)
+    if ordered is None:
         return None
 
     rows: list[tuple[float, float, float]] = []
@@ -156,6 +159,8 @@ def fit_thermal_model(
     conditioning = min(1.0, determinant / scale)
     coverage = min(1.0, heating_count / 8, cooling_count / 8)
     confidence = coverage * sqrt(conditioning) * exp(-rmse / 0.5)
+    if confidence < _MIN_FIT_CONFIDENCE:
+        return None
 
     return ThermalModel(
         heat_gain_c_per_hour=heat_gain,
@@ -166,6 +171,49 @@ def fit_thermal_model(
         cooling_sample_count=cooling_count,
         confidence=max(0.0, min(1.0, confidence)),
     )
+
+
+def _resample_samples(
+    samples: Sequence[ThermalSample],
+) -> list[ThermalSample] | None:
+    try:
+        ordered = sorted(samples, key=lambda sample: sample.at)
+    except TypeError:
+        return None
+    if not ordered:
+        return []
+
+    origin = ordered[0].at
+    buckets: dict[int, list[ThermalSample]] = {}
+    for sample in ordered:
+        try:
+            elapsed = (sample.at - origin).total_seconds()
+        except TypeError:
+            return None
+        bucket_index = int(elapsed // _FIT_INTERVAL.total_seconds())
+        buckets.setdefault(bucket_index, []).append(sample)
+
+    resampled: list[ThermalSample] = []
+    for bucket in buckets.values():
+        if len({sample.heating_on for sample in bucket}) != 1:
+            continue
+        valid = [
+            sample
+            for sample in bucket
+            if isfinite(sample.indoor_c) and isfinite(sample.outdoor_c)
+        ]
+        if not valid:
+            continue
+        middle = valid[len(valid) // 2]
+        resampled.append(
+            ThermalSample(
+                at=middle.at,
+                indoor_c=median(sample.indoor_c for sample in valid),
+                outdoor_c=median(sample.outdoor_c for sample in valid),
+                heating_on=middle.heating_on,
+            )
+        )
+    return resampled
 
 
 def predict_temperature(

@@ -149,7 +149,7 @@ Configure it under **Settings → Devices & services → Aquecimento Ninjas → 
 4. Keep a weekly Schedule helper with future blocks selected. ThermoSync reads those blocks even when the **Schedule** control is off; that separate control can enable automations that change the mode or turn heating on/off.
 5. Ensure Recorder retains room and outdoor temperatures, boiler state and window-sensor history. Open ThermoSync from the sidebar. It refreshes every 30 minutes and 30 seconds after relevant state changes.
 
-ThermoSync fits one independent model per room from consecutive observations in the last seven days. It excludes pairs with an open window, a boiler-state transition or a gap longer than 90 minutes. It requires at least 12 valid pairs, including at least 3 with heating on and 3 with heating off.
+ThermoSync fits one independent model per room from the last seven days of Recorder history. It first aggregates observations into five-minute intervals using medians to reduce sensor quantization noise, discarding intervals that contain a boiler-state transition. It then excludes pairs with an open window or a gap longer than 90 minutes. It requires at least 12 valid pairs, including at least 3 with heating on and 3 with heating off; models below 5% confidence are rejected.
 
 For each pair, `xᵢ = average(Tout − Tin)`, `yᵢ = ΔTin/Δt`, and `Hᵢ = 1` when heating is on or `0` when off. Ordinary least squares fits:
 
