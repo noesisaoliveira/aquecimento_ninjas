@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from math import exp, isfinite, sqrt
 
 
@@ -16,6 +16,18 @@ def parse_forecast_datetime(value: object) -> datetime | None:
         return None
     try:
         return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def parse_schedule_time(value: object) -> time | None:
+    """Accept native time objects and ISO strings from Schedule helpers."""
+    if isinstance(value, time):
+        return value
+    if not isinstance(value, str):
+        return None
+    try:
+        return time.fromisoformat(value)
     except ValueError:
         return None
 

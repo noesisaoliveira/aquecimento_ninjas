@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.5 – 2026-12-04
+
+- Parse native time values returned by Schedule helpers so ThermoSync can find upcoming comfort periods.
+
 ## 2.1.4 – 2026-12-04
 
 - Expose ThermoSync Schedule response shape, parsed period count and forecast point count for diagnostics.

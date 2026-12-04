@@ -26,6 +26,7 @@ fit_thermal_model = model_module.fit_thermal_model
 latest_start_time = model_module.latest_start_time
 predict_temperature = model_module.predict_temperature
 parse_forecast_datetime = model_module.parse_forecast_datetime
+parse_schedule_time = model_module.parse_schedule_time
 schedule_response_diagnostics = model_module.schedule_response_diagnostics
 
 
@@ -46,6 +47,19 @@ class ThermalModelTests(unittest.TestCase):
     def test_forecast_datetime_rejects_invalid_values(self) -> None:
         self.assertIsNone(parse_forecast_datetime("not-a-datetime"))
         self.assertIsNone(parse_forecast_datetime(None))
+
+    def test_schedule_time_accepts_native_time(self) -> None:
+        schedule_time = datetime.min.time().replace(hour=18, minute=30)
+
+        self.assertIs(parse_schedule_time(schedule_time), schedule_time)
+
+    def test_schedule_time_accepts_iso_string(self) -> None:
+        expected = datetime.min.time().replace(hour=18, minute=30)
+        self.assertEqual(parse_schedule_time("18:30:00"), expected)
+
+    def test_schedule_time_rejects_invalid_values(self) -> None:
+        self.assertIsNone(parse_schedule_time("not-a-time"))
+        self.assertIsNone(parse_schedule_time(None))
 
     def test_schedule_response_diagnostics_reports_shape_only(self) -> None:
         response = {

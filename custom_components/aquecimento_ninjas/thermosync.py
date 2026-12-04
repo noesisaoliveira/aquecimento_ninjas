@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 from functools import partial
 import logging
 from typing import Any
@@ -36,6 +36,7 @@ from .thermosync_model import (
     fit_thermal_model,
     latest_start_time,
     parse_forecast_datetime,
+    parse_schedule_time,
     predict_temperature,
     schedule_response_diagnostics,
 )
@@ -444,7 +445,9 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             day = local_now.date() + timedelta(days=day_offset)
             for block in week.get(day.strftime("%A").lower(), []):
                 try:
-                    start_time = time.fromisoformat(block["from"])
+                    start_time = parse_schedule_time(block["from"])
+                    if start_time is None:
+                        continue
                     comfort_at = datetime.combine(day, start_time, tzinfo=local_now.tzinfo)
                 except (KeyError, TypeError, ValueError):
                     continue
