@@ -215,9 +215,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             recommendations = []
             if model is not None and current is not None and target is not None:
                 for comfort_at in periods:
-                    calculation_target = target + max(
-                        0.2, min(1.0, model.rmse_c_per_hour * 2)
-                    )
+                    calculation_target = target
                     recommended_at = latest_start_time(
                         model,
                         indoor_c=current,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.7 – 2026-12-04
+
+- Calculate ThermoSync start times against the configured comfort target without an added uncertainty margin.
+- Update the report and manuals to explain the projection assumptions.
+
 ## 2.1.6 – 2026-12-04
 
 - Add a detailed ThermoSync analysis report with the scheduled comfort period, recommended start, data sources, per-room model metrics and projected comfort temperature.

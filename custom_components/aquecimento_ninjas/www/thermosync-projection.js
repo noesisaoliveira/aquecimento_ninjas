@@ -150,8 +150,8 @@ class ThermoSyncProjectionCard extends HTMLElement {
       comfort: "Próximo conforto",
       start: "Início recomendado",
       reference: "Divisão de referência",
-      projected: "Temperatura projetada",
-      conclusion: "Para o próximo período de conforto de {comfort}, os dados da divisão {room} indicam iniciar o aquecimento às {start}. O objetivo configurado é {target}; o limiar usado no cálculo é {calculationTarget}{projected}.",
+      projected: "Temperatura projetada no conforto",
+      conclusion: "Para o próximo período de conforto de {comfort}, os dados da divisão {room} indicam iniciar o aquecimento às {start}. O objetivo configurado é {target}; {projected}.",
       noRecommendation: "A análise foi executada, mas ainda não existe uma recomendação calculável para o próximo período.",
       sources: "Dados considerados",
       history: "Histórico interior/exterior e aquecimento",
@@ -162,7 +162,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
       boiler: "Estado do aquecimento",
       rooms: "Ajuste do modelo por divisão",
       method: "Método",
-      methodText: "O modelo térmico é ajustado com amostras sincronizadas de temperatura interior e exterior, estado do aquecimento e janelas fechadas. A projeção combina o modelo com a previsão horária e procura o último início possível em passos de 5 minutos que atinja o limiar de cálculo.",
+      methodText: "O modelo térmico é ajustado com amostras sincronizadas de temperatura interior e exterior, estado do aquecimento e janelas fechadas. A projeção combina o modelo com a previsão horária e procura o início mais tardio, em passos de 5 minutos, que prevê atingir o objetivo configurado no horário de conforto.",
       days: "dias",
       points: "pontos",
       until: "até",
@@ -187,8 +187,8 @@ class ThermoSyncProjectionCard extends HTMLElement {
       comfort: "Next comfort period",
       start: "Recommended start",
       reference: "Reference room",
-      projected: "Projected temperature",
-      conclusion: "For the next comfort period at {comfort}, the data for {room} indicate starting heating at {start}. The configured target is {target}; the calculation threshold is {calculationTarget}{projected}.",
+      projected: "Projected temperature at comfort",
+      conclusion: "For the next comfort period at {comfort}, the data for {room} indicate starting heating at {start}. The configured target is {target}; {projected}.",
       noRecommendation: "The analysis ran, but a start recommendation cannot yet be calculated for the next period.",
       sources: "Data considered",
       history: "Indoor/outdoor and heating history",
@@ -199,7 +199,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
       boiler: "Heating state",
       rooms: "Model fit by room",
       method: "Method",
-      methodText: "The thermal model is fitted from synchronized indoor and outdoor temperature, heating-state, and closed-window observations. The projection combines the fitted model with the hourly forecast and finds the latest possible start in 5-minute steps that reaches the calculation threshold.",
+      methodText: "The thermal model is fitted from synchronized indoor and outdoor temperature, heating-state, and closed-window observations. The projection combines the fitted model with the hourly forecast and finds the latest start in 5-minute steps that is projected to reach the configured target by the scheduled comfort time.",
       days: "days",
       points: "points",
       until: "through",
@@ -240,18 +240,16 @@ class ThermoSyncProjectionCard extends HTMLElement {
       : "—";
     const roomName = report.room_name || attributes.room || "—";
     const target = report.target_c ?? attributes.target_c;
-    const calculationTarget = report.calculation_target_c ?? attributes.calculation_target_c;
     const predicted = report.predicted_at_comfort_c ?? attributes.predicted_at_comfort_c;
     const projectedText = predicted === null || predicted === undefined
-      ? ""
-      : ` ${t.projected}: ${temp(predicted)}.`;
+      ? t.projected + ": —"
+      : `${t.projected}: ${temp(predicted)}`;
     const conclusion = ready
       ? t.conclusion
         .replace("{comfort}", safe(scheduleDate))
         .replace("{room}", safe(roomName))
         .replace("{start}", safe(formatTime(startAt)))
         .replace("{target}", safe(temp(target)))
-        .replace("{calculationTarget}", safe(temp(calculationTarget)))
         .replace("{projected}", safe(projectedText))
       : t.noRecommendation;
     const rooms = Array.isArray(report.rooms) ? report.rooms : [];

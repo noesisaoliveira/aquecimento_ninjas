@@ -339,12 +339,12 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>Hourly outdoor forecast values are linearly interpolated. The model advances in five-minute steps. For each step, the outdoor temperature is treated as constant and the room approaches the model's equilibrium:</p>
   <p><code>Teq = Tout + α H / β</code></p>
   <p><code>Tin(t + Δt) = Teq + [Tin(t) − Teq] exp(−β Δt)</code></p>
-  <p><code>H</code> is zero before the proposed start and one from the start onward. ThermoSync searches the five-minute grid by binary search for the latest start that still reaches the comfort target. It adds a small uncertainty margin to the target: <code>clamp(2 × RMSE, 0.2 °C, 1.0 °C)</code>. If no candidate reaches the target, or the forecast does not cover the whole interval, no start time is returned.</p>
+  <p><code>H</code> is zero before the proposed start and one from that point until the scheduled comfort time. ThermoSync searches the five-minute grid by binary search for the latest start whose projected temperature at the scheduled time reaches the configured target, without adding a setpoint margin. The projection does not simulate the thermostat switching off at the target; it is an advisory estimate based on the model and forecast. If no candidate reaches the target, or the forecast does not cover the whole interval, no start time is returned.</p>
   <h2>Confidence and limits</h2>
   <p>The fit error is <code>RMSE = sqrt(Σ(yᵢ − ŷᵢ)² / N)</code>. Its confidence score combines heating/cooling coverage, fit conditioning and error:</p>
   <p><code>coverage = min(1, Nheat / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>conditioning = min(1, D / (Sxx Suu))</code>.</p>
   <p>Here <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> and <code>Suu = ΣHᵢ²</code>. The resulting score is <code>confidence = coverage × sqrt(conditioning) × exp(−RMSE / 0.5)</code>.</p>
-  <p>This bounded score is not a probability or a guarantee. A usable forecast, a future Schedule block, current room readings, sufficient heating and cooling samples and a valid model are all needed. The dashboard shows history, target, forecast, projection, confidence and coverage when available. It can send at most one optional notification per comfort period; sent periods are remembered across restarts. It does not measure or guarantee gas savings.</p>
+  <p>This bounded score is not a probability or a guarantee. A usable forecast, a future Schedule block, current room readings, sufficient heating and cooling samples and a valid model are all needed. When available, the report shows the comfort period, recommended start, projected temperature, data sources and coverage, and per-room model metrics. It can send at most one optional notification per comfort period; sent periods are remembered across restarts. It does not control heating or measure or guarantee gas savings.</p>
 </section>
 
 <section class="newpage">
