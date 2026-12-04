@@ -27,6 +27,7 @@ Up to **5 radiator valves (TRVs)**, a setup wizard, and an automatically created
 - **Diagnostics** – "room not heating", "sensor problem", failed command count and diagnostics download. In the Maintenance panel, per room: the requested target and why, the sensor reading, the thermostat state, the last command sent and the last report from each valve.
 - **Notifications** – open windows, low batteries, sensor problems and rooms not heating.
 - **Statistics** – average, minimum, maximum, spread between rooms, boiler hours/cycles today.
+- **ThermoSync** – a separate dashboard that estimates the lead time to reach Comfort using seven days of Recorder history, the weekly schedule and hourly weather forecasts. It shows history, projection, confidence and coverage, and can send a mobile notification. Advisory only; it never turns the boiler on.
 - **Dashboard** – *Heating*, *Schedule*, *Maintenance* and *Charts* (Enhanced), or *Heating*, *Schedule* and *Charts* (Standard).
 - **Aquecimento dashboard** – the main dashboard now uses the integrated neumorphic navigation and current controls and views.
 - Portuguese and English.
@@ -114,6 +115,7 @@ Then: *Developer tools → Check configuration* → **restart** → in *Settings
 | 6. Windows | Enable/disable pausing and adjust debounce, temperature drop and pause duration |
 | 7. Schedule | Choose whether active blocks mean Comfort/Eco or turn heating on/off |
 | 8. Dashboard | Create dashboard, its title and style (Automatic / Enhanced / Standard) |
+| 9. ThermoSync | Optional: enable recommendations and select forecast, rooms, outdoor sensor and mobile service |
 
 Change anything later in **Settings → Devices & services → Aquecimento Ninjas → Configure**.
 
@@ -136,6 +138,14 @@ In the dashboard's **Schedule** view, an administrator can create a Schedule hel
 Schedules made with the legacy Scheduler integration are not converted or deleted automatically. Recreate them in the weekly editor; the old schedules remain until removed using the option below.
 
 To delete all schedules created by the Scheduler integration, go to **Settings → Devices & services → Aquecimento Ninjas → Configure → Delete all Scheduler schedules**. The integration shows how many it found and asks for confirmation before permanently removing them.
+
+### ThermoSync
+
+Enable it under **Settings → Devices & services → Aquecimento Ninjas → Configure → ThermoSync**. Select a weather entity with hourly forecasts, the rooms to include and, optionally, an outdoor temperature sensor and a `notify.mobile_app_*` service. The weekly schedule reuses the Schedule helper selected in the integration editor; active blocks are treated as comfort periods.
+
+ThermoSync fits one thermal model per room from Recorder states saved during the last seven days, excluding periods when windows are open. Its independent dashboard shows historical temperatures, a projection to the next comfort period and the room that determines the lead time. It sends at most one notification per period, with deduplication preserved across restarts. It needs enough heating and cooling history and a forecast covering the period; otherwise it reports why no time is available.
+
+Times are estimates and do not control the master heating switch. Without a gas meter, the integration cannot measure or guarantee gas savings; sun, wind and occupancy can also change the result.
 
 **Maximum heating runtime:** in **Automation behavior**, set *Maximum heating runtime* (default `0`, disabled). For example, `2` turns off the master heating switch after two continuous hours. With *Notify 10 minutes before automatic shutdown* enabled and a notification service configured, you receive a warning before shutdown. The limit and warning state survive Home Assistant restarts.
 
@@ -166,6 +176,7 @@ climate:
 | `sensor.*_reference_temperature` | Average of the selected rooms → boiler |
 | `sensor.*_average/minimum/maximum_temperature`, `sensor.*_warmest_to_coldest_room` | House statistics |
 | `sensor.*_boiler_on_today`, `…_boiler_cycles_today`, `…_boiler_average_cycle` | Boiler statistics |
+| `sensor.*_thermosync_next_start` | Next estimated start, confidence, coverage and projection |
 | `climate.*_boiler` | Only when the integration creates the boiler thermostat |
 | `switch.*_boost`, `sensor.*_boost_ends` | Boost on/off and when it ends |
 | `binary_sensor.*_<room>_window_open` | Room paused by an open window (reason: contact or temperature) |

@@ -110,7 +110,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.0.24</div>
+    <div class="cover-stamp">User Manual · Integration 2.1.0</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -240,8 +240,8 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Automation behavior</td><td>Comfort/Eco apply, thermostat-to-target sync, presence, away target, master switch enforcement, re-apply interval, verification delay/retries, slow-sensor handling, daily battery check time and maximum runtime.</td></tr>
     <tr><td>Window behavior</td><td>Window pause enablement, contact debounce, temperature-drop threshold and period, and minimum/maximum pause.</td></tr>
     <tr><td>Schedule</td><td>Choose whether active schedule blocks switch Comfort/Eco mode or turn heating on/off; remove legacy Scheduler schedules when needed.</td></tr>
+    <tr><td>ThermoSync</td><td>Enable advisory recommendations and select a weather forecast, rooms, optional outdoor sensor and mobile notification service.</td></tr>
     <tr><td>Dashboard</td><td>Language, create/remove dashboard, title and style. Recreate applies changed language and replaces manual dashboard edits.</td></tr>
-    <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Aquecimento Heating header beside master heating. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
   </tbody></table>
 </section>
 
@@ -260,6 +260,8 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h2>Charts</h2>
   <p>Read-only summaries and history include current room temperatures, house average/minimum/maximum and spread, boiler reference, last sensor readings, room targets and temperature history. Depending on available cards and history, views can also include humidity, weekly averages, boiler on-time/cycles, battery trends and window history.</p>
   <figure class="shot"><img src="assets/beta-charts.png" alt="Beta Labs summary and room temperature charts"><figcaption>Figure 6 - Charts summary and current room temperatures; histories populate as Home Assistant records data.</figcaption></figure>
+  <h2>ThermoSync</h2>
+  <p>When enabled in integration options, ThermoSync creates a separate dashboard that analyzes up to seven days of Recorder history per room and hourly weather forecasts. It shows historical data, a projected room temperature up to the next Comfort period in the weekly Schedule, and the room that determines the recommended lead time. Select a weather forecast and rooms; an outdoor sensor and <code>notify.mobile_app_*</code> service are optional. Estimates depend on data coverage and quality and never turn heating on or off. If history or forecast coverage is insufficient, no start time is suggested.</p>
   <table><thead><tr><th>Dashboard style</th><th>Views</th><th>Dependencies</th></tr></thead><tbody>
     <tr><td>Automatic</td><td>Enhanced when Mushroom is installed; otherwise Standard.</td><td>Detected automatically.</td></tr>
     <tr><td>Enhanced</td><td>Heating, Schedule, Maintenance and Charts.</td><td>Mushroom; ApexCharts and mini-graph-card improve chart options.</td></tr>
@@ -289,7 +291,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   </tbody></table></div>
   <p>Blocks can be added, moved and resized in the editor; they cannot overlap or cross midnight. YAML Schedule helpers are read-only in the editor. The weekly editor requires Home Assistant 2026.5 or newer. Existing Scheduler integration schedules are not converted automatically; the integration offers a separate confirmed action to delete them.</p>
   <h2 id="s-6-5"><span class="hn">6.5</span>Boiler and reference temperature</h2>
-  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Aquecimento Heating header beside master heating. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
+  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. Rooms with failed sensors are excluded. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Aquecimento Heating header beside master heating. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
   <table><thead><tr><th>Boiler option</th><th>Purpose</th></tr></thead><tbody>
     <tr><td>Boiler switch</td><td>Relay used by an integration-created boiler climate; optional with an existing climate entity.</td></tr>
     <tr><td>Cold / hot tolerance</td><td>For an integration-created boiler thermostat, define how far the reference can fall below or rise above the target before switching.</td></tr>
@@ -325,7 +327,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Switch</td><td><b>Heating on</b>, <b>Multizone</b>, <b>Away mode</b>, <b>Boost</b>, <b>Window detection by temperature drop</b>; per room: <b>{room} use for boiler</b> and <b>{room} boost</b>.</td></tr>
     <tr><td>Select</td><td><b>Mode</b>: Eco, Comfort or Manual.</td></tr>
     <tr><td>Number</td><td><b>Away temperature</b>, <b>Boost duration</b>, <b>Boost temperature</b>; per room: <b>{room} comfort</b> and <b>{room} eco</b>.</td></tr>
-    <tr><td>Sensor</td><td><b>Reference temperature</b>, per-room target and optional humidity, house average/minimum/maximum/spread, boiler on-time/cycles/average cycle, boost end time and per-room last command.</td></tr>
+    <tr><td>Sensor</td><td><b>Reference temperature</b>, per-room target and optional humidity, house average/minimum/maximum/spread, boiler on-time/cycles/average cycle, boost end time, per-room last command and the ThermoSync recommended start when enabled.</td></tr>
     <tr><td>Binary sensor</td><td>Per room: <b>{room} window open</b>, <b>{room} sensor problem</b> and <b>{room} not heating</b>.</td></tr>
     <tr><td>Alarm control panel</td><td><b>Emergency - turn boiler on</b>; available when an emergency PIN is configured.</td></tr>
     <tr><td>Climate</td><td><b>Boiler</b>, only when the integration creates its own boiler thermostat.</td></tr>
@@ -370,7 +372,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.0.24</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.0</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

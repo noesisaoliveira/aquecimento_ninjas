@@ -16,12 +16,14 @@ from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfTemperature, U
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import AquecimentoConfigEntry
 from .controller import HeatingController, Room
 from .entity import AquecimentoEntity
+from .thermosync import ThermoSyncCoordinator
 
 
 async def async_setup_entry(
@@ -70,6 +72,8 @@ async def async_setup_entry(
             *[LastCommandSensor(c, room) for room in c.rooms],
         ]
     )
+    if coordinator := getattr(c, "thermosync_coordinator", None):
+        async_add_entities([ThermoSyncNextStartSensor(c, coordinator)])
 
 
 def _room_has_humidity_source(controller: HeatingController, room: Room) -> bool:
@@ -389,3 +393,64 @@ class BoostEndSensor(AquecimentoEntity, SensorEntity):
                 self.hass, self.controller.signal_boost, self.async_write_ha_state
             )
         )
+
+
+class ThermoSyncNextStartSensor(
+    CoordinatorEntity, AquecimentoEntity, SensorEntity
+):
+    """Latest recommended start for the next configured comfort period."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:clock-check-outline"
+
+    def __init__(
+        self, controller: HeatingController, coordinator: ThermoSyncCoordinator
+    ) -> None:
+        CoordinatorEntity.__init__(self, coordinator)
+        AquecimentoEntity.__init__(self, controller, "thermosync_next_start")
+        self._coordinator = coordinator
+
+    @property
+    def native_value(self) -> Any:
+        recommendation = (self._coordinator.data or {}).get("next")
+        return recommendation.get("start_at") if recommendation else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self._coordinator.data or {}
+        recommendation = data.get("next")
+        if recommendation is None:
+            results = data.get("rooms", {})
+            return {
+                "status": data.get("status", "not_configured"),
+                "reason": data.get("reason"),
+                "rooms_with_model": sum(
+                    result.get("model") is not None for result in results.values()
+                ),
+                "selected_rooms": len(results),
+                "sample_counts": {
+                    result["name"]: result.get("sample_count", 0)
+                    for result in results.values()
+                },
+            }
+        results = data.get("rooms", {})
+        models = [result["model"] for result in results.values() if result.get("model")]
+        confidence = min((model.confidence for model in models), default=0.0)
+        return {
+            "status": data.get("status"),
+            "comfort_at": recommendation["comfort_at"],
+            "room": recommendation["room_name"],
+            "target_c": recommendation["target_c"],
+            "start_at": recommendation["start_at"],
+            "lead_minutes": round(
+                (recommendation["comfort_at"] - recommendation["start_at"]).total_seconds()
+                / 60
+            ),
+            "confidence": round(confidence, 2),
+            "weather_entity": data.get("weather_entity"),
+            "projection": recommendation.get("projection", []),
+            "sample_counts": {
+                result["name"]: result.get("sample_count", 0)
+                for result in results.values()
+            },
+        }

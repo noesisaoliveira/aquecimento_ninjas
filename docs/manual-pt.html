@@ -104,7 +104,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.0.24</div>
+    <div class="cover-stamp">Manual · Integração 2.1.0</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -229,6 +229,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Comportamento das automações</td><td>Aplicação de Conforto/Eco, sincronização de temperaturas, presença, objetivo de ausência, interruptor geral, reaplicação, verificação e tentativas, sensores lentos, hora da verificação diária e duração máxima.</td></tr>
     <tr><td>Comportamento das janelas</td><td>Pausa, debounce do contacto, deteção de descida de temperatura e duração mínima/máxima da pausa.</td></tr>
     <tr><td>Horário</td><td>Escolhe se os blocos ativos mudam entre Conforto/Eco ou ligam/desligam o aquecimento; permite remover horários antigos do Scheduler.</td></tr>
+    <tr><td>ThermoSync</td><td>Ativa recomendações consultivas, seleciona previsão meteorológica, divisões, sensor exterior opcional e serviço móvel para notificações.</td></tr>
     <tr><td>Painel</td><td>Idioma, criação/remoção, título e estilo. Recriar aplica o idioma e substitui alterações manuais.</td></tr>
   </tbody></table>
 </section>
@@ -248,6 +249,8 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h2>Gráficos</h2>
   <p>Os resumos e históricos incluem temperaturas atuais, média/mínimo/máximo e dispersão da casa, referência da caldeira, últimas leituras, objetivos e evolução da temperatura. Conforme os cartões e o histórico disponíveis, podem também incluir humidade, médias semanais, tempo/ciclos da caldeira, baterias e janelas.</p>
   <figure class="shot"><img src="assets/beta-charts.png" alt="Resumo e gráficos de temperatura do Beta Labs"><figcaption>Figura 6 - Resumo e temperaturas atuais; os históricos são preenchidos à medida que o Home Assistant regista dados.</figcaption></figure>
+  <h2>ThermoSync</h2>
+  <p>Quando ativado nas opções, cria um painel independente que analisa até sete dias de histórico do Recorder por divisão e a previsão meteorológica horária. Mostra o histórico, a projeção da temperatura até ao próximo período Conforto do Schedule semanal e a divisão que determina a antecedência recomendada. É necessário selecionar uma previsão horária e divisões; um sensor exterior e o serviço móvel <code>notify.mobile_app_*</code> são opcionais. As estimativas dependem da cobertura e qualidade dos dados e nunca ligam nem desligam o aquecimento. Sem histórico ou previsão suficientes, não é apresentada uma hora recomendada.</p>
   <table><thead><tr><th>Estilo</th><th>Vistas</th><th>Dependências</th></tr></thead><tbody>
     <tr><td>Automático</td><td>Enhanced se o Mushroom estiver instalado; caso contrário, Standard.</td><td>Detetado automaticamente.</td></tr>
     <tr><td>Enhanced</td><td>Aquecimento, Horário, Manutenção e Gráficos.</td><td>Mushroom; ApexCharts e mini-graph-card melhoram as opções de gráficos.</td></tr>
@@ -294,7 +297,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h2 id="s-6-8"><span class="hn">6.8</span>Better Thermostat e controlo direto</h2>
   <p>O Better Thermostat é necessário. Uma divisão com várias válvulas deve normalmente usar um único Better Thermostat configurado com o sensor da divisão e todas as válvulas. Para um teste de controlo direto, selecione a entidade de clima da TRV Zigbee2MQTT e ative o controlo direto. Remova primeiro essa válvula do Better Thermostat para evitar comandos concorrentes; o modo direto conta como uma válvula.</p>
   <p>Quando a válvula o suporta, o Better Thermostat pode usar a calibração <b>Offset Based</b> com <b>External Sensor Offset Only</b> para alinhar a leitura local com o sensor da divisão. Não altere separadamente a calibração enquanto o Better Thermostat controlar esse desvio.</p>
-  <p><b>TRV Danfoss ECO sequence commands:</b> em <b>Configurar &gt; TRV Valves</b>, ative a opção para espaçar por pelo menos 30 segundos os comandos reais enviados pelo Aquecimento Ninjas a grupos de controlo diferentes. Aplica-se a comandos de aquecimento, desligamento, alteração de objetivo, pausa, retoma e novas tentativas. Os comandos necessários à mesma divisão são enviados juntos; a primeira divisão não espera. A opção vem desligada por predefinição. O intervalo coordena os envios da integração, mas não interceta comandos internos ou automações independentes do Better Thermostat.
+  <p><b>TRV Danfoss ECO sequence commands:</b> em <b>Configurar &gt; TRV Valves</b>, ative a opção para espaçar por pelo menos 30 segundos os comandos reais enviados pelo Aquecimento Ninjas a grupos de controlo diferentes. Aplica-se a comandos de aquecimento, desligamento, alteração de objetivo, pausa, retoma e novas tentativas. Os comandos necessários à mesma divisão são enviados juntos; a primeira divisão não espera. A opção vem desligada por predefinição. O intervalo coordena os envios da integração, mas não interceta comandos internos ou automações independentes do Better Thermostat.</p>
   <h2 id="s-6-9"><span class="hn">6.9</span>Fiabilidade, notificações e emergência</h2>
   <div class="table-scroll"><table><thead><tr><th>Funcionalidade</th><th>Comportamento</th><th>Configuração</th></tr></thead><tbody>
     <tr><td>Confirmação de comandos</td><td>Verifica se o termóstato aplicou o comando e volta a tentar se necessário (verificação após 90 segundos e até 3 tentativas, por predefinição). Os objetivos automáticos são reaplicados a cada 30 minutos, por predefinição.</td><td>Atraso de verificação, tentativas e intervalo de reaplicação.</td></tr>
@@ -311,10 +314,10 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h1 id="s-7"><span class="hn">7</span>Referência de entidades</h1>
   <p>A integração cria entidades num dispositivo do Home Assistant. Os IDs dependem do nome da integração, do idioma e dos nomes das divisões. Utilize o seletor de entidades ou a página do dispositivo para encontrar os IDs da sua instalação.</p>
   <table><thead><tr><th>Plataforma</th><th>Designações e finalidade</th></tr></thead><tbody>
-    <tr><td>Interruptor</td><td><b>Aquecimento ligado</b>, <b>Modo Ausente</b>, <b>Boost</b>, <b>Deteção de janela por descida de temperatura</b>; por divisão: <b>{room} usar na caldeira</b> e <b>{room} Boost</b>.</td></tr>
+    <tr><td>Interruptor</td><td><b>Aquecimento ligado</b>, <b>Multizone</b>, <b>Modo Ausente</b>, <b>Boost</b>, <b>Deteção de janela por descida de temperatura</b>; por divisão: <b>{room} usar na caldeira</b> e <b>{room} Boost</b>.</td></tr>
     <tr><td>Seletor</td><td><b>Modo</b>: Eco, Conforto ou Manual.</td></tr>
     <tr><td>Número</td><td><b>Temperatura de ausência</b>, <b>Duração Boost</b>, <b>Temperatura Boost</b>; por divisão: <b>{room} Conforto</b> e <b>{room} Eco</b>.</td></tr>
-    <tr><td>Sensor</td><td><b>Temperatura de referência</b>, objetivo por divisão e humidade opcional, média/mínimo/máximo/dispersão da casa, tempo/ciclos/média de ciclo da caldeira, fim do Boost e último comando por divisão.</td></tr>
+    <tr><td>Sensor</td><td><b>Temperatura de referência</b>, objetivo por divisão e humidade opcional, média/mínimo/máximo/dispersão da casa, tempo/ciclos/média de ciclo da caldeira, fim do Boost, último comando por divisão e início recomendado do ThermoSync quando ativado.</td></tr>
     <tr><td>Sensor binário</td><td>Por divisão: <b>{room} janela aberta</b>, <b>{room} problema no sensor</b> e <b>{room} não aquece</b>.</td></tr>
     <tr><td>Painel de alarme</td><td><b>Emergência - ligar caldeira</b>; disponível quando existe um PIN configurado.</td></tr>
     <tr><td>Clima</td><td><b>Caldeira</b>, apenas quando a integração cria o próprio termóstato.</td></tr>
@@ -359,7 +362,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.0.24</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.0</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

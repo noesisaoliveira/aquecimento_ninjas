@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "aquecimento_ninjas"
-VERSION = "2.0.24"
+VERSION = "2.1.0"
 DOCS_URL = "https://github.com/noesisaoliveira/aquecimento_ninjas"
 
 PLATFORMS: list[Platform] = [
@@ -84,6 +84,11 @@ CONF_SCHEDULER_TYPE = "scheduler_type"
 CONF_SCHEDULE_ENTITY = "schedule_entity"
 CONF_SCHEDULE_ENABLED = "schedule_enabled"
 CONF_SCHEDULE_ACTION = "schedule_action"
+CONF_THERMOSYNC_ENABLED = "thermosync_enabled"
+CONF_THERMOSYNC_WEATHER = "thermosync_weather"
+CONF_THERMOSYNC_OUTDOOR_SENSOR = "thermosync_outdoor_sensor"
+CONF_THERMOSYNC_ROOMS = "thermosync_rooms"
+CONF_THERMOSYNC_NOTIFY = "thermosync_notify"
 
 STYLE_AUTO = "auto"
 STYLE_ENHANCED = "enhanced"
@@ -132,6 +137,8 @@ DASHBOARD_URL = "aquecimento-ninjas"
 DASHBOARD_ID = "aquecimento_ninjas"
 BETA_DASHBOARD_URL = "aquecimento-ninjas-beta"
 BETA_DASHBOARD_ID = "aquecimento_ninjas_beta"
+THERMOSYNC_DASHBOARD_URL = "thermosync"
+THERMOSYNC_DASHBOARD_ID = "thermosync"
 
 APPLY_INTERVAL_MINUTES = 30
 SUPPRESS_SECONDS = 10

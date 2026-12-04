@@ -24,10 +24,16 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_DASHBOARD_STYLE,
     CONF_DASHBOARD_TITLE,
+    CONF_THERMOSYNC_ENABLED,
+    CONF_THERMOSYNC_OUTDOOR_SENSOR,
+    CONF_THERMOSYNC_ROOMS,
+    CONF_THERMOSYNC_WEATHER,
     BETA_DASHBOARD_ID,
     BETA_DASHBOARD_URL,
     DASHBOARD_ID,
     DASHBOARD_URL,
+    THERMOSYNC_DASHBOARD_ID,
+    THERMOSYNC_DASHBOARD_URL,
     DOCS_URL,
     DOMAIN,
     STYLE_AUTO,
@@ -46,6 +52,7 @@ MANUAL_PT_URL = "/aquecimento_ninjas/manual-pt.html"
 MANUAL_ASSETS_URL = "/aquecimento_ninjas/manual-assets"
 CHART_EXPORT_URL_PREFIX = "/aquecimento_ninjas/charts-export"
 CHART_EXPORT_URL = f"{CHART_EXPORT_URL_PREFIX}-v2.0.13.js"
+THERMOSYNC_CARD_URL = "/aquecimento_ninjas/thermosync-projection.js"
 EXCELJS_URL = "/aquecimento_ninjas/exceljs.min.js"
 FFLATE_URL = "/aquecimento_ninjas/fflate.js"
 LEGACY_AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
@@ -496,6 +503,189 @@ async def async_setup_dashboard(
         return False
 
 
+async def async_setup_thermosync_dashboard(hass: HomeAssistant, entry: Any) -> None:
+    """Register an independent, built-in-card dashboard for ThermoSync."""
+    controller: HeatingController = entry.runtime_data
+    if not controller.config.get(CONF_THERMOSYNC_ENABLED, False):
+        return
+
+    title = "ThermoSync"
+    icon = "mdi:chart-timeline-variant"
+    try:
+        await _register_schedule_card(hass)
+        await _register_module_card(
+            hass,
+            THERMOSYNC_CARD_URL,
+            "thermosync-projection.js",
+            f"{DOMAIN}_thermosync_card_static",
+        )
+        dashboards = _lovelace_dashboards(hass)
+        if dashboards is None:
+            _LOGGER.warning("Lovelace is not loaded; ThermoSync dashboard not created")
+            return
+        storage = dashboards.get(THERMOSYNC_DASHBOARD_URL)
+        if storage is None:
+            storage = _storage(
+                hass, title, THERMOSYNC_DASHBOARD_ID, THERMOSYNC_DASHBOARD_URL, icon
+            )
+            dashboards[THERMOSYNC_DASHBOARD_URL] = storage
+        frontend.async_register_built_in_panel(
+            hass,
+            "lovelace",
+            frontend_url_path=THERMOSYNC_DASHBOARD_URL,
+            sidebar_title=title,
+            sidebar_icon=icon,
+            require_admin=False,
+            config={"mode": "storage"},
+            update=True,
+        )
+        try:
+            existing = await storage.async_load(False)
+        except Exception:  # noqa: BLE001 - ConfigNotFound when nothing saved yet
+            existing = None
+        if not existing:
+            await storage.async_save(_build_thermosync_dashboard(hass, controller))
+    except Exception:  # noqa: BLE001 - internal Lovelace API may change
+        _LOGGER.exception("Could not create the ThermoSync dashboard")
+
+
+def _build_thermosync_dashboard(
+    hass: HomeAssistant, controller: HeatingController
+) -> dict[str, Any]:
+    language = controller.lang
+    labels = {
+        "pt": {
+            "period": "Próximo período de conforto",
+            "history": "{room} · histórico dos últimos 7 dias",
+            "room_temp": "Temperatura interior",
+            "comfort_target": "Objetivo Conforto",
+            "outdoor_temp": "Temperatura exterior",
+            "boiler": "Caldeira",
+            "weather": "Previsão horária",
+            "schedule": "Horário semanal",
+            "settings": "Configurar ThermoSync",
+            "notice": "Estimativas consultivas; o ThermoSync não controla o aquecimento nem mede consumo de gás.",
+            "projection": "Projeção até ao próximo período",
+            "start": "Início recomendado",
+            "comfort": "Conforto",
+            "projection_empty": "Projeção indisponível: aguarda dados e previsão suficientes.",
+        },
+        "en": {
+            "period": "Next comfort period",
+            "history": "{room} · last 7 days",
+            "room_temp": "Room temperature",
+            "comfort_target": "Comfort target",
+            "outdoor_temp": "Outdoor temperature",
+            "boiler": "Boiler",
+            "weather": "Hourly forecast",
+            "schedule": "Weekly schedule",
+            "settings": "Configure ThermoSync",
+            "notice": "Advisory estimates only; ThermoSync does not control heating or measure gas use.",
+            "projection": "Projection to the next comfort period",
+            "start": "Recommended start",
+            "comfort": "Comfort",
+            "projection_empty": "Projection unavailable: waiting for sufficient history and forecast.",
+        },
+    }[language]
+    registry = er.async_get(hass)
+    recommendation_entity = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{controller.entry.entry_id}_thermosync_next_start"
+    )
+    selected_rooms = set(controller.config.get(CONF_THERMOSYNC_ROOMS, []))
+    weather_entity = controller.config.get(CONF_THERMOSYNC_WEATHER)
+    outdoor_sensor = controller.config.get(CONF_THERMOSYNC_OUTDOOR_SENSOR)
+    boiler_entity = controller._stats_source()
+    comfort_entities = {
+        room.id: registry.async_get_entity_id(
+            "number", DOMAIN, f"{controller.entry.entry_id}_{room.id}_comfort"
+        )
+        for room in controller.rooms
+        if room.id in selected_rooms
+    }
+    cards: list[dict[str, Any]] = [
+        {"type": "markdown", "content": f"# ThermoSync\n\n{labels['notice']}"},
+    ]
+    if recommendation_entity:
+        cards.append(
+            {
+                "type": "entities",
+                "title": labels["period"],
+                "entities": [recommendation_entity],
+            }
+        )
+        cards.append(
+            {
+                "type": "custom:aquecimento-ninjas-thermosync-projection",
+                "entity": recommendation_entity,
+                "title": labels["projection"],
+                "startLabel": labels["start"],
+                "comfortLabel": labels["comfort"],
+                "emptyMessage": labels["projection_empty"],
+            }
+        )
+    for room in controller.rooms:
+        if room.id not in selected_rooms:
+            continue
+        graph_entities = [
+            {"entity": room.sensor, "name": labels["room_temp"]},
+        ]
+        if comfort_entities.get(room.id):
+            graph_entities.append(
+                {
+                    "entity": comfort_entities[room.id],
+                    "name": labels["comfort_target"],
+                }
+            )
+        if outdoor_sensor:
+            graph_entities.append(
+                {"entity": outdoor_sensor, "name": labels["outdoor_temp"]}
+            )
+        if boiler_entity:
+            graph_entities.append({"entity": boiler_entity, "name": labels["boiler"]})
+        cards.append(
+            {
+                "type": "history-graph",
+                "title": labels["history"].format(room=room.name),
+                "hours_to_show": 168,
+                "entities": graph_entities[:8],
+            }
+        )
+    if weather_entity:
+        cards.append(
+            {
+                "type": "weather-forecast",
+                "title": labels["weather"],
+                "entity": weather_entity,
+                "forecast_type": "hourly",
+            }
+        )
+    cards.extend(
+        [
+            {"type": "custom:aquecimento-ninjas-schedule-card"},
+            {
+                "type": "button",
+                "name": labels["settings"],
+                "icon": "mdi:cog-outline",
+                "tap_action": {
+                    "action": "navigate",
+                    "navigation_path": "/config/integrations/integration/aquecimento_ninjas",
+                },
+            },
+        ]
+    )
+    return {
+        "title": "ThermoSync",
+        "views": [
+            {
+                "title": "ThermoSync",
+                "path": "overview",
+                "icon": "mdi:chart-timeline-variant",
+                "cards": cards,
+            }
+        ],
+    }
+
+
 def _is_generated_aura_dashboard(config: Any) -> bool:
     if not isinstance(config, dict):
         return False
@@ -593,6 +783,18 @@ def async_unload_beta_dashboard(hass: HomeAssistant) -> None:
         _LOGGER.debug("Beta Labs dashboard panel was not registered")
 
 
+@callback
+def async_unload_thermosync_dashboard(hass: HomeAssistant) -> None:
+    """Remove the ThermoSync sidebar panel while retaining its stored config."""
+    try:
+        frontend.async_remove_panel(hass, THERMOSYNC_DASHBOARD_URL, warn_if_unknown=False)
+        dashboards = _lovelace_dashboards(hass)
+        if dashboards is not None:
+            dashboards.pop(THERMOSYNC_DASHBOARD_URL, None)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("ThermoSync dashboard panel was not registered")
+
+
 async def async_remove_dashboard(hass: HomeAssistant) -> None:
     """Delete the stored dashboard config."""
     try:
@@ -611,6 +813,21 @@ async def async_remove_beta_dashboard(hass: HomeAssistant) -> None:
         ).async_delete()
     except Exception:  # noqa: BLE001
         _LOGGER.debug("No Beta Labs dashboard to delete")
+
+
+async def async_remove_thermosync_dashboard(hass: HomeAssistant) -> None:
+    """Delete ThermoSync's stored dashboard config."""
+    try:
+        async_unload_thermosync_dashboard(hass)
+        await _storage(
+            hass,
+            THERMOSYNC_DASHBOARD_ID,
+            THERMOSYNC_DASHBOARD_ID,
+            THERMOSYNC_DASHBOARD_URL,
+            "mdi:chart-timeline-variant",
+        ).async_delete()
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("No ThermoSync dashboard to delete")
 
 
 def _replace_legacy_schedule_cards(value: Any) -> tuple[Any, bool]:

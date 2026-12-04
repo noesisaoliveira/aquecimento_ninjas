@@ -27,6 +27,7 @@ Até **5 válvulas de radiador (TRV)**, assistente de configuração e painel co
 - **Diagnóstico** – "divisão não aquece", "sensor parado", contagem de comandos falhados e descarga de diagnóstico. No painel Manutenção, por divisão: o objetivo pedido e o motivo, a leitura do sensor, o estado do termóstato, o último comando enviado e a última resposta de cada válvula.
 - **Notificações** – janelas abertas, bateria fraca, sensor parado e divisão que não aquece.
 - **Estatísticas** – média, mínima, máxima, diferença entre divisões, horas/ciclos da caldeira hoje.
+- **ThermoSync** – painel separado que estima a antecedência para atingir Conforto usando sete dias do Recorder, o horário semanal e a previsão meteorológica horária. Mostra histórico e projeção, confiança e cobertura; pode enviar um aviso para o telemóvel. É consultivo e nunca liga a caldeira.
 - **Painel** – criado automaticamente: Aquecimento, Horário, Manutenção e Gráficos (estilo Melhorado) ou Aquecimento, Horário e Gráficos (estilo Padrão).
 - **Painel Aquecimento** – navegação e superfícies neumórficas integradas no painel principal, com controlos e vistas atuais.
 - Português e inglês.
@@ -114,6 +115,7 @@ Depois: *Ferramentas de programador → Verificar configuração* → **reinicia
 | 6. Janelas | Ativar/desativar a pausa e ajustar estabilização, queda de temperatura e duração da pausa |
 | 7. Horário | Escolher se os blocos ativos representam Conforto/Eco ou ligam/desligam o aquecimento |
 | 8. Painel | Criar painel, título e estilo (Automático / Melhorado / Padrão) |
+| 9. ThermoSync | Opcional: ativar recomendações, escolher previsão, divisões, sensor exterior e serviço móvel |
 
 Para mudar depois: **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar**.
 
@@ -136,6 +138,14 @@ Na vista **Horário** do painel, um administrador pode criar um helper Schedule,
 Os horários criados pela integração Scheduler antiga não são convertidos nem apagados automaticamente. Recria-os no editor semanal; os antigos permanecem disponíveis até serem removidos pela opção abaixo.
 
 Para apagar em conjunto os horários do Scheduler, vai a **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → Apagar todos os horários Scheduler**. A integração mostra quantos encontrou e pede confirmação antes da remoção permanente.
+
+### ThermoSync
+
+Ativa em **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → ThermoSync**. Escolhe uma entidade meteorológica com previsão horária, as divisões e, opcionalmente, um sensor de temperatura exterior e um serviço `notify.mobile_app_*`. O horário semanal usa o helper Schedule selecionado no editor da integração; os blocos ativos representam os períodos de conforto.
+
+O ThermoSync ajusta um modelo térmico por divisão com os estados guardados no Recorder nos últimos sete dias, excluindo períodos com janelas abertas. O painel independente mostra a temperatura histórica, a projeção até ao próximo período e a divisão que determina a antecedência. A notificação é enviada uma vez por período e a deduplicação sobrevive a reinícios. É necessário haver histórico suficiente de aquecimento e arrefecimento e uma previsão que cubra o período; caso contrário, o painel indica o motivo e não inventa uma hora.
+
+As horas são estimativas e não controlam o interruptor geral. Sem contador de gás, a integração não mede nem garante poupança; fatores como sol, vento e ocupação também podem alterar o resultado.
 
 **Duração máxima do aquecimento:** em **Automações**, define *Duração máxima do aquecimento* (por defeito `0`, desativado). Por exemplo, `2` desliga o interruptor geral após duas horas seguidas ligado. Com *Notificar 10 minutos antes do desligar automático* ativo e um serviço de notificação configurado, recebes um aviso antes de desligar. O limite e o aviso continuam corretos após reiniciar o Home Assistant.
 
@@ -166,6 +176,7 @@ climate:
 | Temperatura de referência (`sensor`) | Média das divisões escolhidas → caldeira |
 | Temperatura média/mínima/máxima, Diferença mais quente ↔ mais fria | Estatísticas da casa |
 | Caldeira ligada hoje, Ciclos da caldeira hoje, Duração média do ciclo | Estatísticas da caldeira |
+| ThermoSync: hora recomendada de início (`sensor`) | Próximo início estimado, confiança, cobertura e projeção |
 | Caldeira (`climate`) | Só quando a integração cria o termóstato da caldeira |
 | Boost (`switch`), Fim do boost (`sensor`) | Boost ligado/desligado e quando termina |
 | `<divisão> janela aberta` (`binary_sensor`) | Divisão em pausa por janela (motivo: sensor ou queda de temperatura) |

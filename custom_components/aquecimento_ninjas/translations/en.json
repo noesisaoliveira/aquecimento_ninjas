@@ -168,7 +168,8 @@
           "boiler": "Boiler",
           "trv_valves": "TRV Valves",
           "rooms": "Rooms",
-          "dashboard": "Dashboard"
+          "dashboard": "Dashboard",
+          "thermosync": "ThermoSync"
         }
       },
       "boiler": {
@@ -341,6 +342,23 @@
           "dashboard_style": "Choose the enhanced Mushroom-based cards or the standard Home Assistant cards. Automatic uses enhanced cards when Mushroom is installed.",
           "regenerate_dashboard": "Rebuild the dashboard now to apply settings such as language or style. Manual dashboard edits will be overwritten."
         }
+      },
+      "thermosync": {
+        "title": "ThermoSync",
+        "description": "Estimate room warm-up times from the last seven days. Recommendations are advisory and do not control the boiler.",
+        "data": {
+          "thermosync_enabled": "Enable ThermoSync recommendations",
+          "thermosync_weather": "Hourly weather forecast",
+          "thermosync_outdoor_sensor": "Outdoor temperature sensor (optional)",
+          "thermosync_rooms": "Rooms to include",
+          "thermosync_notify": "Mobile notification service"
+        },
+        "data_description": {
+          "thermosync_weather": "Select a weather entity that provides hourly forecasts.",
+          "thermosync_outdoor_sensor": "Used for the seven-day outdoor temperature history. If omitted, ThermoSync reads temperature history from the weather entity when available.",
+          "thermosync_rooms": "Choose configured rooms whose comfort targets should be considered.",
+          "thermosync_notify": "Optional. Select a registered notify.mobile_app_* service for daily recommendations."
+        }
       }
     },
     "error": {
@@ -352,6 +370,7 @@
       "not_better_thermostat": "Select a Better Thermostat climate entity.",
       "boiler_is_room": "The boiler thermostat cannot be a Better Thermostat room.",
       "notify_not_found": "Notification service not found.",
+      "mobile_notify_not_found": "Select an existing notify.mobile_app_* service.",
       "invalid_pin": "The PIN must be 4 to 8 digits.",
       "direct_is_better_thermostat": "For direct control, select the Zigbee2MQTT TRV climate, not its Better Thermostat climate."
     },
@@ -433,6 +452,7 @@
       "boiler_cycles": { "name": "Boiler cycles today" },
       "boiler_average_cycle": { "name": "Boiler average cycle" },
       "boost_end": { "name": "Boost ends" },
+      "thermosync_next_start": { "name": "ThermoSync recommended start" },
       "last_command": { "name": "{room} last command" }
     },
     "climate": {

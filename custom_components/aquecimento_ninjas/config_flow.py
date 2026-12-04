@@ -75,6 +75,11 @@ from .const import (
     CONF_ROOMS,
     CONF_SCHEDULE_ACTION,
     CONF_SLOW_SENSORS,
+    CONF_THERMOSYNC_ENABLED,
+    CONF_THERMOSYNC_NOTIFY,
+    CONF_THERMOSYNC_OUTDOOR_SENSOR,
+    CONF_THERMOSYNC_ROOMS,
+    CONF_THERMOSYNC_WEATHER,
     CONF_VERIFY_RETRIES,
     CONF_VERIFY_SECONDS,
     CONF_WINDOW_CONTACT_SECONDS,
@@ -422,6 +427,64 @@ def _dashboard_schema(defaults: dict[str, Any], with_regenerate: bool) -> vol.Sc
     return vol.Schema(schema)
 
 
+def _thermosync_schema(
+    defaults: dict[str, Any],
+    rooms: list[dict[str, Any]],
+    notify_services: list[str],
+) -> vol.Schema:
+    room_options = [
+        {"value": room[CONF_ROOM_ID], "label": room[CONF_ROOM_NAME]}
+        for room in rooms
+        if room.get(CONF_ROOM_ID) and room.get(CONF_ROOM_NAME)
+    ]
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_THERMOSYNC_ENABLED,
+                default=defaults.get(CONF_THERMOSYNC_ENABLED, False),
+            ): bool,
+            vol.Optional(
+                CONF_THERMOSYNC_WEATHER,
+                description=_suggested(defaults, CONF_THERMOSYNC_WEATHER),
+            ): _entity_selector("weather"),
+            vol.Optional(
+                CONF_THERMOSYNC_OUTDOOR_SENSOR,
+                description=_suggested(defaults, CONF_THERMOSYNC_OUTDOOR_SENSOR),
+            ): _entity_selector("sensor"),
+            vol.Required(
+                CONF_THERMOSYNC_ROOMS,
+                default=defaults.get(
+                    CONF_THERMOSYNC_ROOMS, [option["value"] for option in room_options]
+                ),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=room_options,
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_THERMOSYNC_NOTIFY,
+                description=_suggested(defaults, CONF_THERMOSYNC_NOTIFY),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        {"value": "", "label": "None"},
+                        *[
+                            {
+                                "value": f"notify.{service}",
+                                "label": service.removeprefix("mobile_app_"),
+                            }
+                            for service in notify_services
+                        ],
+                    ],
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+        }
+    )
+
+
 def _dashboard_defaults(defaults: dict[str, Any], hass: HomeAssistant) -> dict[str, Any]:
     language = defaults.get(CONF_LANGUAGE)
     if language not in (LANGUAGE_EN, LANGUAGE_PT):
@@ -668,8 +731,41 @@ class AquecimentoNinjasOptionsFlow(OptionsFlow):
             step_id="init",
             menu_options=[
                 "presence", "automation", "windows", "schedule", "delete_schedules",
-                "boiler", "trv_valves", "rooms", "dashboard",
+                "boiler", "trv_valves", "rooms", "dashboard", "thermosync",
             ],
+        )
+
+    async def async_step_thermosync(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            service = (user_input.get(CONF_THERMOSYNC_NOTIFY) or "").strip()
+            if service:
+                name = service.removeprefix("notify.")
+                if not name.startswith("mobile_app_") or not self.hass.services.has_service(
+                    "notify", name
+                ):
+                    errors[CONF_THERMOSYNC_NOTIFY] = "mobile_notify_not_found"
+                else:
+                    user_input[CONF_THERMOSYNC_NOTIFY] = f"notify.{name}"
+            if not errors:
+                user_input.setdefault(CONF_THERMOSYNC_WEATHER, "")
+                user_input.setdefault(CONF_THERMOSYNC_ROOMS, [])
+                user_input.setdefault(CONF_THERMOSYNC_NOTIFY, "")
+                return self._save(user_input)
+        return self.async_show_form(
+            step_id="thermosync",
+            data_schema=_thermosync_schema(
+                user_input or self._config,
+                list(self._config.get(CONF_ROOMS, [])),
+                sorted(
+                    service
+                    for service in self.hass.services.async_services().get("notify", {})
+                    if service.startswith("mobile_app_")
+                ),
+            ),
+            errors=errors,
         )
 
     def _scheduler_entities(self) -> list[str]:

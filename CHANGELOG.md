@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 – 2026-12-04
+
+- Add ThermoSync, an independent advisory dashboard that estimates room warm-up time from seven days of Recorder history and hourly weather forecasts.
+- Show a projected comfort-period temperature curve, historical room/outdoor temperatures, model confidence and data coverage.
+- Add optional mobile notifications at the recommended start time, deduplicated and persisted per comfort period.
+- Keep heating control unchanged; ThermoSync does not measure or guarantee gas savings.
+
 ## 2.0.24 – 2026-12-04
 
 - Update the English and Portuguese manuals with Multizone and Danfoss ECO command sequencing guidance.

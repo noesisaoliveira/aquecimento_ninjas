@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import math
+import importlib.util
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+model_path = (
+    Path(__file__).parents[1]
+    / "custom_components"
+    / "aquecimento_ninjas"
+    / "thermosync_model.py"
+)
+model_spec = importlib.util.spec_from_file_location("thermosync_model", model_path)
+if model_spec is None or model_spec.loader is None:
+    raise RuntimeError("Could not load the ThermoSync model module")
+model_module = importlib.util.module_from_spec(model_spec)
+sys.modules[model_spec.name] = model_module
+model_spec.loader.exec_module(model_module)
+
+ThermalModel = model_module.ThermalModel
+ThermalSample = model_module.ThermalSample
+fit_thermal_model = model_module.fit_thermal_model
+latest_start_time = model_module.latest_start_time
+predict_temperature = model_module.predict_temperature
+
+
+class ThermalModelTests(unittest.TestCase):
+    def test_fit_recovers_heating_and_heat_loss_rates(self) -> None:
+        samples = _synthetic_samples()
+
+        model = fit_thermal_model(samples)
+
+        self.assertIsNotNone(model)
+        assert model is not None
+        self.assertAlmostEqual(model.heat_gain_c_per_hour, 2.0, delta=0.15)
+        self.assertAlmostEqual(model.heat_loss_per_hour, 0.08, delta=0.015)
+        self.assertGreater(model.confidence, 0.5)
+        self.assertEqual(model.heating_sample_count, 72)
+        self.assertEqual(model.cooling_sample_count, 72)
+
+    def test_fit_requires_heating_and_cooling_observations(self) -> None:
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        samples = [
+            ThermalSample(
+                at=start + timedelta(minutes=15 * index),
+                indoor_c=18 + index * 0.1,
+                outdoor_c=5,
+                heating_on=True,
+            )
+            for index in range(20)
+        ]
+
+        self.assertIsNone(fit_thermal_model(samples))
+
+    def test_prediction_interpolates_outdoor_forecast(self) -> None:
+        model = _model()
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        forecast = [
+            (start, 4.0),
+            (start + timedelta(hours=1), 8.0),
+        ]
+
+        projected = predict_temperature(
+            model,
+            indoor_c=18,
+            at=start,
+            heat_start=start,
+            until=start + timedelta(hours=1),
+            outdoor_forecast=forecast,
+        )
+
+        self.assertIsNotNone(projected)
+        assert projected is not None
+        self.assertGreater(projected, 18)
+        self.assertLess(projected, 20)
+
+    def test_latest_start_reaches_target_but_later_start_does_not(self) -> None:
+        model = _model()
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        comfort_at = start + timedelta(hours=8)
+        forecast = [
+            (start, 5.0),
+            (comfort_at, 5.0),
+        ]
+
+        recommendation = latest_start_time(
+            model,
+            indoor_c=16,
+            target_c=19,
+            now=start,
+            comfort_at=comfort_at,
+            outdoor_forecast=forecast,
+        )
+
+        self.assertIsNotNone(recommendation)
+        assert recommendation is not None
+        reached = predict_temperature(
+            model,
+            indoor_c=16,
+            at=start,
+            heat_start=recommendation,
+            until=comfort_at,
+            outdoor_forecast=forecast,
+        )
+        missed = predict_temperature(
+            model,
+            indoor_c=16,
+            at=start,
+            heat_start=recommendation + timedelta(minutes=5),
+            until=comfort_at,
+            outdoor_forecast=forecast,
+        )
+
+        self.assertIsNotNone(reached)
+        self.assertIsNotNone(missed)
+        assert reached is not None and missed is not None
+        self.assertGreaterEqual(reached, 19)
+        self.assertLess(missed, 19)
+
+    def test_prediction_returns_none_when_forecast_does_not_cover_interval(self) -> None:
+        model = _model()
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        projected = predict_temperature(
+            model,
+            indoor_c=18,
+            at=start,
+            heat_start=start,
+            until=start + timedelta(hours=2),
+            outdoor_forecast=[
+                (start, 5.0),
+                (start + timedelta(hours=1), 5.0),
+            ],
+        )
+
+        self.assertIsNone(projected)
+
+
+def _model() -> ThermalModel:
+    return ThermalModel(
+        heat_gain_c_per_hour=2.0,
+        heat_loss_per_hour=0.1,
+        rmse_c_per_hour=0.05,
+        sample_count=100,
+        heating_sample_count=50,
+        cooling_sample_count=50,
+        confidence=0.8,
+    )
+
+
+def _synthetic_samples() -> list[ThermalSample]:
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    step = timedelta(minutes=15)
+    indoor = 18.0
+    samples: list[ThermalSample] = []
+    for index in range(193):
+        at = start + index * step
+        outdoor = 4.0 + 0.03 * index + math.sin(index / 9)
+        heating_on = (index // 4) % 2 == 0
+        samples.append(ThermalSample(at, indoor, outdoor, heating_on))
+        if index < 192:
+            elapsed_hours = step.total_seconds() / 3600
+            previous_outdoor = 4.0 + 0.03 * index + math.sin(index / 9)
+            next_outdoor = 4.0 + 0.03 * (index + 1) + math.sin((index + 1) / 9)
+            average_outdoor = (previous_outdoor + next_outdoor) / 2
+            equilibrium = average_outdoor + (2.0 / 0.08 if heating_on else 0.0)
+            indoor = equilibrium + (indoor - equilibrium) * math.exp(
+                -0.08 * elapsed_hours
+            )
+    return samples
+
+
+if __name__ == "__main__":
+    unittest.main()

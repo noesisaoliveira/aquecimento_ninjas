@@ -17,6 +17,7 @@ from .const import (
     CONF_CREATE_DASHBOARD,
     CONF_MIGRATE_BETA_TO_MAIN,
     CONF_REGENERATE_DASHBOARD,
+    CONF_THERMOSYNC_ENABLED,
     CONF_SCHEDULE_ACTION,
     CONF_SCHEDULE_ENTITY,
     CONF_SCHEDULE_ENABLED,
@@ -29,12 +30,16 @@ from .const import (
     VERSION,
 )
 from .controller import HeatingController
+from .thermosync import ThermoSyncCoordinator
 from .dashboard import (
     async_remove_beta_dashboard,
     async_remove_dashboard,
+    async_remove_thermosync_dashboard,
     async_setup_dashboard,
+    async_setup_thermosync_dashboard,
     async_unload_beta_dashboard,
     async_unload_dashboard,
+    async_unload_thermosync_dashboard,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,6 +90,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
 
     controller = HeatingController(hass, entry)
     entry.runtime_data = controller
+    if controller.config.get(CONF_THERMOSYNC_ENABLED, False):
+        controller.thermosync_coordinator = ThermoSyncCoordinator(hass, controller)
+        await controller.thermosync_coordinator.async_load_notification_state()
     if not hass.data.get(f"{DOMAIN}_schedule_ws_registered"):
         websocket_api.async_register_command(hass, websocket_get_schedule)
         websocket_api.async_register_command(hass, websocket_select_schedule)
@@ -93,6 +101,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _remove_stale_entities(hass, entry, controller)
+    if coordinator := getattr(controller, "thermosync_coordinator", None):
+        coordinator.async_start()
+        await coordinator.async_refresh()
 
     controller.async_start()
     if controller.multizone_enabled:
@@ -108,6 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
                 await dashboard_version_store.async_save({"version": VERSION})
             except Exception:  # noqa: BLE001 - retry dashboard regeneration next startup
                 _LOGGER.warning("Could not save dashboard version marker; it will be retried")
+    await async_setup_thermosync_dashboard(hass, entry)
     await async_remove_beta_dashboard(hass)
 
     _async_register_services(hass)
@@ -199,8 +211,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry)
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         entry.runtime_data.async_stop()
+        if coordinator := getattr(entry.runtime_data, "thermosync_coordinator", None):
+            await coordinator.async_stop()
         async_unload_dashboard(hass)
         async_unload_beta_dashboard(hass)
+        async_unload_thermosync_dashboard(hass)
     return unloaded
 
 
@@ -208,6 +223,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry)
     """Delete the generated dashboard when the integration is removed."""
     await async_remove_dashboard(hass)
     await async_remove_beta_dashboard(hass)
+    await async_remove_thermosync_dashboard(hass)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> None:

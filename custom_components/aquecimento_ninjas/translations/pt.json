@@ -168,7 +168,8 @@
           "boiler": "Caldeira",
           "trv_valves": "TRV Valves",
           "rooms": "Divisões",
-          "dashboard": "Painel"
+          "dashboard": "Painel",
+          "thermosync": "ThermoSync"
         }
       },
       "boiler": {
@@ -341,6 +342,23 @@
           "dashboard_style": "Escolhe os cartões Melhorados com Mushroom ou os cartões normais do Home Assistant. Automático usa Melhorados quando o Mushroom está instalado.",
           "regenerate_dashboard": "Reconstrói já o painel para aplicar opções como idioma ou estilo. As alterações manuais ao painel serão substituídas."
         }
+      },
+      "thermosync": {
+        "title": "ThermoSync",
+        "description": "Estima o tempo de aquecimento das divisões com base nos últimos sete dias. As recomendações são consultivas e não controlam a caldeira.",
+        "data": {
+          "thermosync_enabled": "Ativar recomendações ThermoSync",
+          "thermosync_weather": "Previsão meteorológica horária",
+          "thermosync_outdoor_sensor": "Sensor de temperatura exterior (opcional)",
+          "thermosync_rooms": "Divisões a incluir",
+          "thermosync_notify": "Serviço de notificação móvel"
+        },
+        "data_description": {
+          "thermosync_weather": "Seleciona uma entidade meteorológica com previsão horária.",
+          "thermosync_outdoor_sensor": "Usado no histórico exterior de sete dias. Se ficar vazio, o ThermoSync usa o histórico da temperatura da entidade meteorológica, quando disponível.",
+          "thermosync_rooms": "Escolhe as divisões configuradas cujos objetivos de conforto serão considerados.",
+          "thermosync_notify": "Opcional. Seleciona um serviço notify.mobile_app_* registado para receber recomendações diárias."
+        }
       }
     },
     "error": {
@@ -352,6 +370,7 @@
       "not_better_thermostat": "Seleciona uma entidade climate do Better Thermostat.",
       "boiler_is_room": "O termóstato da caldeira não pode ser um Better Thermostat de divisão.",
       "notify_not_found": "Serviço de notificação não encontrado.",
+      "mobile_notify_not_found": "Seleciona um serviço notify.mobile_app_* existente.",
       "invalid_pin": "O PIN deve ter 4 a 8 dígitos.",
       "direct_is_better_thermostat": "Para controlo direto, seleciona o climate da TRV Zigbee2MQTT, não o climate do Better Thermostat."
     },
@@ -433,6 +452,7 @@
       "boiler_cycles": { "name": "Ciclos da caldeira hoje" },
       "boiler_average_cycle": { "name": "Duração média do ciclo" },
       "boost_end": { "name": "Fim do boost" },
+      "thermosync_next_start": { "name": "Hora recomendada de início ThermoSync" },
       "last_command": { "name": "{room} último comando" }
     },
     "climate": {
