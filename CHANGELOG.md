@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.11 – 2026-12-04
+
+- Raise the default boiler cold tolerance to 0.4 °C and migrate existing installations below that value, so Better Thermostat (0.3 °C) opens valves before the boiler starts.
+
 ## 2.1.10 – 2026-12-04
 
 - Show a room circuit as open when one of its TRV climate entities reports `hvac_action: heating`, even if the room thermostat is idle.

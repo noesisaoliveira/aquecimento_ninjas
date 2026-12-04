@@ -596,6 +596,7 @@ class AquecimentoNinjasConfigFlow(ConfigFlow, domain=DOMAIN):
     """Installation wizard."""
 
     VERSION = 3
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}

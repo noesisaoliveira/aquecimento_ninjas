@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "aquecimento_ninjas"
-VERSION = "2.1.10"
+VERSION = "2.1.11"
 DOCS_URL = "https://github.com/noesisaoliveira/aquecimento_ninjas"
 
 PLATFORMS: list[Platform] = [
@@ -113,7 +113,7 @@ DEFAULT_NAME = "Aquecimento"
 DEFAULT_COMFORT = 20.0
 DEFAULT_ECO = 17.0
 DEFAULT_AWAY = 15.0
-DEFAULT_COLD_TOLERANCE = 0.3
+DEFAULT_COLD_TOLERANCE = 0.4
 DEFAULT_HOT_TOLERANCE = 0.0
 PUMP_OVERRUN_OFFSET = 0.1
 DEFAULT_MIN_CYCLE = 5

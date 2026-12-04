@@ -14,6 +14,7 @@ import voluptuous as vol
 
 from .const import (
     CONF_BETA_LABS,
+    CONF_COLD_TOLERANCE,
     CONF_CREATE_DASHBOARD,
     CONF_MIGRATE_BETA_TO_MAIN,
     CONF_REGENERATE_DASHBOARD,
@@ -22,6 +23,7 @@ from .const import (
     CONF_SCHEDULE_ENTITY,
     CONF_SCHEDULE_ENABLED,
     CONF_SCHEDULER_TYPE,
+    DEFAULT_COLD_TOLERANCE,
     DOMAIN,
     PLATFORMS,
     SCHEDULE_ACTION_HEATING,
@@ -52,13 +54,22 @@ SERVICE_STOP_BOOST = "stop_boost"
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
-    """Set schedule blocks to control heating for existing installations."""
+    """Migrate existing installations to the current option defaults."""
+    if entry.version > 3:
+        return False
     options = dict(entry.options)
-    options[CONF_SCHEDULE_ACTION] = SCHEDULE_ACTION_HEATING
-    options[CONF_MIGRATE_BETA_TO_MAIN] = bool(options.get(CONF_BETA_LABS, False))
-    options[CONF_BETA_LABS] = False
-    options[CONF_REGENERATE_DASHBOARD] = True
-    hass.config_entries.async_update_entry(entry, options=options, version=3)
+    if entry.version < 3:
+        options[CONF_SCHEDULE_ACTION] = SCHEDULE_ACTION_HEATING
+        options[CONF_MIGRATE_BETA_TO_MAIN] = bool(options.get(CONF_BETA_LABS, False))
+        options[CONF_BETA_LABS] = False
+        options[CONF_REGENERATE_DASHBOARD] = True
+    if entry.version < 3 or entry.minor_version < 2:
+        # Better Thermostat's 0.3 °C tolerance must trigger valves before the boiler.
+        cold = options.get(CONF_COLD_TOLERANCE, entry.data.get(CONF_COLD_TOLERANCE, 0.3))
+        options[CONF_COLD_TOLERANCE] = max(float(cold), DEFAULT_COLD_TOLERANCE)
+    hass.config_entries.async_update_entry(
+        entry, options=options, version=3, minor_version=2
+    )
     return True
 
 
