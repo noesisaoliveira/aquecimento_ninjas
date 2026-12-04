@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.20 – 2026-12-04
+
+- Fix Home Assistant manifest validation by declaring the HTTP dependency and removing the obsolete minimum-version field.
+
 ## 2.0.19 – 2026-12-04
 
 - Add an optional Multizone mode that keeps boiler demand active until every participating room reaches its target.

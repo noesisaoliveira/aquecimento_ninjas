@@ -3,13 +3,12 @@
   "name": "Ninjas Aquecimento",
   "codeowners": ["@noesisaoliveira"],
   "config_flow": true,
-  "dependencies": ["frontend", "lovelace"],
+  "dependencies": ["frontend", "http", "lovelace"],
   "documentation": "https://github.com/noesisaoliveira/aquecimento_ninjas",
   "integration_type": "service",
   "iot_class": "calculated",
-  "homeassistant": "2026.5.0",
   "issue_tracker": "https://github.com/noesisaoliveira/aquecimento_ninjas/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "2.0.19"
+  "version": "2.0.20"
 }
