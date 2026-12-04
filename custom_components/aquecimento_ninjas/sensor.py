@@ -339,12 +339,13 @@ class LastCommandSensor(AquecimentoEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         rt = self._runtime
-        sent, confirmed = rt.last_command_at, rt.last_confirmed_at
+        confirmed = rt.last_confirmed_at
         plan_target, plan_reason = self.controller.room_plan(self._room)
         return {
             **(rt.last_command or {}),
             "confirmed_at": confirmed,
-            "pending": sent is not None and (confirmed is None or confirmed < sent),
+            "pending": rt.desired is not None,
+            "command_status": rt.command_status,
             "command_failures": rt.command_failures,
             "plan_target": plan_target,
             "plan_reason": plan_reason,

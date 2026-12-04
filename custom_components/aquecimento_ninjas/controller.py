@@ -208,6 +208,7 @@ class RoomRuntime:
     desired: dict[str, Any] | None = None
     verify_unsub: CALLBACK_TYPE | None = None
     command_failures: int = 0
+    command_status: str | None = None
     last_command_at: datetime | None = None
     last_command: dict[str, Any] | None = None
     last_confirmed_at: datetime | None = None
@@ -1293,13 +1294,19 @@ class HeatingController:
             desired["temperature"] = float(temperature)
         desired["attempts"] = 0
         rt.desired = desired
+        rt.command_status = "pending"
         await self._issue(room)
 
     async def _issue(self, room: Room) -> None:
         rt = self.runtime[room.id]
         desired = rt.desired
         state = self.hass.states.get(room.climate)
-        if not desired or state is None or state.state in _INVALID:
+        if not desired:
+            return
+        if state is None or state.state in _INVALID:
+            rt.desired = None
+            rt.command_status = None
+            async_dispatcher_send(self.hass, self.signal_diagnostics)
             return
         self._mark_own_change()
         mode = desired.get("hvac_mode")
@@ -1344,6 +1351,7 @@ class HeatingController:
         if not rt.desired or not self._command_applied(room):
             return
         rt.desired = None
+        rt.command_status = "confirmed"
         if rt.verify_unsub:
             rt.verify_unsub()
             rt.verify_unsub = None
@@ -1359,6 +1367,7 @@ class HeatingController:
             return
         if self._command_applied(room):
             rt.desired = None
+            rt.command_status = "confirmed"
             if rt.last_command_at is not None:
                 rt.last_confirmed_at = dt_util.utcnow()
                 async_dispatcher_send(self.hass, self.signal_diagnostics)
@@ -1375,6 +1384,7 @@ class HeatingController:
         _LOGGER.warning("%s did not apply %s after %s retries", room.climate, rt.desired, max_retries)
         rt.command_failures += 1
         rt.desired = None
+        rt.command_status = "failed"
         async_dispatcher_send(self.hass, self.signal_diagnostics)
 
     # ---------- windows: pause and resume ----------

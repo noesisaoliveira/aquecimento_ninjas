@@ -241,6 +241,7 @@ const COPY = {
     loading: "Loading dashboard...",
     unavailable: "This dashboard view is unavailable.",
     controls: "Home controls",
+    manual: "Manual",
     scheduleOn: "Schedule enabled",
     scheduleOff: "Schedule disabled",
     scheduleToggleError: "Could not change schedule control",
@@ -258,6 +259,7 @@ const COPY = {
     loading: "A carregar o painel...",
     unavailable: "Esta vista do painel não está disponível.",
     controls: "Controlos da casa",
+    manual: "Manual",
     scheduleOn: "Horário ativado",
     scheduleOff: "Horário desativado",
     scheduleToggleError: "Não foi possível alterar o controlo do horário",
@@ -362,6 +364,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot || !this.hass) return;
+    const manual = this._activePath === "manual";
     const activeView = this._views.find((view) => view.path === this._activePath);
     const dark = Boolean(this.hass.themes?.darkMode);
     const scheduleView = activeView?.path === "schedule";
@@ -370,7 +373,11 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
       <button class="tab" type="button" data-path="${this._escape(view.path)}" aria-current="${view.path === this._activePath}">
         <ha-icon icon="${this._escape(view.icon || "mdi:view-dashboard-outline")}"></ha-icon>
         <span>${this._escape(view.title || view.path)}</span>
-      </button>`).join("");
+      </button>`).join("") + `
+      <button class="tab" type="button" data-path="manual" aria-current="${manual}">
+        <ha-icon icon="mdi:book-open-variant"></ha-icon>
+        <span>${this._text("manual")}</span>
+      </button>`;
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -383,6 +390,7 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
         .tab{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 16px;border:0;border-radius:15px;background:var(--beta-surface);box-shadow:6px 6px 13px var(--beta-lo),-6px -6px 13px var(--beta-hi);color:var(--beta-muted);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;transition:box-shadow .16s ease,color .16s ease,transform .16s ease}
         .tab ha-icon{--mdc-icon-size:19px}.tab:hover{transform:translateY(-1px);color:var(--beta-ink)}
         .tab[aria-current="true"]{color:var(--beta-accent);box-shadow:inset 4px 4px 9px var(--beta-lo),inset -4px -4px 9px var(--beta-hi)}
+        .manual-frame{display:block;width:100%;height:calc(100vh - 146px);min-height:480px;border:0;border-radius:12px;background:#fff}
         .view-head{display:flex;align-items:end;gap:12px;margin:10px 0 18px;padding:0 3px}
         .eyebrow{margin-bottom:5px;color:var(--beta-accent);font-size:11px;font-weight:800;text-transform:uppercase}
         h1{margin:0;font-size:30px;line-height:1.15;font-weight:700}
@@ -396,12 +404,12 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
         .card-shell{min-width:0;overflow:hidden;padding:7px;border-radius:18px;background:var(--beta-surface);box-shadow:8px 8px 18px var(--beta-lo),-8px -8px 18px var(--beta-hi);--ha-card-background:transparent;--ha-card-box-shadow:none;--ha-card-border-width:0;--ha-card-border-radius:13px;--ha-card-border-color:transparent}
         .card-shell>*{width:100%;max-width:100%}
         .notice{padding:18px;border-radius:15px;color:var(--beta-muted);text-align:center}
-        @media(max-width:700px){.app{padding:13px 11px 22px}.nav{gap:8px;margin:0 -4px;padding-bottom:14px}.tab{min-height:42px;padding:0 12px}.view-head{margin:8px 0 14px}h1{font-size:24px}.sections{gap:12px}.cards{grid-template-columns:1fr;gap:11px}}
+        @media(max-width:700px){.app{padding:13px 11px 22px}.nav{gap:8px;margin:0 -4px;padding-bottom:14px}.tab{min-height:42px;padding:0 12px}.view-head{margin:8px 0 14px}h1{font-size:24px}.sections{gap:12px}.cards{grid-template-columns:1fr;gap:11px}.manual-frame{height:calc(100svh - 120px);min-height:420px}}
         @media(prefers-reduced-motion:reduce){.tab{transition:none}}
       </style>
       <main class="app" data-dark="${dark}"><div class="frame">
         <nav class="nav" aria-label="${this._text("controls")}">${tabs}</nav>
-        ${activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div>${scheduleView && isAdmin ? `<div class="view-actions"><span class="schedule-state" data-enabled="${this._scheduleEnabled}">${this._scheduleEnabled ? "ON" : "OFF"}</span><button type="button" class="view-icon schedule-toggle" aria-label="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" title="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" aria-pressed="${this._scheduleEnabled}" ${!this._scheduleStateLoaded || this._scheduleToggleBusy ? "disabled" : ""}><ha-icon icon="${this._scheduleEnabled ? "mdi:calendar-clock" : "mdi:calendar-remove"}"></ha-icon></button></div>` : `<div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div>`}</div>${this._scheduleError ? `<div class="schedule-error" role="alert">${this._escape(this._scheduleError)}</div>` : ""}<div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
+        ${manual ? `<iframe class="manual-frame" title="${this._text("manual")}" src="/aquecimento_ninjas/manual.html"></iframe>` : activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div>${scheduleView && isAdmin ? `<div class="view-actions"><span class="schedule-state" data-enabled="${this._scheduleEnabled}">${this._scheduleEnabled ? "ON" : "OFF"}</span><button type="button" class="view-icon schedule-toggle" aria-label="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" title="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" aria-pressed="${this._scheduleEnabled}" ${!this._scheduleStateLoaded || this._scheduleToggleBusy ? "disabled" : ""}><ha-icon icon="${this._scheduleEnabled ? "mdi:calendar-clock" : "mdi:calendar-remove"}"></ha-icon></button></div>` : `<div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div>`}</div>${this._scheduleError ? `<div class="schedule-error" role="alert">${this._escape(this._scheduleError)}</div>` : ""}<div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
       </div></main>`;
 
     this.shadowRoot.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {

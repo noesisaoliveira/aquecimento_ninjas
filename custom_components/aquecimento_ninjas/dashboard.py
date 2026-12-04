@@ -41,6 +41,8 @@ ICON = "mdi:radiator"
 
 SCHEDULE_CARD_URL = "/aquecimento_ninjas/schedule-editor.js"
 BETA_CARD_URL = "/aquecimento_ninjas/beta-dashboard.js"
+MANUAL_URL = "/aquecimento_ninjas/manual.html"
+MANUAL_ASSETS_URL = "/aquecimento_ninjas/manual-assets"
 CHART_EXPORT_URL_PREFIX = "/aquecimento_ninjas/charts-export"
 CHART_EXPORT_URL = f"{CHART_EXPORT_URL_PREFIX}-v2.0.13.js"
 EXCELJS_URL = "/aquecimento_ninjas/exceljs.min.js"
@@ -107,6 +109,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "ago": "atrás",
         "never": "nunca",
         "unconfirmed": "sem confirmação",
+        "confirmation_failed": "falha na confirmação",
+        "confirmed": "confirmado",
         "window_open": "Janela aberta",
         "window_closed": "Janela fechada",
         "summary": "Resumo",
@@ -195,6 +199,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "ago": "ago",
         "never": "never",
         "unconfirmed": "unconfirmed",
+        "confirmation_failed": "confirmation failed",
+        "confirmed": "confirmed",
         "window_open": "Window open",
         "window_closed": "Window closed",
         "summary": "Summary",
@@ -310,6 +316,23 @@ async def _register_beta_card(hass: HomeAssistant) -> None:
     await _register_module_card(
         hass, BETA_CARD_URL, "beta-dashboard.js", f"{DOMAIN}_beta_card_static"
     )
+
+
+async def _register_manual_static(hass: HomeAssistant) -> None:
+    """Serve the integration manual and its screenshots."""
+    registry_key = f"{DOMAIN}_manual_static"
+    if hass.data.get(registry_key):
+        return
+    www_path = Path(__file__).parent / "www"
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(MANUAL_URL, str(www_path / "manual.html"), cache_headers=False),
+            StaticPathConfig(
+                MANUAL_ASSETS_URL, str(www_path / "manual-assets"), cache_headers=False
+            ),
+        ]
+    )
+    hass.data[registry_key] = True
 
 
 async def _register_chart_export_card(hass: HomeAssistant) -> None:
@@ -484,6 +507,7 @@ async def async_setup_beta_dashboard(
         await _unregister_legacy_aura_resource(hass)
         await _register_schedule_card(hass)
         await _register_beta_card(hass)
+        await _register_manual_static(hass)
         await _register_chart_export_card(hass)
         dashboards = _lovelace_dashboards(hass)
         if dashboards is None:
@@ -1676,7 +1700,10 @@ def _valve_card(room: Room, ids: Ids, t: dict[str, str]) -> dict[str, Any]:
         lines.append(
             f"{t['last_cmd']}: {{% if states('{cmd}') not in ['unknown', 'unavailable'] %}}"
             f"{{{{ relative_time(as_datetime(states('{cmd}'))) }}}} {t['ago']}"
-            f"{{% if state_attr('{cmd}', 'pending') %}} · {t['unconfirmed']}{{% endif %}}"
+            f"{{% if state_attr('{cmd}', 'pending') %}} · {t['unconfirmed']}"
+            f"{{% elif state_attr('{cmd}', 'command_status') == 'failed' %}} · "
+            f"{t['confirmation_failed']}"
+            f"{{% elif state_attr('{cmd}', 'command_status') == 'confirmed' %}} · {t['confirmed']}{{% endif %}}"
             f"{{% else %}}{t['never']}{{% endif %}}"
         )
     if cmd:
@@ -1705,7 +1732,8 @@ def _valve_card(room: Room, ids: Ids, t: dict[str, str]) -> dict[str, Any]:
             f"{{% else %}}{t['never']}{{% endif %}}"
         )
     pending = (
-        f"state_attr('{cmd}', 'pending') and (now() - as_datetime(states('{cmd}'))).total_seconds() > 180"
+        f"state_attr('{cmd}', 'command_status') == 'failed' or "
+        f"(state_attr('{cmd}', 'pending') and (now() - as_datetime(states('{cmd}'))).total_seconds() > 180)"
         if cmd
         else "false"
     )

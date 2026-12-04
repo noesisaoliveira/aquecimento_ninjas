@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.15 – 2026-12-04
+
+- Add an in-dashboard Manual tab to Beta Labs and package the manual and screenshots with the integration.
+- Track valve commands as pending, confirmed or failed, and show confirmation failures in Maintenance.
+- Improve manual cover sizing for desktop and mobile, and make dense tables scrollable on narrow screens.
+- Expand the manual's boiler, PumpOverrun Protection and operating-default documentation.
+
 ## 2.0.14 – 2026-12-03
 
 - Add optional PumpOverrun Protection to stop the boiler 0.1 °C before its target.
