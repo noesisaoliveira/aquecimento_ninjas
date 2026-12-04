@@ -242,6 +242,31 @@ const COPY = {
     unavailable: "This dashboard view is unavailable.",
     controls: "Home controls",
     manual: "Manual",
+    integrationSettings: "Integration settings",
+    settingsTitle: "Heating settings",
+    settingsDescription: "Configure how Aquecimento Ninjas manages heating, rooms and notifications.",
+    settingsSave: "Save changes",
+    settingsDiscard: "Discard changes",
+    settingsSaved: "Settings saved.",
+    settingsLoading: "Loading settings...",
+    settingsChooseGroup: "Choose a section to configure.",
+    settingsLoadError: "Could not load integration settings.",
+    settingsAdminOnly: "Only an administrator can change these settings.",
+    settingsRequired: "Complete the required fields before saving.",
+    settingsInvalidPin: "The PIN must contain 4 to 8 digits.",
+    settingsChooseEntity: "Choose an entity...",
+    settingsChooseOption: "Choose an option...",
+    settingsSearchEntities: "Search entities",
+    settingsNoEntities: "No matching entities are available.",
+    settingsComfortEco: "Comfort / Eco mode",
+    settingsMasterSwitch: "Master heating switch",
+    settingsLanguagePt: "Portuguese",
+    settingsLanguageEn: "English",
+    settingsStyleAuto: "Automatic",
+    settingsStyleEnhanced: "Enhanced",
+    settingsStyleStandard: "Standard",
+    settingsDeleteWarning: "This permanently removes every Scheduler schedule. This cannot be undone.",
+    settingsDeleteHelp: "Select the confirmation checkbox, then save to remove the schedules.",
     scheduleOn: "Schedule enabled",
     scheduleOff: "Schedule disabled",
     scheduleToggleError: "Could not change schedule control",
@@ -260,6 +285,31 @@ const COPY = {
     unavailable: "Esta vista do painel não está disponível.",
     controls: "Controlos da casa",
     manual: "Manual",
+    integrationSettings: "Definições da integração",
+    settingsTitle: "Definições do aquecimento",
+    settingsDescription: "Configura como o Aquecimento Ninjas gere o aquecimento, as divisões e as notificações.",
+    settingsSave: "Guardar alterações",
+    settingsDiscard: "Descartar alterações",
+    settingsSaved: "Definições guardadas.",
+    settingsLoading: "A carregar as definições...",
+    settingsChooseGroup: "Escolhe uma secção para configurar.",
+    settingsLoadError: "Não foi possível carregar as definições da integração.",
+    settingsAdminOnly: "Só um administrador pode alterar estas definições.",
+    settingsRequired: "Preenche os campos obrigatórios antes de guardar.",
+    settingsInvalidPin: "O PIN deve conter 4 a 8 dígitos.",
+    settingsChooseEntity: "Escolhe uma entidade...",
+    settingsChooseOption: "Escolhe uma opção...",
+    settingsSearchEntities: "Pesquisar entidades",
+    settingsNoEntities: "Não existem entidades correspondentes disponíveis.",
+    settingsComfortEco: "Modo Conforto / Eco",
+    settingsMasterSwitch: "Interruptor geral do aquecimento",
+    settingsLanguagePt: "Português",
+    settingsLanguageEn: "Inglês",
+    settingsStyleAuto: "Automático",
+    settingsStyleEnhanced: "Melhorado",
+    settingsStyleStandard: "Normal",
+    settingsDeleteWarning: "Esta ação apaga permanentemente todos os horários Scheduler. Não pode ser anulada.",
+    settingsDeleteHelp: "Seleciona a caixa de confirmação e guarda para apagar os horários.",
     scheduleOn: "Horário ativado",
     scheduleOff: "Horário desativado",
     scheduleToggleError: "Não foi possível alterar o controlo do horário",
@@ -274,6 +324,17 @@ const COPY = {
     flowClosed: "Circuito fechado",
   },
 };
+
+const SETTINGS_GROUPS = [
+  { id: "presence", icon: "mdi:account-clock-outline" },
+  { id: "automation", icon: "mdi:robot-outline" },
+  { id: "windows", icon: "mdi:window-open-variant" },
+  { id: "schedule", icon: "mdi:calendar-clock" },
+  { id: "delete_schedules", icon: "mdi:calendar-remove" },
+  { id: "boiler", icon: "mdi:water-boiler" },
+  { id: "rooms", icon: "mdi:home-floor-1" },
+  { id: "dashboard", icon: "mdi:view-dashboard-outline" },
+];
 
 class AquecimentoNinjasBetaDashboard extends HTMLElement {
   constructor() {
@@ -290,6 +351,14 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
     this._scheduleStatePromise = null;
     this._scheduleToggleBusy = false;
     this._scheduleError = "";
+    this._settingsFlowId = null;
+    this._settingsEntryId = null;
+    this._settingsStep = null;
+    this._settingsGroup = "";
+    this._settingsData = {};
+    this._settingsBusy = false;
+    this._settingsError = "";
+    this._settingsNotice = "";
   }
 
   setConfig(config) {
@@ -362,9 +431,344 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
     return COPY[selectedDashboardLanguage(this._config, this.hass)][key];
   }
 
+  _optionText(path, fallback = "") {
+    const key = `component.aquecimento_ninjas.options.${path}`;
+    const translated = this.hass?.localize?.(key);
+    return translated && translated !== key ? translated : fallback;
+  }
+
+  async _settingsEntry() {
+    if (this._settingsEntryId) return this._settingsEntryId;
+    const entries = await this.hass.callWS({ type: "config_entries/get", domain: "aquecimento_ninjas" });
+    const entry = entries.find((item) => item.supports_options);
+    if (!entry) throw new Error(this._text("settingsLoadError"));
+    this._settingsEntryId = entry.entry_id;
+    return entry.entry_id;
+  }
+
+  async _createSettingsFlow() {
+    const entryId = await this._settingsEntry();
+    const [step] = await Promise.all([
+      this.hass.callApi("POST", "config/config_entries/options/flow", { handler: entryId }),
+      this.hass.loadFragmentTranslation("config"),
+      this.hass.loadBackendTranslation("options", "aquecimento_ninjas"),
+      this.hass.loadBackendTranslation("selector", "aquecimento_ninjas"),
+    ]);
+    this._settingsFlowId = step.flow_id;
+    this._settingsStep = step;
+    this._settingsData = {};
+    return step;
+  }
+
+  _settingsFormData(step) {
+    return Object.fromEntries((step.data_schema || [])
+      .filter((field) => field.default !== undefined || field.description?.suggested_value !== undefined)
+      .map((field) => [field.name, field.default ?? field.description?.suggested_value]));
+  }
+
+  async _openSettings() {
+    if (!this.hass.user?.is_admin) {
+      this._settingsError = this._text("settingsAdminOnly");
+      this._activePath = "settings";
+      this._render();
+      return;
+    }
+    this._activePath = "settings";
+    this._settingsError = "";
+    this._settingsNotice = "";
+    this._render();
+    if (this._settingsStep || this._settingsBusy) return;
+    this._settingsBusy = true;
+    this._render();
+    try {
+      await this._createSettingsFlow();
+    } catch (error) {
+      this._settingsError = error.message || this._text("settingsLoadError");
+    } finally {
+      this._settingsBusy = false;
+      this._render();
+    }
+  }
+
+  async _deleteSettingsFlow() {
+    const flowId = this._settingsFlowId;
+    this._settingsFlowId = null;
+    if (flowId) {
+      await this.hass.callApi("DELETE", `config/config_entries/options/flow/${flowId}`).catch(() => {});
+    }
+  }
+
+  async _selectSettingsGroup(groupId) {
+    if (this._settingsBusy || !this.hass.user?.is_admin) return;
+    this._settingsBusy = true;
+    this._settingsError = "";
+    this._settingsNotice = "";
+    this._settingsGroup = groupId;
+    this._render();
+    try {
+      if (!this._settingsFlowId || this._settingsStep?.type !== "menu") {
+        await this._deleteSettingsFlow();
+        await this._createSettingsFlow();
+      }
+      this._settingsStep = await this.hass.callApi(
+        "POST",
+        `config/config_entries/options/flow/${this._settingsFlowId}`,
+        { next_step_id: groupId },
+      );
+      if (this._settingsStep.type === "form") {
+        this._settingsData = this._settingsFormData(this._settingsStep);
+      } else if (this._settingsStep.type === "abort") {
+        this._settingsNotice = this._optionText(`abort.${this._settingsStep.reason}`, this._text("settingsLoadError"));
+        this._settingsFlowId = null;
+        await this._createSettingsFlow();
+      }
+    } catch (error) {
+      this._settingsError = error.message || this._text("settingsLoadError");
+      await this._deleteSettingsFlow();
+    } finally {
+      this._settingsBusy = false;
+      this._render();
+    }
+  }
+
+  async _discardSettings() {
+    if (this._settingsBusy) return;
+    this._settingsBusy = true;
+    this._settingsError = "";
+    this._settingsNotice = "";
+    this._render();
+    try {
+      await this._deleteSettingsFlow();
+      await this._createSettingsFlow();
+      this._settingsGroup = "";
+    } catch (error) {
+      this._settingsError = error.message || this._text("settingsLoadError");
+    } finally {
+      this._settingsBusy = false;
+      this._render();
+    }
+  }
+
+  async _submitSettings() {
+    if (this._settingsBusy || !this._settingsFlowId || this._settingsStep?.type !== "form") return;
+    const missing = (this._settingsStep.data_schema || []).some((field) => {
+      if (!field.required || field.type === "boolean") return false;
+      const value = this._settingsData[field.name];
+      return value === undefined || value === null || value === "" || Array.isArray(value) && value.length === 0;
+    });
+    if (missing) {
+      this._settingsError = this._text("settingsRequired");
+      this._render();
+      return;
+    }
+    const previousStep = this._settingsStep;
+    this._settingsBusy = true;
+    this._settingsError = "";
+    this._settingsNotice = "";
+    this._render();
+    try {
+      const step = await this.hass.callApi(
+        "POST",
+        `config/config_entries/options/flow/${this._settingsFlowId}`,
+        this._settingsData,
+      );
+      this._settingsStep = step;
+      if (step.type === "form") {
+        const roomAdvanced = step.step_id === "room"
+          && step.description_placeholders?.room_number !== previousStep.description_placeholders?.room_number;
+        if (step.step_id !== previousStep.step_id || roomAdvanced) this._settingsData = this._settingsFormData(step);
+        this._settingsError = step.errors?.base
+          ? this._settingsErrorText(step.errors.base)
+          : "";
+      } else if (step.type === "create_entry") {
+        this._settingsNotice = this._text("settingsSaved");
+        this._settingsFlowId = null;
+        await this._createSettingsFlow();
+        this._settingsGroup = "";
+      } else if (step.type === "abort") {
+        this._settingsNotice = this._optionText(`abort.${step.reason}`, this._text("settingsSaved"));
+        this._settingsFlowId = null;
+        await this._createSettingsFlow();
+        this._settingsGroup = "";
+      }
+    } catch (error) {
+      this._settingsError = error.body?.message || error.message || this._text("settingsLoadError");
+      if (error.body?.errors && this._settingsStep) this._settingsStep = { ...this._settingsStep, errors: error.body.errors };
+    } finally {
+      this._settingsBusy = false;
+      this._render();
+    }
+  }
+
+  _settingsMarkup() {
+    const step = this._settingsStep;
+    const isForm = step?.type === "form";
+    const title = isForm
+      ? this._optionText(`step.${step.step_id}.title`, this._optionText(`step.init.menu_options.${this._settingsGroup}`, this._text("settingsTitle")))
+      : this._text("settingsTitle");
+    const description = isForm
+      ? this._optionText(`step.${step.step_id}.description`, "")
+      : this._text("settingsDescription");
+    const categories = SETTINGS_GROUPS.map(({ id, icon }) => {
+      const label = this._optionText(`step.init.menu_options.${id}`, id);
+      const active = this._settingsGroup === id;
+      const disabled = this._settingsBusy || (isForm && !active);
+      return `<button type="button" class="settings-group" data-settings-group="${id}" aria-current="${active}" ${disabled ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon><span>${this._escape(label)}</span></button>`;
+    }).join("");
+    const deleteWarning = isForm && step.step_id === "delete_schedules"
+      ? `<p class="settings-warning">${this._text("settingsDeleteWarning")} ${this._text("settingsDeleteHelp")}</p>`
+      : "";
+    const status = this._settingsBusy ? this._text("settingsLoading") : this._text("settingsChooseGroup");
+    return `<section class="settings-view">
+      <header class="settings-heading"><div class="eyebrow">AQUECIMENTO NINJAS</div><h1>${this._escape(this._text("settingsTitle"))}</h1><p>${this._escape(this._text("settingsDescription"))}</p></header>
+      <div class="settings-layout"><nav class="settings-nav" aria-label="${this._escape(this._text("settingsTitle"))}">${categories}</nav>
+        <section class="settings-content"><div class="settings-content-head"><div><h2>${this._escape(title)}</h2>${description && !description.includes("options.step.") ? `<p>${this._escape(description)}</p>` : ""}</div></div>
+          ${deleteWarning}${this._settingsNotice ? `<p class="settings-notice" role="status">${this._escape(this._settingsNotice)}</p>` : ""}
+          ${this._settingsError ? `<p class="settings-error" role="alert">${this._escape(this._settingsError)}</p>` : ""}
+          <div class="settings-form-host" id="settings-form-host">${!isForm && !this._settingsError && !this._settingsNotice ? `<p class="settings-empty">${this._escape(status)}</p>` : ""}</div>
+          <footer class="settings-actions">${isForm ? `<button type="button" class="settings-discard" ${this._settingsBusy ? "disabled" : ""}>${this._escape(this._text("settingsDiscard"))}</button><button type="button" class="settings-save" ${this._settingsBusy ? "disabled" : ""}>${this._escape(this._text("settingsSave"))}</button>` : ""}</footer>
+        </section>
+      </div>
+    </section>`;
+  }
+
+  _renderSettingsForm() {
+    const step = this._settingsStep;
+    if (step?.type !== "form") return;
+    const host = this.shadowRoot.querySelector("#settings-form-host");
+    if (!host) return;
+    host.innerHTML = (step.data_schema || []).map((field) => this._settingsFieldMarkup(field)).join("");
+    host.addEventListener("input", (event) => {
+      if (event.target.matches("[data-settings-search]")) {
+        const query = event.target.value.trim().toLowerCase();
+        const field = event.target.dataset.settingsSearch;
+        host.querySelectorAll(`[data-entity-field="${field}"]`).forEach((option) => {
+          option.hidden = query !== "" && !option.dataset.entityLabel.includes(query);
+        });
+        return;
+      }
+      this._updateSettingsField(event.target, host);
+    });
+    host.addEventListener("change", (event) => this._updateSettingsField(event.target, host));
+  }
+
+  _settingsFieldMarkup(field) {
+    const name = field.name;
+    const id = `settings-${name}`;
+    const label = this._optionText(`step.${this._settingsStep.step_id}.data.${name}`, name);
+    const helper = this._optionText(`step.${this._settingsStep.step_id}.data_description.${name}`, "");
+    const error = this._settingsStep.errors?.[name];
+    const errorText = error ? this._settingsErrorText(error) : "";
+    const value = this._settingsData[name] ?? field.description?.suggested_value;
+    const help = helper ? `<p class="settings-field-help" id="${id}-help">${this._escape(helper)}</p>` : "";
+    const errorMarkup = errorText ? `<p class="settings-field-error" id="${id}-error">${this._escape(errorText)}</p>` : "";
+    const describedBy = [helper && `${id}-help`, errorText && `${id}-error`].filter(Boolean).join(" ");
+    const required = field.required ? "required" : "";
+    const selector = field.selector || {};
+
+    if (field.type === "boolean") {
+      return `<div class="settings-field settings-toggle-field"><label class="settings-toggle-label" for="${id}"><input id="${id}" type="checkbox" data-settings-field="${this._escape(name)}" ${value ? "checked" : ""}><span>${this._escape(label)}</span></label>${help}${errorMarkup}</div>`;
+    }
+
+    if (selector.entity) {
+      const config = selector.entity;
+      const domains = config.domain ? (Array.isArray(config.domain) ? config.domain : [config.domain]) : [];
+      const excluded = new Set(config.exclude_entities || []);
+      const included = config.include_entities ? new Set(config.include_entities) : null;
+      const entities = Object.entries(this.hass.states || {})
+        .filter(([entityId, state]) => (!domains.length || domains.includes(entityId.split(".")[0]))
+          && (!config.device_class || state.attributes?.device_class === config.device_class)
+          && !excluded.has(entityId)
+          && (!included || included.has(entityId)))
+        .map(([entityId, state]) => ({ id: entityId, label: state.attributes?.friendly_name || entityId }))
+        .sort((left, right) => left.label.localeCompare(right.label));
+      const current = config.multiple ? (Array.isArray(value) ? value : value ? [value] : []) : value || "";
+      const byId = new Map(entities.map((entity) => [entity.id, entity]));
+      for (const entityId of Array.isArray(current) ? current : current ? [current] : []) {
+        if (!byId.has(entityId)) entities.unshift({ id: entityId, label: entityId });
+      }
+
+      if (config.multiple) {
+        const options = entities.length
+          ? entities.map((entity, index) => `<label class="settings-entity-option" data-entity-field="${this._escape(name)}" data-entity-label="${this._escape(`${entity.label} ${entity.id}`.toLowerCase())}"><input type="checkbox" data-settings-entity-field="${this._escape(name)}" value="${this._escape(entity.id)}" ${current.includes(entity.id) ? "checked" : ""}><span>${this._escape(entity.label)}</span><small>${this._escape(entity.id)}</small></label>`).join("")
+          : `<p class="settings-empty-entities">${this._escape(this._text("settingsNoEntities"))}</p>`;
+        return `<fieldset class="settings-field settings-entity-field"><legend>${this._escape(label)}${field.required ? " *" : ""}</legend>${help}<input class="settings-entity-search" type="search" data-settings-search="${this._escape(name)}" placeholder="${this._escape(this._text("settingsSearchEntities"))}" aria-label="${this._escape(this._text("settingsSearchEntities"))}"><div class="settings-entity-list" aria-describedby="${describedBy}">${options}</div>${errorMarkup}</fieldset>`;
+      }
+
+      const options = entities.map((entity) => `<option value="${this._escape(entity.id)}" ${current === entity.id ? "selected" : ""}>${this._escape(entity.label)}</option>`).join("");
+      return `<div class="settings-field"><label class="settings-field-label" for="${id}">${this._escape(label)}${field.required ? " *" : ""}</label>${help}<select id="${id}" class="settings-control" data-settings-field="${this._escape(name)}" ${required} aria-describedby="${describedBy}"><option value="">${this._escape(this._text("settingsChooseEntity"))}</option>${options}</select>${errorMarkup}</div>`;
+    }
+
+    if (selector.number) {
+      const config = selector.number;
+      const numberValue = value ?? field.default ?? "";
+      return `<div class="settings-field"><label class="settings-field-label" for="${id}">${this._escape(label)}${field.required ? " *" : ""}</label>${help}<div class="settings-number-wrap"><input id="${id}" class="settings-control" type="number" data-settings-field="${this._escape(name)}" min="${config.min}" max="${config.max}" step="${config.step}" value="${this._escape(numberValue)}" ${required} aria-describedby="${describedBy}">${config.unit_of_measurement ? `<span class="settings-unit">${this._escape(config.unit_of_measurement)}</span>` : ""}</div>${errorMarkup}</div>`;
+    }
+
+    if (selector.select) {
+      const config = selector.select;
+      const options = (config.options || []).map((option) => {
+        const optionValue = typeof option === "object" ? option.value : option;
+        const optionLabel = typeof option === "object" && option.label
+          ? option.label
+          : this._settingsSelectLabel(config.translation_key || name, optionValue);
+        return `<option value="${this._escape(optionValue)}" ${value === optionValue ? "selected" : ""}>${this._escape(optionLabel)}</option>`;
+      }).join("");
+      return `<div class="settings-field"><label class="settings-field-label" for="${id}">${this._escape(label)}${field.required ? " *" : ""}</label>${help}<select id="${id}" class="settings-control" data-settings-field="${this._escape(name)}" ${required} aria-describedby="${describedBy}"><option value="">${this._escape(this._text("settingsChooseOption"))}</option>${options}</select>${errorMarkup}</div>`;
+    }
+
+    const textConfig = selector.text || {};
+    const type = textConfig.type === "password" ? "password" : "text";
+    return `<div class="settings-field"><label class="settings-field-label" for="${id}">${this._escape(label)}${field.required ? " *" : ""}</label>${help}<input id="${id}" class="settings-control" type="${type}" data-settings-field="${this._escape(name)}" value="${this._escape(value ?? "")}" ${required} aria-describedby="${describedBy}">${errorMarkup}</div>`;
+  }
+
+  _settingsSelectLabel(key, value) {
+    const copyKey = {
+      schedule_action: { mode: "settingsComfortEco", heating: "settingsMasterSwitch" },
+      language: { pt: "settingsLanguagePt", en: "settingsLanguageEn" },
+      dashboard_style: { auto: "settingsStyleAuto", enhanced: "settingsStyleEnhanced", standard: "settingsStyleStandard" },
+    }[key]?.[value];
+    if (copyKey) return this._text(copyKey);
+    const translated = this.hass.localize(`component.aquecimento_ninjas.selector.${key}`, value);
+    return translated && !translated.startsWith("component.") ? translated : String(value);
+  }
+
+  _settingsErrorText(error) {
+    const fallbacks = {
+      invalid_pin: this._text("settingsInvalidPin"),
+    };
+    const fallback = fallbacks[error] || String(error).replaceAll("_", " ");
+    const translated = this._optionText(`error.${error}`, fallback);
+    return translated === error ? fallback : translated;
+  }
+
+  _updateSettingsField(input, host) {
+    const entityField = input.dataset.settingsEntityField;
+    if (entityField) {
+      this._settingsData[entityField] = [...host.querySelectorAll(`[data-settings-entity-field="${entityField}"]:checked`)]
+        .map((option) => option.value);
+      return;
+    }
+    const name = input.dataset.settingsField;
+    if (!name) return;
+    if (input.type === "checkbox") {
+      this._settingsData[name] = input.checked;
+    } else if (input.type === "number") {
+      if (input.value === "") delete this._settingsData[name];
+      else this._settingsData[name] = input.valueAsNumber;
+    } else if (input.multiple) {
+      this._settingsData[name] = [...input.selectedOptions].map((option) => option.value);
+    } else if (input.value === "" && !input.required) {
+      delete this._settingsData[name];
+    } else {
+      this._settingsData[name] = input.value;
+    }
+  }
+
   _render() {
     if (!this.shadowRoot || !this.hass) return;
     const manual = this._activePath === "manual";
+    const settingsView = this._activePath === "settings";
     const activeView = this._views.find((view) => view.path === this._activePath);
     const dark = Boolean(this.hass.themes?.darkMode);
     const scheduleView = activeView?.path === "schedule";
@@ -377,7 +781,11 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
       <button class="tab" type="button" data-path="manual" aria-current="${manual}">
         <ha-icon icon="mdi:book-open-variant"></ha-icon>
         <span>${this._text("manual")}</span>
-      </button>`;
+      </button>` + (isAdmin ? `
+      <button class="tab" type="button" data-path="settings" aria-current="${settingsView}">
+        <ha-icon icon="mdi:cog-outline"></ha-icon>
+        <span>${this._text("integrationSettings")}</span>
+      </button>` : "");
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -404,19 +812,39 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
         .card-shell{min-width:0;overflow:hidden;padding:7px;border-radius:18px;background:var(--beta-surface);box-shadow:8px 8px 18px var(--beta-lo),-8px -8px 18px var(--beta-hi);--ha-card-background:transparent;--ha-card-box-shadow:none;--ha-card-border-width:0;--ha-card-border-radius:13px;--ha-card-border-color:transparent}
         .card-shell>*{width:100%;max-width:100%}
         .notice{padding:18px;border-radius:15px;color:var(--beta-muted);text-align:center}
-        @media(max-width:700px){.app{padding:13px 11px 22px}.nav{gap:8px;margin:0 -4px;padding-bottom:14px}.tab{min-height:42px;padding:0 12px}.view-head{margin:8px 0 14px}h1{font-size:24px}.sections{gap:12px}.cards{grid-template-columns:1fr;gap:11px}.manual-frame{height:calc(100svh - 120px);min-height:420px}}
+        .settings-field{min-width:0;margin:0 0 19px;padding:0;border:0}.settings-field legend,.settings-field-label{display:block;margin:0 0 6px;padding:0;color:var(--beta-ink);font-size:13px;font-weight:700;line-height:1.4}.settings-field-help{margin:0 0 9px;color:var(--beta-muted);font-size:12px;line-height:1.5}.settings-field-error{margin:7px 0 0;color:#c94c4c;font-size:12px;line-height:1.4}.settings-control,.settings-entity-search{display:block;width:100%;min-height:42px;padding:8px 11px;border:1px solid color-mix(in srgb,var(--beta-muted) 32%,transparent);border-radius:8px;background:var(--beta-surface);color:var(--beta-ink);font:inherit;font-size:14px}.settings-control:focus,.settings-entity-search:focus{outline:2px solid var(--beta-accent);outline-offset:1px}.settings-number-wrap{display:flex;align-items:center;gap:10px}.settings-number-wrap .settings-control{max-width:220px}.settings-unit{color:var(--beta-muted);font-size:13px}.settings-toggle-label{display:flex;align-items:flex-start;gap:10px;min-height:24px;color:var(--beta-ink);font-size:13px;font-weight:700;line-height:1.4}.settings-toggle-label input,.settings-entity-option input{width:18px;height:18px;flex:none;margin:1px 0 0;accent-color:var(--beta-accent)}.settings-toggle-field .settings-field-help{margin:7px 0 0 28px}.settings-entity-search{margin:8px 0}.settings-entity-list{max-height:230px;overflow:auto;border:1px solid color-mix(in srgb,var(--beta-muted) 24%,transparent);border-radius:8px}.settings-entity-option{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:42px;padding:7px 10px;border-bottom:1px solid color-mix(in srgb,var(--beta-muted) 15%,transparent);color:var(--beta-ink);font-size:13px;cursor:pointer}.settings-entity-option:last-child{border-bottom:0}.settings-entity-option[hidden]{display:none}.settings-entity-option small{overflow:hidden;color:var(--beta-muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}.settings-empty-entities{margin:0;padding:12px;color:var(--beta-muted);font-size:12px}
+        .settings-view{padding:8px 3px 24px}.settings-heading{max-width:760px;margin:8px 0 24px}.settings-heading p,.settings-content-head p{margin:8px 0 0;color:var(--beta-muted);font-size:14px;line-height:1.55}.settings-layout{display:grid;grid-template-columns:minmax(210px,270px) minmax(0,1fr);gap:22px;align-items:start}.settings-nav{display:grid;gap:8px;align-content:start}.settings-group{display:flex;align-items:center;gap:11px;min-height:48px;padding:9px 13px;border:0;border-radius:12px;background:var(--beta-surface);box-shadow:5px 5px 11px var(--beta-lo),-5px -5px 11px var(--beta-hi);color:var(--beta-muted);font:inherit;font-size:13px;font-weight:650;text-align:left;cursor:pointer}.settings-group ha-icon{flex:none;color:var(--beta-accent);--mdc-icon-size:20px}.settings-group span{min-width:0;line-height:1.35}.settings-group[aria-current="true"]{color:var(--beta-ink);box-shadow:inset 4px 4px 9px var(--beta-lo),inset -4px -4px 9px var(--beta-hi)}.settings-group:disabled{opacity:.72;cursor:default}.settings-content{min-width:0;padding:4px 3px}.settings-content-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}h2{margin:0;font-size:20px;line-height:1.3}.settings-content-head p{max-width:760px;font-size:13px}.settings-form-host{min-width:0}.settings-form-host ha-form{display:block;--ha-form-field-gap:18px}.settings-empty{padding:20px 0;color:var(--beta-muted);font-size:14px}.settings-warning,.settings-error,.settings-notice{margin:12px 0;padding:12px 14px;border-left:3px solid var(--beta-warm);background:var(--beta-surface);color:var(--beta-ink);font-size:13px;line-height:1.5}.settings-error{border-color:#c94c4c}.settings-notice{border-color:var(--beta-accent)}.settings-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--beta-muted) 24%,transparent)}.settings-save,.settings-discard{min-height:42px;padding:0 16px;border:0;border-radius:10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.settings-save{background:var(--beta-accent);color:#fff}.settings-discard{background:var(--beta-surface);color:var(--beta-ink);box-shadow:4px 4px 9px var(--beta-lo),-4px -4px 9px var(--beta-hi)}.settings-save:disabled,.settings-discard:disabled{opacity:.6;cursor:progress}
+        @media(max-width:700px){.app{padding:13px 11px 22px}.nav{gap:8px;margin:0 -4px;padding-bottom:14px}.tab{min-height:42px;padding:0 12px}.view-head{margin:8px 0 14px}h1{font-size:24px}.sections{gap:12px}.cards{grid-template-columns:1fr;gap:11px}.manual-frame{height:calc(100svh - 120px);min-height:420px}.settings-view{padding:5px 1px 18px}.settings-heading{margin:7px 0 17px}.settings-layout{grid-template-columns:minmax(0,1fr);gap:16px}.settings-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.settings-group{min-height:46px;padding:8px 9px;font-size:12px}.settings-content{padding:0 2px}.settings-actions{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--beta-bg)}}
         @media(prefers-reduced-motion:reduce){.tab{transition:none}}
       </style>
       <main class="app" data-dark="${dark}"><div class="frame">
         <nav class="nav" aria-label="${this._text("controls")}">${tabs}</nav>
-        ${manual ? `<iframe class="manual-frame" title="${this._text("manual")}" src="/aquecimento_ninjas/manual.html?theme=${dark ? "dark" : "light"}"></iframe>` : activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div>${scheduleView && isAdmin ? `<div class="view-actions"><span class="schedule-state" data-enabled="${this._scheduleEnabled}">${this._scheduleEnabled ? "ON" : "OFF"}</span><button type="button" class="view-icon schedule-toggle" aria-label="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" title="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" aria-pressed="${this._scheduleEnabled}" ${!this._scheduleStateLoaded || this._scheduleToggleBusy ? "disabled" : ""}><ha-icon icon="${this._scheduleEnabled ? "mdi:calendar-clock" : "mdi:calendar-remove"}"></ha-icon></button></div>` : `<div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div>`}</div>${this._scheduleError ? `<div class="schedule-error" role="alert">${this._escape(this._scheduleError)}</div>` : ""}<div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
+        ${manual ? `<iframe class="manual-frame" title="${this._text("manual")}" src="/aquecimento_ninjas/manual.html?theme=${dark ? "dark" : "light"}"></iframe>` : settingsView ? this._settingsMarkup() : activeView && this._helpers ? `<div class="view-head"><div><div class="eyebrow">${this._text("controls")}</div><h1>${this._escape(activeView.title || "")}</h1></div>${scheduleView && isAdmin ? `<div class="view-actions"><span class="schedule-state" data-enabled="${this._scheduleEnabled}">${this._scheduleEnabled ? "ON" : "OFF"}</span><button type="button" class="view-icon schedule-toggle" aria-label="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" title="${this._text(this._scheduleEnabled ? "scheduleOn" : "scheduleOff")}" aria-pressed="${this._scheduleEnabled}" ${!this._scheduleStateLoaded || this._scheduleToggleBusy ? "disabled" : ""}><ha-icon icon="${this._scheduleEnabled ? "mdi:calendar-clock" : "mdi:calendar-remove"}"></ha-icon></button><button type="button" class="view-icon settings-link" aria-label="${this._text("integrationSettings")}" title="${this._text("integrationSettings")}"><ha-icon icon="mdi:cog-outline"></ha-icon></button></div>` : `<div class="view-icon"><ha-icon icon="${this._escape(activeView.icon || "mdi:view-dashboard-outline")}"></ha-icon></div>`}</div>${this._scheduleError ? `<div class="schedule-error" role="alert">${this._escape(this._scheduleError)}</div>` : ""}<div class="sections${activeView.path === "charts" ? " charts-view" : ""}" id="sections"></div>` : `<div class="notice">${this._escape(this._error || this._text(activeView ? "loading" : "unavailable"))}</div>`}
       </div></main>`;
 
     this.shadowRoot.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
-      this._activePath = tab.dataset.path;
+      const path = tab.dataset.path;
+      if (path === "settings") {
+        void this._openSettings();
+        return;
+      }
+      if (this._activePath === "settings") {
+        void this._deleteSettingsFlow();
+        this._settingsStep = null;
+        this._settingsData = {};
+        this._settingsGroup = "";
+      }
+      this._activePath = path;
       this._render();
     }));
     this.shadowRoot.querySelector(".schedule-toggle")?.addEventListener("click", () => void this._toggleSchedule());
+    this.shadowRoot.querySelector(".settings-link")?.addEventListener("click", () => void this._openSettings());
+    this.shadowRoot.querySelectorAll(".settings-group").forEach((button) => button.addEventListener("click", () => {
+      void this._selectSettingsGroup(button.dataset.settingsGroup);
+    }));
+    this.shadowRoot.querySelector(".settings-discard")?.addEventListener("click", () => void this._discardSettings());
+    this.shadowRoot.querySelector(".settings-save")?.addEventListener("click", () => void this._submitSettings());
+    this._renderSettingsForm();
 
     this._cardElements = [];
     if (!activeView || !this._helpers) return;

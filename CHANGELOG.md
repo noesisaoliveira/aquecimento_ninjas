@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.18 – 2026-12-04
+
+- Add a branded Beta Labs settings page with bilingual helper text and native Options Flow validation.
+
 ## 2.0.17 – 2026-12-04
 
 - Register the Portuguese manual route so language switching works in Home Assistant.

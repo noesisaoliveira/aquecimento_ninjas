@@ -69,6 +69,7 @@
           "notify_battery": "Notificar bateria fraca",
           "notify_sensor_failure": "Notificar falhas dos sensores",
           "notify_not_heating": "Notificar quando uma divisão não aquece",
+          "notify_runtime_warning": "Notificar 10 minutos antes do desligar automático",
           "battery_threshold": "Limite de bateria fraca"
         },
         "data_description": {
@@ -184,6 +185,11 @@
           "emergency_hours": "Duração máxima da emergência"
         },
         "data_description": {
+          "boiler_climate": "Seleciona a entidade climate existente que controla a caldeira. Esta opção só aparece quando é usado um termóstato de caldeira existente.",
+          "boiler_switch": "Relé opcional que liga fisicamente a caldeira. Seleciona o interruptor ligado à caldeira, não uma válvula de radiador.",
+          "cold_tolerance": "A caldeira liga quando a temperatura de referência desce este valor abaixo do objetivo.",
+          "hot_tolerance": "A caldeira desliga quando a temperatura de referência sobe este valor acima do objetivo.",
+          "min_cycle": "Tempo mínimo entre alterações do estado da caldeira. Um ciclo mais longo pode reduzir o desgaste do relé.",
           "pump_overrun_protection": "Desliga a caldeira 0,1 °C antes do objetivo para manter as válvulas dos radiadores abertas e aproveitar o calor residual. Com um termóstato existente, a integração reduz em 0,1 °C o objetivo que lhe envia.",
           "emergency_pin": "PIN numérico (4 a 8 dígitos) pedido antes de o botão de emergência do painel Manutenção ligar a caldeira, ignorando todos os sensores. Vazio = botão desativado.",
           "emergency_hours": "A caldeira é desligada automaticamente passado este tempo."
@@ -198,9 +204,21 @@
           "direct_control": "Controlar esta válvula diretamente (sem Better Thermostat)",
           "valves": "Válvulas de radiador (TRV) da divisão",
           "sensor": "Sensor de temperatura da divisão",
+          "humidity_sensor": "Sensor de humidade da divisão",
           "batteries": "Sensores de bateria das válvulas",
           "windows": "Sensores de janela",
           "add_another": "Adicionar outra divisão"
+        },
+        "data_description": {
+          "room_name": "Usa um nome único e reconhecível; aparece em todo o painel de aquecimento.",
+          "climate": "Seleciona o Better Thermostat da divisão ou a entidade climate da TRV quando o controlo direto está ativo.",
+          "direct_control": "Ativa apenas se esta integração for controlar diretamente a TRV. Remove-a primeiro do Better Thermostat para evitar comandos concorrentes.",
+          "valves": "Seleciona as válvulas de radiador geridas pelo Better Thermostat desta divisão. No controlo direto, a entidade climate selecionada é a única válvula.",
+          "sensor": "Seleciona o sensor de temperatura usado para calcular a necessidade de aquecimento da divisão.",
+          "humidity_sensor": "Sensor de humidade separado e opcional. Se ficar vazio, lê a humidade do sensor de temperatura quando disponível.",
+          "batteries": "Sensores de bateria opcionais das válvulas da divisão. Usados no painel e nas notificações de bateria fraca.",
+          "windows": "Sensores de contacto opcionais para pausar o aquecimento e indicar janelas abertas nesta divisão.",
+          "add_another": "Adiciona outra divisão a seguir. A integração suporta até cinco válvulas de radiador no total."
         }
       },
       "presence": {
@@ -213,7 +231,19 @@
           "notify_battery": "Notificar bateria fraca",
           "notify_sensor_failure": "Notificar falhas dos sensores",
           "notify_not_heating": "Notificar quando uma divisão não aquece",
+          "notify_runtime_warning": "Notificar 10 minutos antes do desligar automático",
           "battery_threshold": "Limite de bateria fraca"
+        },
+        "data_description": {
+          "persons": "Opcional. O modo ausente liga quando todos estão ausentes durante o atraso e desliga quando alguém regressa.",
+          "away_delay": "Tempo durante o qual todos têm de estar ausentes antes de ativar o modo ausente.",
+          "notify_service": "Serviço notify opcional do Home Assistant, por exemplo notify.mobile_app_o_meu_telemovel.",
+          "notify_windows": "Envia uma notificação quando um sensor de janela configurado indica que está aberta.",
+          "notify_battery": "Envia uma notificação quando a bateria de uma válvula configurada fica abaixo do limite.",
+          "notify_sensor_failure": "Envia uma notificação quando um sensor configurado deixa de fornecer leituras.",
+          "notify_not_heating": "Avisa quando uma divisão pede calor, mas a caldeira ou a divisão não responde como esperado.",
+          "notify_runtime_warning": "Envia um aviso dez minutos antes do desligar por duração máxima.",
+          "battery_threshold": "Notifica quando um sensor de bateria configurado fica abaixo desta percentagem."
         }
       },
       "automation": {
@@ -226,13 +256,27 @@
           "enable_master": "Aplicar o interruptor geral do aquecimento",
           "apply_interval": "Intervalo para reaplicar a temperatura",
           "max_runtime_hours": "Duração máxima do aquecimento (0 = desativado)",
-          "notify_runtime_warning": "Notificar 10 minutos antes do desligar automático",
           "master_settle_seconds": "Atraso após ligar o aquecimento",
           "verify_seconds": "Confirmar o comando do termóstato após",
           "verify_retries": "Tentativas de reenvio do comando",
           "slow_sensors": "Sensores de temperatura lentos",
           "battery_check_hour": "Hora da verificação diária das baterias",
           "battery_check_minute": "Minuto da verificação diária das baterias"
+        },
+        "data_description": {
+          "enable_mode_apply": "Quando ativo, as alterações a Conforto ou Eco aplicam os objetivos guardados aos termóstatos das divisões.",
+          "enable_slider_sync": "Quando ativo, as alterações manuais do objetivo do termóstato atualizam o objetivo Conforto ou Eco ativo.",
+          "enable_presence": "Permite que as entidades de pessoa configuradas ativem ou desativem o modo ausente.",
+          "enable_away_target": "Aplica a temperatura de ausência enquanto o modo está ativo. Desativado, o controlo de ausência continua disponível sem alterar os objetivos das divisões.",
+          "enable_master": "Permite que o interruptor geral controle a caldeira e os termóstatos das divisões.",
+          "apply_interval": "Frequência com que o objetivo atual é reaplicado para manter os termóstatos sincronizados.",
+          "max_runtime_hours": "Limite de segurança para um período contínuo de aquecimento. Define 0 para desativar o desligar automático.",
+          "master_settle_seconds": "Tempo de espera após ativar o aquecimento antes de enviar comandos aos termóstatos.",
+          "verify_seconds": "Tempo de espera antes de confirmar se o termóstato aceitou um comando.",
+          "verify_retries": "Número de tentativas para reenviar um comando não confirmado.",
+          "slow_sensors": "Usa para sensores que só comunicam quando a leitura muda; passam a ser considerados em falha após oito horas sem leituras, em vez de três.",
+          "battery_check_hour": "Hora da verificação diária das baterias, segundo a hora local do Home Assistant.",
+          "battery_check_minute": "Minuto da verificação diária das baterias."
         }
       },
       "windows": {
@@ -244,6 +288,14 @@
           "window_drop_minutes": "Período da queda de temperatura",
           "window_min_pause_minutes": "Pausa mínima após queda de temperatura",
           "window_max_pause_minutes": "Pausa máxima após queda de temperatura"
+        },
+        "data_description": {
+          "enable_windows": "Pausa o aquecimento da divisão afetada enquanto um dos sensores de janela configurados estiver aberto.",
+          "window_contact_seconds": "Ignora alterações de contacto mais curtas para evitar reagir à instabilidade momentânea do sensor.",
+          "window_drop_degrees": "Queda de temperatura necessária para detetar uma janela aberta.",
+          "window_drop_minutes": "Período durante o qual a queda de temperatura configurada tem de ocorrer.",
+          "window_min_pause_minutes": "Pausa mínima aplicada após um evento de queda de temperatura.",
+          "window_max_pause_minutes": "Pausa máxima aplicada após um evento de queda de temperatura."
         }
       },
       "schedule": {
@@ -260,6 +312,9 @@
         "description": "Foram encontrados {count} horários criados pela integração Scheduler. Esta ação apaga-os permanentemente.",
         "data": {
           "confirm_delete": "Compreendo e quero apagar todos os horários"
+        },
+        "data_description": {
+          "confirm_delete": "Deixa desmarcado para cancelar. Ao marcar e guardar, todos os horários Scheduler encontrados serão apagados permanentemente."
         }
       },
       "dashboard": {
@@ -274,7 +329,11 @@
         },
         "data_description": {
           "language": "Alterar esta opção não atualiza os painéis existentes. Seleciona «Recriar o painel agora» para aplicar o novo idioma; as alterações manuais serão substituídas.",
-          "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs."
+          "create_dashboard": "Cria ou mantém o painel normal do Aquecimento Ninjas. Desativar esta opção não remove um painel existente.",
+          "beta_labs": "Cria um painel neumórfico separado com os mesmos controlos de aquecimento. Desmarca para remover apenas o painel Beta Labs.",
+          "dashboard_title": "Título apresentado nos painéis criados pela integração.",
+          "dashboard_style": "Escolhe os cartões Melhorados com Mushroom ou os cartões normais do Home Assistant. Automático usa Melhorados quando o Mushroom está instalado.",
+          "regenerate_dashboard": "Reconstrói já o painel para aplicar opções como idioma ou estilo. As alterações manuais ao painel serão substituídas."
         }
       }
     },

@@ -69,6 +69,7 @@
           "notify_battery": "Notify low batteries",
           "notify_sensor_failure": "Notify sensor failures",
           "notify_not_heating": "Notify when a room is not heating",
+          "notify_runtime_warning": "Notify 10 minutes before automatic shutdown",
           "battery_threshold": "Low battery threshold"
         },
         "data_description": {
@@ -184,6 +185,11 @@
           "emergency_hours": "Emergency maximum duration"
         },
         "data_description": {
+          "boiler_climate": "Select the existing climate entity that controls the boiler. This option is only shown when using an existing boiler thermostat.",
+          "boiler_switch": "Optional relay that physically switches the boiler. Choose the relay connected to the boiler, not a room radiator valve.",
+          "cold_tolerance": "The boiler starts when the reference temperature falls this far below the target.",
+          "hot_tolerance": "The boiler stops when the reference temperature rises this far above the target.",
+          "min_cycle": "Minimum time between boiler state changes. A longer cycle can reduce wear on the relay.",
           "pump_overrun_protection": "Turn the boiler off 0.1 °C before its target so radiator valves can remain open and residual heat can circulate. For an existing boiler thermostat, the integration lowers the target it sends by 0.1 °C.",
           "emergency_pin": "Numeric PIN (4 to 8 digits) asked before the emergency button in the Maintenance panel turns the boiler on, ignoring all sensors. Empty = button disabled.",
           "emergency_hours": "The boiler is turned off automatically after this time."
@@ -198,9 +204,21 @@
           "direct_control": "Control this valve directly (without Better Thermostat)",
           "valves": "Radiator valves (TRV) of the room",
           "sensor": "Room temperature sensor",
+          "humidity_sensor": "Room humidity sensor",
           "batteries": "Valve battery sensors",
           "windows": "Window sensors",
           "add_another": "Add another room"
+        },
+        "data_description": {
+          "room_name": "Use a unique, recognizable name; it is shown throughout the heating dashboard.",
+          "climate": "Select the room's Better Thermostat, or the TRV climate entity when direct control is enabled.",
+          "direct_control": "Enable only when this integration should control the TRV directly. Remove it from Better Thermostat first to avoid competing commands.",
+          "valves": "Select the radiator valves managed by this room's Better Thermostat. Direct-control rooms use the selected climate entity as their only valve.",
+          "sensor": "Choose the temperature sensor used to calculate heating demand for this room.",
+          "humidity_sensor": "Optional separate humidity sensor. If empty, humidity is read from the temperature sensor when available.",
+          "batteries": "Optional battery sensors for this room's radiator valves. Used for dashboard status and low-battery notifications.",
+          "windows": "Optional contact sensors used to pause heating and report open windows for this room.",
+          "add_another": "Add another room after this one. The integration supports up to five radiator valves in total."
         }
       },
       "presence": {
@@ -213,7 +231,19 @@
           "notify_battery": "Notify low batteries",
           "notify_sensor_failure": "Notify sensor failures",
           "notify_not_heating": "Notify when a room is not heating",
+          "notify_runtime_warning": "Notify 10 minutes before automatic shutdown",
           "battery_threshold": "Low battery threshold"
+        },
+        "data_description": {
+          "persons": "Optional. Away mode starts after everyone has been away for the delay and ends when someone returns.",
+          "away_delay": "How long everyone must be away before the integration enables away mode.",
+          "notify_service": "Optional Home Assistant notify service, for example notify.mobile_app_my_phone.",
+          "notify_windows": "Send a notification when a configured window sensor reports an open window.",
+          "notify_battery": "Send a notification when a configured valve battery drops below the threshold.",
+          "notify_sensor_failure": "Send a notification when a configured room sensor stops providing readings.",
+          "notify_not_heating": "Warn when a room requests heat but the boiler or room does not respond as expected.",
+          "notify_runtime_warning": "Send a warning ten minutes before the maximum-runtime shutoff.",
+          "battery_threshold": "Notify when a configured battery sensor falls below this percentage."
         }
       },
       "automation": {
@@ -226,13 +256,27 @@
           "enable_master": "Enforce the master heating switch",
           "apply_interval": "Temperature re-apply interval",
           "max_runtime_hours": "Maximum heating runtime (0 = disabled)",
-          "notify_runtime_warning": "Notify 10 minutes before automatic shutdown",
           "master_settle_seconds": "Delay after turning heating on",
           "verify_seconds": "Verify thermostat command after",
           "verify_retries": "Thermostat command retries",
           "slow_sensors": "Slow temperature sensors",
           "battery_check_hour": "Daily battery check hour",
           "battery_check_minute": "Daily battery check minute"
+        },
+        "data_description": {
+          "enable_mode_apply": "When enabled, changes to Comfort or Eco apply their saved targets to the room thermostats.",
+          "enable_slider_sync": "When enabled, manual thermostat target changes update the active Comfort or Eco target.",
+          "enable_presence": "Let configured person entities switch the heating system into or out of away mode.",
+          "enable_away_target": "Apply the configured away temperature while away mode is active. When disabled, the away control remains available without changing room targets.",
+          "enable_master": "Allow the master heating switch to control the boiler and room thermostats.",
+          "apply_interval": "How often the integration reapplies the current target to keep room thermostats in sync.",
+          "max_runtime_hours": "Safety limit for one continuous heating run. Set to 0 to disable the automatic shutoff.",
+          "master_settle_seconds": "Wait this long after enabling heating before sending thermostat commands.",
+          "verify_seconds": "Wait this long before checking whether a thermostat accepted a command.",
+          "verify_retries": "How many times to retry a thermostat command that was not confirmed.",
+          "slow_sensors": "Use this for sensors that report only when readings change; their failure timeout becomes eight hours instead of three.",
+          "battery_check_hour": "Hour of the daily battery check, using the Home Assistant local time.",
+          "battery_check_minute": "Minute of the daily battery check."
         }
       },
       "windows": {
@@ -244,6 +288,14 @@
           "window_drop_minutes": "Temperature drop period",
           "window_min_pause_minutes": "Minimum pause after temperature drop",
           "window_max_pause_minutes": "Maximum pause after temperature drop"
+        },
+        "data_description": {
+          "enable_windows": "Pause the affected room's heating while one of its configured window sensors is open.",
+          "window_contact_seconds": "Ignore shorter contact changes to avoid reacting to a briefly unstable window sensor.",
+          "window_drop_degrees": "Temperature decrease required before the integration treats an open window as detected.",
+          "window_drop_minutes": "Time window in which the configured temperature decrease must occur.",
+          "window_min_pause_minutes": "Shortest pause applied after a temperature-drop window event.",
+          "window_max_pause_minutes": "Longest pause applied after a temperature-drop window event."
         }
       },
       "schedule": {
@@ -260,6 +312,9 @@
         "description": "Found {count} schedules created by the Scheduler integration. This permanently deletes all of them.",
         "data": {
           "confirm_delete": "I understand and want to delete all schedules"
+        },
+        "data_description": {
+          "confirm_delete": "Leave unchecked to cancel. Checking this and saving permanently removes every Scheduler schedule found."
         }
       },
       "dashboard": {
@@ -274,7 +329,11 @@
         },
         "data_description": {
           "language": "Changing this setting does not update existing dashboards. Select 'Recreate the dashboard now' to apply the new language; this overwrites manual dashboard edits.",
-          "beta_labs": "Creates a separate neumorphic dashboard with the same heating controls. Uncheck to remove only the Beta Labs dashboard."
+          "create_dashboard": "Create or maintain the standard Aquecimento Ninjas dashboard. The existing dashboard is not removed when this is turned off.",
+          "beta_labs": "Creates a separate neumorphic dashboard with the same heating controls. Uncheck to remove only the Beta Labs dashboard.",
+          "dashboard_title": "Title shown on dashboards created by the integration.",
+          "dashboard_style": "Choose the enhanced Mushroom-based cards or the standard Home Assistant cards. Automatic uses enhanced cards when Mushroom is installed.",
+          "regenerate_dashboard": "Rebuild the dashboard now to apply settings such as language or style. Manual dashboard edits will be overwritten."
         }
       }
     },
