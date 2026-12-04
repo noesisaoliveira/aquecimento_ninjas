@@ -78,6 +78,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
     _remove_stale_entities(hass, entry, controller)
 
     controller.async_start()
+    if controller.multizone_enabled:
+        controller.request_multizone_update()
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     if controller.config.get(CONF_CREATE_DASHBOARD, True):

@@ -15,7 +15,8 @@ Até **5 válvulas de radiador (TRV)**, assistente de configuração e painel co
 - **Mudar no termóstato = novo valor** – mudar o objetivo de uma divisão no cartão do termóstato (ou no botão da
   válvula) guarda-o como temperatura de conforto ou eco dessa divisão.
 - **Modo ausente** – automático quando todos estão fora durante um tempo configurável, ou manual; usa uma temperatura ausente.
-- **Divisões de referência da caldeira** – escolhes que divisões a caldeira lê; com duas ou mais usa a média.
+- **Multizone** – interruptor no cabeçalho de Aquecimento do Beta Labs, junto ao aquecimento geral; no painel normal fica em Modo e presença. Ligado, mantém a procura de calor enquanto qualquer divisão ativa estiver abaixo do seu alvo atual. Divisões pausadas por janela e divisões excluídas do Boost não bloqueiam as restantes.
+- **Referência da caldeira** – com Multizone desligado, escolhes que divisões a caldeira lê; com duas ou mais usa a média. Com Multizone ligado, a seleção é ignorada e a referência representa a maior diferença entre a temperatura e o alvo das divisões ativas.
 - **Termóstato da caldeira** – usa um existente (ex.: `generic_thermostat`) ou a integração cria um.
 - **Teste direto de uma TRV** – na configuração da divisão, ativa "Controlar esta válvula diretamente" e seleciona o climate Zigbee2MQTT da válvula. A integração envia o modo e a temperatura diretamente, sem passar pelo Better Thermostat. Remove primeiro essa válvula do Better Thermostat para evitar comandos concorrentes; o Better Thermostat continua necessário para as restantes divisões.
 - **Boost** – aquece só as divisões escolhidas até uma temperatura de boost durante 30 min a 6 h; as outras divisões ficam desligadas e no fim tudo é reposto.

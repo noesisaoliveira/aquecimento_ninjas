@@ -309,6 +309,7 @@ class HeatingController:
         self.comfort: dict[str, HelperNumber] = {}
         self.eco: dict[str, HelperNumber] = {}
         self.use_for_boiler: dict[str, AquecimentoSwitch] = {}
+        self.multizone: AquecimentoSwitch | None = None
         self.boiler_entity: BoilerThermostat | None = None
 
         self.boost_hours: HelperNumber | None = None
@@ -409,6 +410,10 @@ class HeatingController:
         return bool(self.away and self.away.is_on)
 
     @property
+    def multizone_enabled(self) -> bool:
+        return bool(self.multizone and self.multizone.is_on)
+
+    @property
     def comfort_mode(self) -> bool:
         return bool(self.mode and self.mode.current_option == MODE_COMFORT)
 
@@ -438,9 +443,11 @@ class HeatingController:
         self.hass.async_create_task(self._async_mode_changed(previous))
 
     async def _async_mode_changed(self, previous: str) -> None:
-        if previous == MODE_MANUAL and self.master_on:
+        if (previous == MODE_MANUAL or self.multizone_enabled) and self.master_on:
             await self._set_boiler_target()
         await self.async_apply()
+        if self.multizone_enabled:
+            self.notify_temperatures()
 
     def room_by_climate(self, entity_id: str) -> Room | None:
         return next((r for r in self.rooms if r.climate == entity_id), None)
@@ -456,7 +463,20 @@ class HeatingController:
         return [t for r in self.rooms if (t := self.room_temperature(r)) is not None]
 
     def reference(self) -> tuple[float | None, list[str]]:
-        """Average of rooms marked 'use for boiler'; first room as fallback."""
+        """Return the selected reference or the effective temperature of active zones."""
+        if self.multizone_enabled:
+            zones = [
+                (room.name, temperature, target)
+                for room in self.rooms
+                if (target := self.room_plan(room)[0]) is not None
+                and (temperature := self.room_temperature(room)) is not None
+            ]
+            if not zones:
+                return None, []
+            highest_target = max(target for _, _, target in zones)
+            largest_deficit = max(target - temperature for _, temperature, target in zones)
+            return round(highest_target - largest_deficit, 1), [name for name, _, _ in zones]
+
         used = [
             (r.name, t)
             for r in self.rooms
@@ -478,6 +498,8 @@ class HeatingController:
     @callback
     def notify_temperatures(self) -> None:
         async_dispatcher_send(self.hass, self.signal_temperatures)
+        if self.multizone_enabled:
+            self.request_boiler_target()
 
     # ---------- lifecycle ----------
 
@@ -734,6 +756,12 @@ class HeatingController:
             self.hass.async_create_task(self._set_boiler_target())
 
     @callback
+    def request_multizone_update(self) -> None:
+        self.notify_temperatures()
+        if not self.multizone_enabled:
+            self.request_boiler_target()
+
+    @callback
     def _periodic_apply(self, _now: datetime) -> None:
         self.request_apply()
 
@@ -853,9 +881,14 @@ class HeatingController:
 
     async def _set_boiler_target(self) -> None:
         """On heating start, set the boiler to the highest room target of the current mode."""
-        if self.away_on or self.boost_active or self.manual_mode:
-            return
-        targets = [t for r in self.rooms if (t := self._room_target(r)) is not None]
+        if self.multizone_enabled:
+            targets = [
+                target for room in self.rooms if (target := self.room_plan(room)[0]) is not None
+            ]
+        else:
+            if self.away_on or self.boost_active or self.manual_mode:
+                return
+            targets = [t for r in self.rooms if (t := self._room_target(r)) is not None]
         if not targets:
             return
         target = max(targets)
@@ -1471,6 +1504,7 @@ class HeatingController:
             return
         rt.paused, rt.pause_reason, rt.paused_since = True, reason, dt_util.utcnow()
         async_dispatcher_send(self.hass, self.signal_diagnostics)
+        self.notify_temperatures()
         await self._send(room, HVACMode.OFF, None)
         if self.config.get(CONF_NOTIFY_WINDOWS, True):
             key = "window_drop" if reason == "temperature" else "window"
@@ -1480,6 +1514,7 @@ class HeatingController:
         rt = self.runtime[room.id]
         rt.paused, rt.pause_reason, rt.paused_since = False, None, None
         async_dispatcher_send(self.hass, self.signal_diagnostics)
+        self.notify_temperatures()
         if not self.master_on:
             return
         if self.boost_active:

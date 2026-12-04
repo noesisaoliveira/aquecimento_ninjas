@@ -26,7 +26,7 @@
           "emergency_hours": "Emergency maximum duration"
         },
         "data_description": {
-          "boiler_climate": "Climate entity that fires the boiler. Set its target sensor to the 'Reference temperature' sensor of this integration.",
+          "boiler_climate": "Climate entity that fires the boiler. Set its target sensor to this integration's Reference temperature sensor. With Multizone enabled, the reference represents the largest active-room target deficit; room selections are ignored.",
           "boiler_switch": "Switch that turns the boiler on. Optional for an existing thermostat (used for the statistics).",
           "pump_overrun_protection": "Turn the boiler off 0.1 °C before its target so radiator valves can remain open and residual heat can circulate. For an existing boiler thermostat, the integration lowers the target it sends by 0.1 °C.",
           "cold_tolerance": "Boiler turns on when the reference temperature is this much below the target.",
@@ -185,7 +185,7 @@
           "emergency_hours": "Emergency maximum duration"
         },
         "data_description": {
-          "boiler_climate": "Select the existing climate entity that controls the boiler. This option is only shown when using an existing boiler thermostat.",
+          "boiler_climate": "Select the existing climate entity that controls the boiler. This option is only shown when using an existing boiler thermostat. With Multizone enabled, set its target sensor to the integration's Reference temperature entity.",
           "boiler_switch": "Optional relay that physically switches the boiler. Choose the relay connected to the boiler, not a room radiator valve.",
           "cold_tolerance": "The boiler starts when the reference temperature falls this far below the target.",
           "hot_tolerance": "The boiler stops when the reference temperature rises this far above the target.",
@@ -395,6 +395,7 @@
     },
     "switch": {
       "master": { "name": "Heating on" },
+      "multizone": { "name": "Multizone" },
       "away": { "name": "Away mode" },
       "boost": { "name": "Boost" },
       "boost_room": { "name": "{room} boost" },

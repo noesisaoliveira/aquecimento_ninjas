@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.19 – 2026-12-04
+
+- Add an optional Multizone mode that keeps boiler demand active until every participating room reaches its target.
+- Add the Multizone switch to Beta Labs and regular dashboards, including a non-destructive update for saved dashboards.
+- Fix missing room-step placeholders in the custom settings page.
+
 ## 2.0.18 – 2026-12-04
 
 - Add a branded Beta Labs settings page with bilingual helper text and native Options Flow validation.

@@ -15,7 +15,8 @@ Up to **5 radiator valves (TRVs)**, a setup wizard, and an automatically created
 - **Change on the thermostat = new setting** – changing a room's target on its thermostat card (or the valve knob)
   saves it as that room's comfort or eco temperature.
 - **Away mode** – automatic when everyone has been away for a configurable time, or manual; uses an away temperature.
-- **Boiler reference rooms** – choose which rooms the boiler thermostat reads; with two or more, it uses the average.
+- **Multizone** – a switch in the Beta Labs Heating header, beside master heating; in the regular dashboard it is in Mode & presence. When on, heat demand stays active while any participating room is below its current target. Rooms paused by windows or excluded from Boost do not block the others.
+- **Boiler reference rooms** – when Multizone is off, choose which room sensors the boiler thermostat reads; with two or more it uses their average. When Multizone is on, this selection is ignored and the reference represents the largest temperature-to-target deficit among active rooms.
 - **Boiler thermostat** – use an existing one (e.g. `generic_thermostat`) or let the integration create one.
 - **Direct TRV test** – in a room's configuration, enable "Control this valve directly" and select the Zigbee2MQTT climate entity for the valve. The integration sends mode and temperature directly, bypassing Better Thermostat. Remove that valve from Better Thermostat first to prevent competing commands; Better Thermostat remains required for other rooms.
 - **Boost** – heat only the selected rooms to a boost temperature for 30 min to 6 h; the other rooms are turned off and everything is restored at the end.

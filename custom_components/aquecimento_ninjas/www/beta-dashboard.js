@@ -431,9 +431,9 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
     return COPY[selectedDashboardLanguage(this._config, this.hass)][key];
   }
 
-  _optionText(path, fallback = "") {
+  _optionText(path, fallback = "", placeholders = {}) {
     const key = `component.aquecimento_ninjas.options.${path}`;
-    const translated = this.hass?.localize?.(key);
+    const translated = this.hass?.localize?.(key, placeholders);
     return translated && translated !== key ? translated : fallback;
   }
 
@@ -603,11 +603,12 @@ class AquecimentoNinjasBetaDashboard extends HTMLElement {
   _settingsMarkup() {
     const step = this._settingsStep;
     const isForm = step?.type === "form";
+    const placeholders = step?.description_placeholders || {};
     const title = isForm
-      ? this._optionText(`step.${step.step_id}.title`, this._optionText(`step.init.menu_options.${this._settingsGroup}`, this._text("settingsTitle")))
+      ? this._optionText(`step.${step.step_id}.title`, this._optionText(`step.init.menu_options.${this._settingsGroup}`, this._text("settingsTitle")), placeholders)
       : this._text("settingsTitle");
     const description = isForm
-      ? this._optionText(`step.${step.step_id}.description`, "")
+      ? this._optionText(`step.${step.step_id}.description`, "", placeholders)
       : this._text("settingsDescription");
     const categories = SETTINGS_GROUPS.map(({ id, icon }) => {
       const label = this._optionText(`step.init.menu_options.${id}`, id);

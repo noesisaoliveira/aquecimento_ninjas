@@ -26,7 +26,7 @@
           "emergency_hours": "Emergency maximum duration"
         },
         "data_description": {
-          "boiler_climate": "Climate entity that fires the boiler. Set its target sensor to the 'Reference temperature' sensor of this integration.",
+          "boiler_climate": "Climate entity that fires the boiler. Set its target sensor to this integration's Reference temperature sensor. With Multizone enabled, the reference represents the largest active-room target deficit; room selections are ignored.",
           "boiler_switch": "Switch that turns the boiler on. Optional for an existing thermostat (used for the statistics).",
           "pump_overrun_protection": "Turn the boiler off 0.1 °C before its target so radiator valves can remain open and residual heat can circulate. For an existing boiler thermostat, the integration lowers the target it sends by 0.1 °C.",
           "cold_tolerance": "Boiler turns on when the reference temperature is this much below the target.",

@@ -151,14 +151,14 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody>
     <tr><td>TRV</td><td>Thermostatic radiator valve that controls water flow through a radiator.</td></tr>
     <tr><td>Room thermostat</td><td>Usually a Better Thermostat entity that combines the room sensor and one or more TRVs.</td></tr>
-    <tr><td>Reference temperature</td><td>Average of the selected room sensors, used by the boiler thermostat.</td></tr>
+    <tr><td>Reference temperature</td><td>With Multizone off, the average of selected room sensors; with Multizone on, a demand value based on the largest active-room deficit.</td></tr>
     <tr><td>Entity ID</td><td>Home Assistant's technical identifier. Its exact value can vary; use the entity picker rather than copying an example ID.</td></tr>
   </tbody></table>
 </section>
 
 <section class="newpage">
   <h1 id="s-2"><span class="hn">2</span>System overview</h1>
-  <p>The integration coordinates room thermostats and the boiler. It can use an existing boiler climate entity or create its own on/off thermostat for a selected relay. Room sensors provide measured temperatures; selected rooms contribute to the boiler's reference temperature.</p>
+  <p>The integration coordinates room thermostats and the boiler. It can use an existing boiler climate entity or create its own on/off thermostat for a selected relay. With Multizone off, selected room sensors contribute to the boiler reference. With Multizone on, every active room target contributes to heat demand.</p>
   <svg viewBox="0 0 780 250" class="diagram" role="img" aria-label="Heating integration system overview">
     <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
     <rect x="18" y="26" width="205" height="72" rx="8" fill="#f7f9fc" stroke="#1f6feb" stroke-width="2"/>
@@ -288,7 +288,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   </tbody></table></div>
   <p>Blocks can be added, moved and resized in the editor; they cannot overlap or cross midnight. YAML Schedule helpers are read-only in the editor. The weekly editor requires Home Assistant 2026.5 or newer. Existing Scheduler integration schedules are not converted automatically; the integration offers a separate confirmed action to delete them.</p>
   <h2 id="s-6-5"><span class="hn">6.5</span>Boiler and reference temperature</h2>
-  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. The reference is the average of selected room temperatures; the first configured room is selected by default. If no selected room has a valid reading, the integration falls back to the first configured room with a valid sensor. Rooms with failed sensors are excluded. When heating starts in Comfort or Eco, the boiler target is set to the highest room target in that mode; this automatic target is skipped in Manual, Away and Boost.</p>
+  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Beta Labs Heating header beside master heating, or in Mode and presence on the regular dashboard. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
   <table><thead><tr><th>Boiler option</th><th>Purpose</th></tr></thead><tbody>
     <tr><td>Boiler switch</td><td>Relay used by an integration-created boiler climate; optional with an existing climate entity.</td></tr>
     <tr><td>Cold / hot tolerance</td><td>For an integration-created boiler thermostat, define how far the reference can fall below or rise above the target before switching.</td></tr>
@@ -320,7 +320,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h1 id="s-7"><span class="hn">7</span>Entity reference</h1>
   <p>The integration creates entities under one Home Assistant device. The exact entity IDs depend on the configured integration name, language and room labels. Use Home Assistant's entity picker or the integration device page to find the IDs in your installation.</p>
   <table><thead><tr><th>Platform</th><th>Entity labels and purpose</th></tr></thead><tbody>
-    <tr><td>Switch</td><td><b>Heating on</b>, <b>Away mode</b>, <b>Boost</b>, <b>Window detection by temperature drop</b>; per room: <b>{room} use for boiler</b> and <b>{room} boost</b>.</td></tr>
+    <tr><td>Switch</td><td><b>Heating on</b>, <b>Multizone</b>, <b>Away mode</b>, <b>Boost</b>, <b>Window detection by temperature drop</b>; per room: <b>{room} use for boiler</b> and <b>{room} boost</b>.</td></tr>
     <tr><td>Select</td><td><b>Mode</b>: Eco, Comfort or Manual.</td></tr>
     <tr><td>Number</td><td><b>Away temperature</b>, <b>Boost duration</b>, <b>Boost temperature</b>; per room: <b>{room} comfort</b> and <b>{room} eco</b>.</td></tr>
     <tr><td>Sensor</td><td><b>Reference temperature</b>, per-room target and optional humidity, house average/minimum/maximum/spread, boiler on-time/cycles/average cycle, boost end time and per-room last command.</td></tr>

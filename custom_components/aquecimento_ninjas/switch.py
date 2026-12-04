@@ -30,15 +30,19 @@ async def async_setup_entry(
         lambda: hass.async_create_task(controller.async_master_changed()),
     )
     away = AquecimentoSwitch(
-        controller, "away", False, "mdi:home-export-outline", controller.request_apply
+        controller, "away", False, "mdi:home-export-outline", controller.request_multizone_update
     )
     boost = BoostSwitch(controller)
     window_temp = AquecimentoSwitch(
         controller, "window_temperature_detection", True, "mdi:window-open-variant", lambda: None
     )
+    multizone = AquecimentoSwitch(
+        controller, "multizone", False, "mdi:home-thermometer", controller.request_multizone_update
+    )
     controller.master, controller.away, controller.boost_switch = master, away, boost
     controller.window_temperature_detection = window_temp
-    entities: list[SwitchEntity] = [master, away, boost, window_temp]
+    controller.multizone = multizone
+    entities: list[SwitchEntity] = [master, away, boost, window_temp, multizone]
 
     for index, room in enumerate(controller.rooms):
         use = AquecimentoSwitch(

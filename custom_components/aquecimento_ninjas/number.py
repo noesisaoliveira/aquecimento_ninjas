@@ -96,6 +96,9 @@ class HelperNumber(AquecimentoEntity, RestoreNumber):
         self._attr_native_value = value
         self.async_write_ha_state()
         if self._apply:
-            self.controller.request_apply()
+            if self._attr_translation_key == "away_temperature":
+                self.controller.request_multizone_update()
+            else:
+                self.controller.request_apply()
             if self._attr_translation_key in ("comfort", "eco"):
                 self.controller.request_boiler_target()

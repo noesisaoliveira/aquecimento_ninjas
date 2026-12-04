@@ -26,7 +26,7 @@
           "emergency_hours": "Duração máxima da emergência"
         },
         "data_description": {
-          "boiler_climate": "Entidade climate que liga a caldeira. Define o sensor alvo dela como o sensor 'Temperatura de referência' desta integração.",
+          "boiler_climate": "Entidade climate que liga a caldeira. Define o sensor alvo como 'Temperatura de referência' desta integração. Com Multizone ativo, a referência representa o maior défice entre alvo e temperatura das divisões ativas; a seleção de divisões é ignorada.",
           "boiler_switch": "Interruptor que liga a caldeira. Opcional com termóstato existente (usado nas estatísticas).",
           "pump_overrun_protection": "Desliga a caldeira 0,1 °C antes do objetivo para manter as válvulas dos radiadores abertas e aproveitar o calor residual. Com um termóstato existente, a integração reduz em 0,1 °C o objetivo que lhe envia.",
           "cold_tolerance": "A caldeira liga quando a temperatura de referência está este valor abaixo do objetivo.",
@@ -185,7 +185,7 @@
           "emergency_hours": "Duração máxima da emergência"
         },
         "data_description": {
-          "boiler_climate": "Seleciona a entidade climate existente que controla a caldeira. Esta opção só aparece quando é usado um termóstato de caldeira existente.",
+          "boiler_climate": "Seleciona a entidade climate existente que controla a caldeira. Esta opção só aparece quando é usado um termóstato existente. Com Multizone ativo, define o sensor alvo como a entidade Temperatura de referência da integração.",
           "boiler_switch": "Relé opcional que liga fisicamente a caldeira. Seleciona o interruptor ligado à caldeira, não uma válvula de radiador.",
           "cold_tolerance": "A caldeira liga quando a temperatura de referência desce este valor abaixo do objetivo.",
           "hot_tolerance": "A caldeira desliga quando a temperatura de referência sobe este valor acima do objetivo.",
@@ -395,6 +395,7 @@
     },
     "switch": {
       "master": { "name": "Aquecimento ligado" },
+      "multizone": { "name": "Multizone" },
       "away": { "name": "Modo ausente" },
       "boost": { "name": "Boost" },
       "boost_room": { "name": "{room} boost" },

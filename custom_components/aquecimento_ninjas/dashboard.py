@@ -473,7 +473,11 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
                 updated, export_changed = _update_chart_views(
                     updated, _chart_export_card(controller, _ids(hass, controller), TEXTS[controller.lang])
                 )
-                if changed or export_changed:
+                ids = _ids(hass, controller)
+                updated, controls_changed = _update_multizone_controls(
+                    updated, ids.master, ids.multizone
+                )
+                if changed or export_changed or controls_changed:
                     await storage.async_save(updated)
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception(
@@ -541,11 +545,15 @@ async def async_setup_beta_dashboard(
         if force or not existing or _is_generated_aura_dashboard(existing):
             await storage.async_save(build_beta_dashboard(hass, controller, cards))
         else:
-            updated, changed = _update_chart_views(
-                existing,
+            ids = _ids(hass, controller)
+            updated, controls_changed = _update_multizone_controls(
+                existing, ids.master, ids.multizone
+            )
+            updated, export_changed = _update_chart_views(
+                updated,
                 _chart_export_card(controller, _ids(hass, controller), TEXTS[controller.lang]),
             )
-            if changed:
+            if controls_changed or export_changed:
                 await storage.async_save(updated)
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception("Could not create the Beta Labs dashboard")
@@ -643,6 +651,88 @@ def _update_chart_views(
     return updated, True
 
 
+def _update_multizone_controls(
+    dashboard: dict[str, Any], master_entity: str | None, multizone_entity: str | None
+) -> tuple[dict[str, Any], bool]:
+    """Add Multizone to saved heating controls without replacing dashboard content."""
+    if not master_entity or not multizone_entity:
+        return dashboard, False
+    views = dashboard.get("views")
+    if not isinstance(views, list):
+        return dashboard, False
+
+    def entity_id(item: Any) -> Any:
+        return item.get("entity") if isinstance(item, dict) else item
+
+    def update(value: Any) -> tuple[Any, bool]:
+        if isinstance(value, list):
+            items = []
+            changed = False
+            for item in value:
+                item, item_changed = update(item)
+                items.append(item)
+                changed = changed or item_changed
+            return items, changed
+        if not isinstance(value, dict):
+            return value, False
+
+        updated = {}
+        changed = False
+        for key, item in value.items():
+            item, item_changed = update(item)
+            updated[key] = item
+            changed = changed or item_changed
+
+        entities = updated.get("entities")
+        if (
+            updated.get("type") == "entities"
+            and isinstance(entities, list)
+            and master_entity in [entity_id(item) for item in entities]
+            and multizone_entity not in [entity_id(item) for item in entities]
+        ):
+            updated["entities"] = [*entities, multizone_entity]
+            changed = True
+
+        chips = updated.get("chips")
+        if (
+            updated.get("type") == "custom:mushroom-chips-card"
+            and isinstance(chips, list)
+            and master_entity in [entity_id(item) for item in chips]
+            and multizone_entity not in [entity_id(item) for item in chips]
+        ):
+            chip = _chip(multizone_entity, "mdi:home-thermometer", "teal", toggle=True)
+            if chip:
+                updated["chips"] = [*chips, chip]
+                changed = True
+
+        cards = updated.get("cards")
+        if (
+            isinstance(cards, list)
+            and master_entity in [entity_id(item) for item in cards]
+            and multizone_entity not in [entity_id(item) for item in cards]
+        ):
+            toggle = _m_toggle(
+                multizone_entity, "Multizone", "mdi:home-thermometer", "teal"
+            )
+            if toggle:
+                updated["cards"] = [*cards, toggle]
+                changed = True
+        return updated, changed
+
+    updated_views = []
+    changed = False
+    for view in views:
+        if isinstance(view, dict) and view.get("path") == "heating":
+            view, view_changed = update(view)
+            changed = changed or view_changed
+        updated_views.append(view)
+    if not changed:
+        return dashboard, False
+    updated = dict(dashboard)
+    updated["views"] = updated_views
+    return updated, True
+
+
 def _inject_chart_export_card(
     view: dict[str, Any], export_card: dict[str, Any]
 ) -> tuple[dict[str, Any], bool]:
@@ -686,6 +776,7 @@ class Ids:
     """Entity ids used on the dashboard."""
 
     master: str | None = None
+    multizone: str | None = None
     away: str | None = None
     mode: str | None = None
     away_temp: str | None = None
@@ -726,6 +817,7 @@ def _ids(hass: HomeAssistant, c: HeatingController) -> Ids:
 
     ids = Ids(
         master=eid("switch", "master"),
+        multizone=eid("switch", "multizone"),
         away=eid("switch", "away"),
         mode=eid("select", "mode"),
         away_temp=eid("number", "away_temperature"),
@@ -1356,7 +1448,7 @@ def _standard_views(c: HeatingController, ids: Ids, t: dict[str, str]) -> list[d
     heating_cards: list[Any] = [
         _entities(
             t["mode_presence"],
-            [ids.master, ids.mode, ids.away, ids.away_temp, *c.persons],
+            [ids.master, ids.multizone, ids.mode, ids.away, ids.away_temp, *c.persons],
             show_header_toggle=False,
         ),
         _entities(
@@ -1548,6 +1640,7 @@ def _enhanced_heating(c: HeatingController, ids: Ids, t: dict[str, str]) -> dict
                 "chips": _clean(
                     [
                         _chip(ids.master, "mdi:power", "orange", toggle=True),
+                        _chip(ids.multizone, "mdi:home-thermometer", "teal", toggle=True),
                         _chip(ids.mode, "mdi:tune-variant", "purple"),
                         _chip(ids.away, "mdi:home-export-outline", "blue", toggle=True),
                         _chip(ids.boiler, "mdi:fire", "red"),
@@ -1584,6 +1677,7 @@ def _enhanced_heating(c: HeatingController, ids: Ids, t: dict[str, str]) -> dict
         [
             _heading(t["mode_presence"], "mdi:account-clock"),
             _m_toggle(ids.master, t["heating_on"], "mdi:power", "orange", grid_options={"columns": 12}),
+            _m_toggle(ids.multizone, "Multizone", "mdi:home-thermometer", "teal", grid_options={"columns": 12}),
             _m_toggle(ids.away, t["away"], "mdi:home-export-outline", "blue", grid_options={"columns": 12}),
             {
                 "type": "custom:mushroom-select-card",

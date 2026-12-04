@@ -110,7 +110,7 @@ class _TemperatureBase(AquecimentoEntity, SensorEntity):
 
 
 class ReferenceSensor(_TemperatureBase):
-    """Average of the rooms selected with 'use for boiler'; the boiler reads this."""
+    """Boiler reference, encoding the greatest active-zone deficit in Multizone mode."""
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_icon = "mdi:home-thermometer"
