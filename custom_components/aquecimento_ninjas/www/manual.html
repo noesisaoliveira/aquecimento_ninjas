@@ -110,7 +110,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.0.15</div>
+    <div class="cover-stamp">User Manual · Integration 2.0.24</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -162,15 +162,15 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <svg viewBox="0 0 780 250" class="diagram" role="img" aria-label="Heating integration system overview">
     <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
     <rect x="18" y="26" width="205" height="72" rx="8" fill="#f7f9fc" stroke="#1f6feb" stroke-width="2"/>
-    <text x="38" y="55" class="d-title">Home Assistant dashboard</text><text x="38" y="77" class="d-sub">Heating · Schedule · Maintenance · Charts</text>
+    <text x="38" y="55" class="d-title">Home Assistant dashboard</text><text x="38" y="74" class="d-sub">Heating · Schedule</text><text x="38" y="87" class="d-sub">Maintenance · Charts</text>
     <rect x="287" y="26" width="205" height="72" rx="8" fill="#fff4ec" stroke="#f26b21" stroke-width="2"/>
-    <text x="307" y="55" class="d-title">Aquecimento Ninjas</text><text x="307" y="77" class="d-sub">Modes · targets · safety · diagnostics</text>
+    <text x="307" y="55" class="d-title">Aquecimento Ninjas</text><text x="307" y="74" class="d-sub">Modes · targets</text><text x="307" y="87" class="d-sub">Safety · diagnostics</text>
     <rect x="557" y="26" width="205" height="72" rx="8" fill="#e9f7f4" stroke="#1aa38c" stroke-width="2"/>
-    <text x="577" y="55" class="d-title">Room control</text><text x="577" y="77" class="d-sub">Better Thermostat or direct TRV test</text>
+    <text x="577" y="55" class="d-title">Room control</text><text x="577" y="74" class="d-sub">Better Thermostat or</text><text x="577" y="87" class="d-sub">direct TRV test</text>
     <rect x="150" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#1aa38c" stroke-width="2"/>
-    <text x="170" y="180" class="d-title">Room sensors</text><text x="170" y="202" class="d-sub">Temperature · optional humidity/windows</text>
+    <text x="170" y="180" class="d-title">Room sensors</text><text x="170" y="198" class="d-sub">Temperature</text><text x="170" y="211" class="d-sub">Optional humidity/windows</text>
     <rect x="422" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#f26b21" stroke-width="2"/>
-    <text x="442" y="180" class="d-title">Boiler and TRVs</text><text x="442" y="202" class="d-sub">Relay · up to 5 radiator valves</text>
+    <text x="442" y="180" class="d-title">Boiler and TRVs</text><text x="442" y="198" class="d-sub">Relay · up to 5</text><text x="442" y="211" class="d-sub">radiator valves</text>
     <line x1="223" y1="62" x2="287" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
     <line x1="492" y1="62" x2="557" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
     <line x1="620" y1="98" x2="552" y2="151" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
@@ -287,7 +287,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   </tbody></table></div>
   <p>Blocks can be added, moved and resized in the editor; they cannot overlap or cross midnight. YAML Schedule helpers are read-only in the editor. The weekly editor requires Home Assistant 2026.5 or newer. Existing Scheduler integration schedules are not converted automatically; the integration offers a separate confirmed action to delete them.</p>
   <h2 id="s-6-5"><span class="hn">6.5</span>Boiler and reference temperature</h2>
-  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. The reference is the average of selected room temperatures; the first configured room is selected by default. If no selected room has a valid reading, the integration falls back to the first configured room with a valid sensor. Rooms with failed sensors are excluded. When heating starts in Comfort or Eco, the boiler target is set to the highest room target in that mode; this automatic target is skipped in Manual, Away and Boost.</p>
+  <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. Rooms with failed sensors are excluded. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Aquecimento Heating header beside master heating. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
   <table><thead><tr><th>Boiler option</th><th>Purpose</th></tr></thead><tbody>
     <tr><td>Boiler switch</td><td>Relay used by an integration-created boiler climate; optional with an existing climate entity.</td></tr>
     <tr><td>Cold / hot tolerance</td><td>For an integration-created boiler thermostat, define how far the reference can fall below or rise above the target before switching.</td></tr>
@@ -303,6 +303,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h2 id="s-6-8"><span class="hn">6.8</span>Better Thermostat and direct control</h2>
   <p>Better Thermostat is required for the integration. A room with multiple valves should normally use one Better Thermostat configured with its room sensor and all of those valves. For a direct-control test, select the Zigbee2MQTT TRV climate and enable direct control for that room. Remove that valve from Better Thermostat first to prevent competing commands; direct mode counts as one valve.</p>
   <p>When supported by the valve, Better Thermostat can use <b>Offset Based</b> calibration with <b>External Sensor Offset Only</b> to align the valve's local reading with the room sensor. Do not separately change valve calibration while Better Thermostat owns that offset.</p>
+  <p><b>TRV Danfoss ECO sequence commands:</b> under <b>Configure &gt; TRV Valves</b>, enable this option to leave at least 30 seconds between actual commands Aquecimento Ninjas sends to different room control groups. It covers heating, shutdown, target changes, pauses, resumes and retries. Commands needed by the same room are sent together; the first room does not wait. The option is off by default. It coordinates commands from this integration only and does not intercept Better Thermostat's internal commands or independent automations.</p>
   <h2 id="s-6-9"><span class="hn">6.9</span>Reliability, notifications and emergency</h2>
   <div class="table-scroll"><table><thead><tr><th>Feature</th><th>Behaviour</th><th>Configuration</th></tr></thead><tbody>
     <tr><td>Verified thermostat commands</td><td>Checks whether a command was applied, then retries if needed (default check after 90 seconds; up to 3 retries). Automatic targets are reapplied periodically (30 minutes by default).</td><td>Verification delay, retry count and re-apply interval.</td></tr>
@@ -367,7 +368,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.0.15</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.0.24</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

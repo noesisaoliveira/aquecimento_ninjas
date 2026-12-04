@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.24 – 2026-12-04
+
+- Update the English and Portuguese manuals with Multizone and Danfoss ECO command sequencing guidance.
+- Fix text overflow in the system overview diagram across all manual copies.
+- Add a Portuguese release summary PDF covering v1.9.0 through v2.0.23.
+
 ## 2.0.23 – 2026-12-04
 
 - Automatically regenerate the dashboard once per integration version when dashboard creation is enabled; manual edits are replaced.

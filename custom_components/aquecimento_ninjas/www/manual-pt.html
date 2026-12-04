@@ -104,7 +104,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.0.15</div>
+    <div class="cover-stamp">Manual · Integração 2.0.24</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -156,15 +156,15 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <svg viewBox="0 0 780 250" class="diagram" role="img" aria-label="Visão geral do sistema de aquecimento">
     <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
     <rect x="18" y="26" width="205" height="72" rx="8" fill="#f7f9fc" stroke="#1f6feb" stroke-width="2"/>
-    <text x="38" y="55" class="d-title">Painel Home Assistant</text><text x="38" y="77" class="d-sub">Aquecimento · Horário · Manutenção · Gráficos</text>
+    <text x="38" y="55" class="d-title">Painel Home Assistant</text><text x="38" y="74" class="d-sub">Aquecimento · Horário</text><text x="38" y="87" class="d-sub">Manutenção · Gráficos</text>
     <rect x="287" y="26" width="205" height="72" rx="8" fill="#fff4ec" stroke="#f26b21" stroke-width="2"/>
-    <text x="307" y="55" class="d-title">Aquecimento Ninjas</text><text x="307" y="77" class="d-sub">Modos · objetivos · segurança · diagnósticos</text>
+    <text x="307" y="55" class="d-title">Aquecimento Ninjas</text><text x="307" y="74" class="d-sub">Modos · objetivos</text><text x="307" y="87" class="d-sub">Segurança · diagnósticos</text>
     <rect x="557" y="26" width="205" height="72" rx="8" fill="#e9f7f4" stroke="#1aa38c" stroke-width="2"/>
-    <text x="577" y="55" class="d-title">Controlo das divisões</text><text x="577" y="77" class="d-sub">Better Thermostat ou teste direto da TRV</text>
+    <text x="577" y="55" class="d-title">Controlo das divisões</text><text x="577" y="74" class="d-sub">Better Thermostat ou</text><text x="577" y="87" class="d-sub">teste direto da TRV</text>
     <rect x="150" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#1aa38c" stroke-width="2"/>
-    <text x="170" y="180" class="d-title">Sensores das divisões</text><text x="170" y="202" class="d-sub">Temperatura · humidade/janelas opcionais</text>
+    <text x="170" y="180" class="d-title">Sensores das divisões</text><text x="170" y="198" class="d-sub">Temperatura</text><text x="170" y="211" class="d-sub">Humidade/janelas opcionais</text>
     <rect x="422" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#f26b21" stroke-width="2"/>
-    <text x="442" y="180" class="d-title">Caldeira e TRV</text><text x="442" y="202" class="d-sub">Relé · até 5 válvulas de radiador</text>
+    <text x="442" y="180" class="d-title">Caldeira e TRV</text><text x="442" y="198" class="d-sub">Relé · até 5 válvulas</text><text x="442" y="211" class="d-sub">de radiador</text>
     <line x1="223" y1="62" x2="287" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="492" y1="62" x2="557" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="620" y1="98" x2="552" y2="151" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="355" y1="187" x2="422" y2="187" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="320" y1="151" x2="375" y2="98" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
   </svg>
   <p class="caption">Figura 1 - Controlos do utilizador, medições das divisões e equipamento de aquecimento.</p>
@@ -277,6 +277,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>O editor permite adicionar, mover e redimensionar blocos; não permite sobreposições nem blocos que atravessem a meia-noite. Auxiliares Schedule em YAML são só de leitura. O editor semanal requer Home Assistant 2026.5 ou posterior. Os horários do Scheduler não são convertidos automaticamente; existe uma ação separada, com confirmação, para os eliminar.</p>
   <h2 id="s-6-5"><span class="hn">6.5</span>Caldeira e temperatura de referência</h2>
   <p>Escolha uma entidade de clima da caldeira ou deixe a integração criar um termóstato para um relé. Para uma entidade existente, configure o respetivo sensor alvo para a entidade <b>Temperatura de referência</b> da integração. A referência é a média das temperaturas selecionadas; a primeira divisão configurada é selecionada por predefinição. Se nenhuma divisão selecionada tiver uma leitura válida, é utilizada a primeira divisão configurada com sensor válido. Sensores com falha são excluídos. Ao iniciar o aquecimento em Conforto ou Eco, o objetivo da caldeira passa a ser o maior objetivo das divisões nesse modo; este ajuste automático não é aplicado em Manual, Ausente ou Boost.</p>
+  <p>Ative ou desative o interruptor <b>Multizone</b> no cabeçalho Aquecimento, junto do interruptor geral. Com Multizone ativo, a procura de calor da caldeira mantém-se até todas as divisões participantes atingirem o respetivo objetivo. A entidade <b>Temperatura de referência</b> passa a representar o maior défice entre o objetivo e a temperatura das divisões ativas; as opções <b>Usar para a caldeira</b> por divisão são ignoradas. Divisões em pausa por janela, sem leitura válida e divisões Boost não selecionadas não participam.</p>
   <table><thead><tr><th>Opção da caldeira</th><th>Finalidade</th></tr></thead><tbody>
     <tr><td>Interruptor da caldeira</td><td>Relé utilizado pelo termóstato criado pela integração; opcional quando já existe um termóstato.</td></tr>
     <tr><td>Tolerância inferior/superior</td><td>No termóstato criado, define a diferença entre a referência e o objetivo que provoca a comutação.</td></tr>
@@ -292,6 +293,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <h2 id="s-6-8"><span class="hn">6.8</span>Better Thermostat e controlo direto</h2>
   <p>O Better Thermostat é necessário. Uma divisão com várias válvulas deve normalmente usar um único Better Thermostat configurado com o sensor da divisão e todas as válvulas. Para um teste de controlo direto, selecione a entidade de clima da TRV Zigbee2MQTT e ative o controlo direto. Remova primeiro essa válvula do Better Thermostat para evitar comandos concorrentes; o modo direto conta como uma válvula.</p>
   <p>Quando a válvula o suporta, o Better Thermostat pode usar a calibração <b>Offset Based</b> com <b>External Sensor Offset Only</b> para alinhar a leitura local com o sensor da divisão. Não altere separadamente a calibração enquanto o Better Thermostat controlar esse desvio.</p>
+  <p><b>TRV Danfoss ECO sequence commands:</b> em <b>Configurar &gt; TRV Valves</b>, ative a opção para espaçar por pelo menos 30 segundos os comandos reais enviados pelo Aquecimento Ninjas a grupos de controlo diferentes. Aplica-se a comandos de aquecimento, desligamento, alteração de objetivo, pausa, retoma e novas tentativas. Os comandos necessários à mesma divisão são enviados juntos; a primeira divisão não espera. A opção vem desligada por predefinição. O intervalo coordena os envios da integração, mas não interceta comandos internos ou automações independentes do Better Thermostat.</p>
   <h2 id="s-6-9"><span class="hn">6.9</span>Fiabilidade, notificações e emergência</h2>
   <div class="table-scroll"><table><thead><tr><th>Funcionalidade</th><th>Comportamento</th><th>Configuração</th></tr></thead><tbody>
     <tr><td>Confirmação de comandos</td><td>Verifica se o termóstato aplicou o comando e volta a tentar se necessário (verificação após 90 segundos e até 3 tentativas, por predefinição). Os objetivos automáticos são reaplicados a cada 30 minutos, por predefinição.</td><td>Atraso de verificação, tentativas e intervalo de reaplicação.</td></tr>
@@ -356,7 +358,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.0.15</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.0.24</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

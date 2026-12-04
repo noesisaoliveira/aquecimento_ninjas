@@ -1,4 +1,3 @@
-  <p>The interval is global across groups: if another group received a command within the previous 30 seconds, even the first send in a later operation waits for the remaining interval.</p>
 <!doctype html>
 <html lang="en">
 <head>
@@ -111,7 +110,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.0.15</div>
+    <div class="cover-stamp">User Manual · Integration 2.0.24</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -163,15 +162,15 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <svg viewBox="0 0 780 250" class="diagram" role="img" aria-label="Heating integration system overview">
     <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
     <rect x="18" y="26" width="205" height="72" rx="8" fill="#f7f9fc" stroke="#1f6feb" stroke-width="2"/>
-    <text x="38" y="55" class="d-title">Home Assistant dashboard</text><text x="38" y="77" class="d-sub">Heating · Schedule · Maintenance · Charts</text>
+    <text x="38" y="55" class="d-title">Home Assistant dashboard</text><text x="38" y="74" class="d-sub">Heating · Schedule</text><text x="38" y="87" class="d-sub">Maintenance · Charts</text>
     <rect x="287" y="26" width="205" height="72" rx="8" fill="#fff4ec" stroke="#f26b21" stroke-width="2"/>
-    <text x="307" y="55" class="d-title">Aquecimento Ninjas</text><text x="307" y="77" class="d-sub">Modes · targets · safety · diagnostics</text>
+    <text x="307" y="55" class="d-title">Aquecimento Ninjas</text><text x="307" y="74" class="d-sub">Modes · targets</text><text x="307" y="87" class="d-sub">Safety · diagnostics</text>
     <rect x="557" y="26" width="205" height="72" rx="8" fill="#e9f7f4" stroke="#1aa38c" stroke-width="2"/>
-    <text x="577" y="55" class="d-title">Room control</text><text x="577" y="77" class="d-sub">Better Thermostat or direct TRV test</text>
+    <text x="577" y="55" class="d-title">Room control</text><text x="577" y="74" class="d-sub">Better Thermostat or</text><text x="577" y="87" class="d-sub">direct TRV test</text>
     <rect x="150" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#1aa38c" stroke-width="2"/>
-    <text x="170" y="180" class="d-title">Room sensors</text><text x="170" y="202" class="d-sub">Temperature · optional humidity/windows</text>
+    <text x="170" y="180" class="d-title">Room sensors</text><text x="170" y="198" class="d-sub">Temperature</text><text x="170" y="211" class="d-sub">Optional humidity/windows</text>
     <rect x="422" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#f26b21" stroke-width="2"/>
-    <text x="442" y="180" class="d-title">Boiler and TRVs</text><text x="442" y="202" class="d-sub">Relay · up to 5 radiator valves</text>
+    <text x="442" y="180" class="d-title">Boiler and TRVs</text><text x="442" y="198" class="d-sub">Relay · up to 5</text><text x="442" y="211" class="d-sub">radiator valves</text>
     <line x1="223" y1="62" x2="287" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
     <line x1="492" y1="62" x2="557" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
     <line x1="620" y1="98" x2="552" y2="151" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
@@ -371,7 +370,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.0.15</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.0.24</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";
