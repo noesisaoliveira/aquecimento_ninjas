@@ -812,14 +812,28 @@ def _update_beta_multizone_card(
             return None, True
         return (updated if changed else value), changed
 
-    def has_room_card(value: Any) -> bool:
-        if isinstance(value, dict):
-            return value.get("type") == "custom:aquecimento-ninjas-beta-room" or any(
-                has_room_card(item) for item in value.values()
-            )
+    def insert_before(value: Any, predicate: Any) -> tuple[Any, bool]:
         if isinstance(value, list):
-            return any(has_room_card(item) for item in value)
-        return False
+            for index, item in enumerate(value):
+                if predicate(item):
+                    return [*value[:index], group, *value[index:]], True
+            for index, item in enumerate(value):
+                updated_item, changed = insert_before(item, predicate)
+                if changed:
+                    return [*value[:index], updated_item, *value[index + 1 :]], True
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                updated_item, changed = insert_before(item, predicate)
+                if changed:
+                    return {**value, key: updated_item}, True
+        return value, False
+
+    def is_boost_group(value: Any) -> bool:
+        return (
+            isinstance(value, dict)
+            and value.get("type") == "custom:aquecimento-ninjas-beta-group"
+            and value.get("title") == text["boost"]
+        )
 
     updated_views = []
     for view in views:
@@ -832,25 +846,21 @@ def _update_beta_multizone_card(
             continue
         sections = cleaned.get("sections")
         if isinstance(sections, list):
-            room_index = next(
-                (index for index, section in enumerate(sections) if has_room_card(section)),
-                len(sections),
-            )
-            sections.insert(
-                room_index,
-                {"type": "grid", "column_span": 4, "cards": [group]},
-            )
+            sections, inserted = insert_before(sections, is_boost_group)
+            if not inserted:
+                sections = [
+                    *sections,
+                    {"type": "grid", "column_span": 4, "cards": [group]},
+                ]
             cleaned = {**cleaned, "sections": sections}
         else:
             cards = cleaned.get("cards")
             if not isinstance(cards, list):
                 updated_views.append(view)
                 continue
-            room_index = next(
-                (index for index, card in enumerate(cards) if has_room_card(card)),
-                len(cards),
-            )
-            cards.insert(room_index, group)
+            cards, inserted = insert_before(cards, is_boost_group)
+            if not inserted:
+                cards = [*cards, group]
             cleaned = {**cleaned, "cards": cards}
         updated_views.append(cleaned)
 
@@ -1228,12 +1238,18 @@ def build_beta_dashboard(
             {"type": "grid", "column_span": 4, "cards": [beta_heating]},
         )
         deferred_groups.sort(key=lambda group: group["title"] != t["boost"])
-        room_cards.extend(deferred_groups)
         multizone_group = _multizone_beta_group(ids.multizone, t)
         if multizone_group:
-            sections.append(
-                {"type": "grid", "column_span": 4, "cards": [multizone_group]}
+            boost_index = next(
+                (
+                    index
+                    for index, group in enumerate(deferred_groups)
+                    if group["title"] == t["boost"]
+                ),
+                len(deferred_groups),
             )
+            deferred_groups.insert(boost_index, multizone_group)
+        room_cards.extend(deferred_groups)
         sections.append({"type": "grid", "column_span": 4, "cards": room_cards})
         heating_view["sections"] = sections
     for view_path in ("maintenance", "charts"):

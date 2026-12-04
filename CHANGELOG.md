@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.22 – 2026-12-04
+
+- Place the Multizone card after room cards and before Boost, including when updating saved dashboards.
+
 ## 2.0.21 – 2026-12-04
 
 - Promote the former Beta Labs interface to the Aquecimento dashboard and remove the separate Beta Labs panel during upgrade.
