@@ -336,7 +336,7 @@
         },
         "data_description": {
           "language": "Changing this setting does not update existing dashboards. Select 'Recreate the dashboard now' to apply the new language; this overwrites manual dashboard edits.",
-          "create_dashboard": "Create or maintain the standard Aquecimento Ninjas dashboard. The existing dashboard is not removed when this is turned off.",
+          "create_dashboard": "When enabled, each integration version update automatically recreates the dashboard and overwrites manual edits. Turning this off does not remove an existing dashboard.",
           "dashboard_title": "Title shown on dashboards created by the integration.",
           "dashboard_style": "Choose the enhanced Mushroom-based cards or the standard Home Assistant cards. Automatic uses enhanced cards when Mushroom is installed.",
           "regenerate_dashboard": "Rebuild the dashboard now to apply settings such as language or style. Manual dashboard edits will be overwritten."

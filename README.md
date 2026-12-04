@@ -233,7 +233,8 @@ Criado em `/aquecimento-ninjas`. Dois estilos (*Configurar → Painel → Estilo
 | **Painel Aquecimento** | Painel principal com navegação e controlos na interface anteriormente disponível em Beta Labs | Criado em `/aquecimento-ninjas` |
 
 É um painel normal: podes editá-lo.
-- Na atualização para 2.0.21, o painel Aquecimento é recriado com a interface integrada atual; Beta Labs é desativado e removido do menu lateral. As alterações manuais ao painel gerado são substituídas.
+- Na atualização para 2.0.21, o painel Aquecimento passou a usar a interface integrada atual e Beta Labs foi removido do menu lateral.
+- Com a criação do painel ativa, cada atualização da integração recria automaticamente o painel Aquecimento e substitui alterações manuais.
 - **Recriar** (substitui as alterações): *Configurar → Painel → Recriar*, ou a ação `aquecimento_ninjas.create_dashboard`.
 - Mudar as divisões em *Configurar → Divisões* recria-o automaticamente.
 - O painel usa APIs internas do Home Assistant. Se uma versão futura as mudar, o aquecimento continua a funcionar e

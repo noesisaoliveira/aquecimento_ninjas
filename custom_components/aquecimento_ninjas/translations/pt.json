@@ -336,7 +336,7 @@
         },
         "data_description": {
           "language": "Alterar esta opção não atualiza os painéis existentes. Seleciona «Recriar o painel agora» para aplicar o novo idioma; as alterações manuais serão substituídas.",
-          "create_dashboard": "Cria ou mantém o painel normal do Aquecimento Ninjas. Desativar esta opção não remove um painel existente.",
+          "create_dashboard": "Com esta opção ativa, cada atualização da integração recria automaticamente o painel e substitui alterações manuais. Desativá-la não remove um painel existente.",
           "dashboard_title": "Título apresentado nos painéis criados pela integração.",
           "dashboard_style": "Escolhe os cartões Melhorados com Mushroom ou os cartões normais do Home Assistant. Automático usa Melhorados quando o Mushroom está instalado.",
           "regenerate_dashboard": "Reconstrói já o painel para aplicar opções como idioma ou estilo. As alterações manuais ao painel serão substituídas."

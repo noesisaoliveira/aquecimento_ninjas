@@ -9,6 +9,7 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 import voluptuous as vol
 
 from .const import (
@@ -25,6 +26,7 @@ from .const import (
     SCHEDULE_ACTION_HEATING,
     SCHEDULER_CARD,
     SCHEDULER_ENTITY,
+    VERSION,
 )
 from .controller import HeatingController
 from .dashboard import (
@@ -63,8 +65,18 @@ def _import_platforms() -> None:
 async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
     """Set up the integration from a config entry."""
     await hass.async_add_import_executor_job(_import_platforms)
+    dashboard_version_store = Store(
+        hass, 1, f"{DOMAIN}_{entry.entry_id}_dashboard_version"
+    )
+    stored_dashboard_version = await dashboard_version_store.async_load()
+    dashboard_version_changed = (
+        not isinstance(stored_dashboard_version, dict)
+        or stored_dashboard_version.get("version") != VERSION
+    )
     options = dict(entry.options)
-    force_dashboard = bool(options.pop(CONF_REGENERATE_DASHBOARD, False))
+    force_dashboard = (
+        bool(options.pop(CONF_REGENERATE_DASHBOARD, False)) or dashboard_version_changed
+    )
     promote_beta = bool(options.pop(CONF_MIGRATE_BETA_TO_MAIN, False))
     if options.get(CONF_BETA_LABS):
         options[CONF_BETA_LABS] = False
@@ -88,7 +100,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     if controller.config.get(CONF_CREATE_DASHBOARD, True) or promote_beta:
-        await async_setup_dashboard(hass, entry, force=force_dashboard or promote_beta)
+        dashboard_ready = await async_setup_dashboard(
+            hass, entry, force=force_dashboard or promote_beta
+        )
+        if dashboard_ready and dashboard_version_changed:
+            try:
+                await dashboard_version_store.async_save({"version": VERSION})
+            except Exception:  # noqa: BLE001 - retry dashboard regeneration next startup
+                _LOGGER.warning("Could not save dashboard version marker; it will be retried")
     await async_remove_beta_dashboard(hass)
 
     _async_register_services(hass)

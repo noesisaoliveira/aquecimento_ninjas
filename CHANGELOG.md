@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.23 – 2026-12-04
+
+- Automatically regenerate the dashboard once per integration version when dashboard creation is enabled; manual edits are replaced.
+- Use a home-and-thermometer icon for the Multizone card.
+
 ## 2.0.22 – 2026-12-04
 
 - Place the Multizone card after room cards and before Boost, including when updating saved dashboards.

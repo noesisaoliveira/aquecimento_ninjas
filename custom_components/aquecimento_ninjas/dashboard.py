@@ -417,7 +417,9 @@ def _storage(
     )
 
 
-async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = False) -> None:
+async def async_setup_dashboard(
+    hass: HomeAssistant, entry: Any, force: bool = False
+) -> bool:
     """Register the dashboard, creating it or migrating its legacy schedule view."""
     controller: HeatingController = entry.runtime_data
     title = controller.config.get(CONF_DASHBOARD_TITLE) or controller.config.get(CONF_NAME)
@@ -429,7 +431,7 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
         dashboards = _lovelace_dashboards(hass)
         if dashboards is None:
             _LOGGER.warning("Lovelace is not loaded; dashboard not created")
-            return
+            return False
         storage = dashboards.get(DASHBOARD_URL)
         if storage is None:
             storage = _storage(hass, title)
@@ -485,11 +487,13 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: Any, force: bool = F
                 )
                 if changed or export_changed or controls_changed:
                     await storage.async_save(updated)
+        return True
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception(
             "Could not create the dashboard. The heating control keeps working; "
             "see the documentation to create it manually"
         )
+        return False
 
 
 def _is_generated_aura_dashboard(config: Any) -> bool:
@@ -747,7 +751,7 @@ def _multizone_beta_group(
     return {
         "type": "custom:aquecimento-ninjas-beta-group",
         "title": text["multizone"],
-        "icon": "mdi:chart-box-outline",
+        "icon": "mdi:home-thermometer",
         "multizone_control": True,
         "description": text["multizone_help"],
         "grid_options": {"columns": 12},

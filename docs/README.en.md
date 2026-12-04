@@ -233,7 +233,8 @@ Created at `/aquecimento-ninjas`. Two styles (*Configure → Dashboard → Style
 | **Aquecimento dashboard** | Main dashboard with the interface previously available in Beta Labs | Created at `/aquecimento-ninjas` |
 
 It is a normal dashboard: you can edit it.
-- On upgrade to 2.0.21, the Aquecimento dashboard is recreated with the integrated interface; Beta Labs is disabled and removed from the sidebar. Manual edits to the generated dashboard are replaced.
+- On upgrade to 2.0.21, the Aquecimento dashboard adopted the integrated interface and Beta Labs was removed from the sidebar.
+- When dashboard creation is enabled, each integration upgrade automatically recreates the Aquecimento dashboard and replaces manual edits.
 - **Recreate** (overwrites edits): *Configure → Dashboard → Recreate*, or action `aquecimento_ninjas.create_dashboard`.
 - Room changes in *Configure → Rooms* recreate it automatically.
 - The dashboard uses internal Home Assistant APIs. If a future Home Assistant version changes them, the heating keeps

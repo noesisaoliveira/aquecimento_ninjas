@@ -281,6 +281,7 @@
         },
         "data_description": {
           "language": "Changing this setting does not update existing dashboards. Select 'Recreate the dashboard now' to apply the new language; this overwrites manual dashboard edits.",
+          "create_dashboard": "When enabled, each integration version update automatically recreates the dashboard and overwrites manual edits. Turning this off does not remove an existing dashboard."
         }
       }
     },
