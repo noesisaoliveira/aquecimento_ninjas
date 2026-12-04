@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.17 – 2026-12-04
+
+- Register the Portuguese manual route so language switching works in Home Assistant.
+
 ## 2.0.16 – 2026-12-04
 
 - Add a complete Portuguese (Portugal) manual with in-dashboard language switching and dark-theme support.

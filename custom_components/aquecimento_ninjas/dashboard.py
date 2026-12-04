@@ -42,6 +42,7 @@ ICON = "mdi:radiator"
 SCHEDULE_CARD_URL = "/aquecimento_ninjas/schedule-editor.js"
 BETA_CARD_URL = "/aquecimento_ninjas/beta-dashboard.js"
 MANUAL_URL = "/aquecimento_ninjas/manual.html"
+MANUAL_PT_URL = "/aquecimento_ninjas/manual-pt.html"
 MANUAL_ASSETS_URL = "/aquecimento_ninjas/manual-assets"
 CHART_EXPORT_URL_PREFIX = "/aquecimento_ninjas/charts-export"
 CHART_EXPORT_URL = f"{CHART_EXPORT_URL_PREFIX}-v2.0.13.js"
@@ -327,6 +328,9 @@ async def _register_manual_static(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(MANUAL_URL, str(www_path / "manual.html"), cache_headers=False),
+            StaticPathConfig(
+                MANUAL_PT_URL, str(www_path / "manual-pt.html"), cache_headers=False
+            ),
             StaticPathConfig(
                 MANUAL_ASSETS_URL, str(www_path / "manual-assets"), cache_headers=False
             ),
