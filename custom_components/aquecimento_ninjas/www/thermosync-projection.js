@@ -18,15 +18,21 @@ class ThermoSyncProjectionCard extends HTMLElement {
     if (!this._config || !this._hass) return;
     const state = this._hass.states[this._config.entity];
     const attributes = state?.attributes || {};
+    const report = attributes.analysis || {};
+    const language = (this._config.language || this._hass.locale?.language || this._hass.language || "en").toLowerCase();
+    const locale = language.startsWith("pt") ? "pt-PT" : "en-GB";
+    const portuguese = locale === "pt-PT";
+    const fahrenheit = this._hass.config.unit_system.temperature === "°F";
     const points = (attributes.projection || [])
       .map((point) => ({
         at: Date.parse(point.at),
         temperature: Number(point.temperature_c),
       }))
       .filter((point) => Number.isFinite(point.at) && Number.isFinite(point.temperature));
-
+    const reportMarkup = this._buildReport(attributes, report, locale, portuguese, fahrenheit);
+    const chartTitle = this._escape(this._config.title || (portuguese ? "Projeção térmica" : "Temperature projection"));
     if (points.length < 2) {
-      this._showEmpty();
+      this._showEmpty(reportMarkup, chartTitle);
       return;
     }
 
@@ -35,7 +41,6 @@ class ThermoSyncProjectionCard extends HTMLElement {
     const margin = { top: 26, right: 24, bottom: 42, left: 48 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
-    const fahrenheit = this._hass.config.unit_system.temperature === "°F";
     const displayTemperature = (value) => fahrenheit ? value * 9 / 5 + 32 : value;
     for (const point of points) point.temperature = displayTemperature(point.temperature);
     const target = displayTemperature(Number(attributes.target_c));
@@ -58,7 +63,6 @@ class ThermoSyncProjectionCard extends HTMLElement {
       hour: "2-digit",
       minute: "2-digit",
     });
-    const title = this._escape(this._config.title || "Projected room temperature");
     const targetLine = Number.isFinite(target)
       ? `<line class="target" x1="${margin.left}" x2="${width - margin.right}" y1="${y(target)}" y2="${y(target)}" />
         <text class="target-label" x="${width - margin.right}" y="${y(target) - 7}" text-anchor="end">${target.toFixed(1)} ${unit}</text>`
@@ -80,19 +84,48 @@ class ThermoSyncProjectionCard extends HTMLElement {
 
     this._ensureRoot();
     this.shadowRoot.innerHTML = `
-      <ha-card header="${title}">
-        <div class="chart-wrap">
-          <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${title}">
+      <ha-card>
+        ${reportMarkup}
+        <section class="chart-section">
+          <h3>${chartTitle}</h3>
+          <div class="chart-wrap">
+          <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${chartTitle}">
             ${grid}${targetLine}${markerMarkup}
             <polyline class="temperature" points="${line}" />
             <text class="axis-label" x="${margin.left}" y="${height - 2}">${formatTime(firstAt)}</text>
             <text class="axis-label" x="${width - margin.right}" y="${height - 2}" text-anchor="end">${formatTime(lastAt)}</text>
           </svg>
-        </div>
+          </div>
+        </section>
       </ha-card>
       <style>
         :host{display:block;color:var(--primary-text-color)}
-        .chart-wrap{padding:8px 14px 12px}
+        .report{padding:18px 20px 16px}
+        .report-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid var(--divider-color);padding-bottom:12px}
+        .kicker{margin:0 0 4px;color:var(--secondary-text-color);font-size:11px;font-weight:600;text-transform:uppercase}
+        h2{margin:0;font-size:20px;font-weight:600}
+        .status{flex:none;padding:5px 9px;border-radius:4px;background:var(--success-color,#4b9b74);color:var(--text-primary-color,#fff);font-size:11px;font-weight:600}
+        .status.waiting{background:var(--warning-color,#d39a3c)}
+        .conclusion{margin:14px 0;color:var(--primary-text-color);line-height:1.55}
+        .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--divider-color)}
+        .summary-item{min-width:0;padding:11px 12px;border-right:1px solid var(--divider-color)}
+        .summary-item:last-child{border-right:0}
+        .summary-label,.input-label{display:block;color:var(--secondary-text-color);font-size:11px}
+        .summary-value{display:block;margin-top:4px;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+        .report-section{margin-top:16px}
+        .report-section h3,.chart-section h3{margin:0 0 8px;font-size:14px;font-weight:600}
+        .inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px}
+        .input{min-width:0;line-height:1.4;overflow-wrap:anywhere}
+        .room-list{border-top:1px solid var(--divider-color)}
+        .room-row{padding:10px 0;border-bottom:1px solid var(--divider-color)}
+        .room-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+        .room-head strong{font-size:13px}
+        .confidence{color:var(--secondary-text-color);font-size:11px}
+        .room-stats,.model-stats{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:5px;color:var(--secondary-text-color);font-size:12px}
+        .room-stats strong,.model-stats strong{color:var(--primary-text-color);font-weight:500}
+        .method{margin:12px 0 0;color:var(--secondary-text-color);font-size:12px;line-height:1.5}
+        .chart-section{border-top:1px solid var(--divider-color);padding-top:14px}
+        .chart-wrap{padding:4px 14px 12px}
         svg{display:block;width:100%;height:auto;overflow:visible;font:12px var(--paper-font-body1_-_font-family, sans-serif)}
         .grid{stroke:var(--divider-color);stroke-width:1}
         .axis-label{fill:var(--secondary-text-color);font-size:11px}
@@ -102,17 +135,184 @@ class ThermoSyncProjectionCard extends HTMLElement {
         .marker{stroke:var(--primary-color);stroke-width:1.5;stroke-dasharray:3 4}
         .marker-1{stroke:var(--warning-color,#d39a3c)}
         .marker-label{fill:var(--secondary-text-color);font-size:10px}
-        .empty{padding:18px 16px;color:var(--secondary-text-color)}
+        .empty{padding:12px 14px 18px;color:var(--secondary-text-color)}
+        @media(max-width:600px){.report{padding:15px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-item:nth-child(2){border-right:0}.summary-item:nth-child(-n+2){border-bottom:1px solid var(--divider-color)}.inputs{grid-template-columns:1fr}.status{max-width:45%;text-align:center}}
       </style>`;
   }
 
-  _showEmpty() {
+  _buildReport(attributes, report, locale, portuguese, fahrenheit) {
+    const t = portuguese ? {
+      title: "Último relatório",
+      complete: "Análise concluída",
+      waiting: "Análise sem recomendação",
+      unavailable: "Relatório detalhado indisponível nesta versão da integração.",
+      completedAt: "Concluído",
+      comfort: "Próximo conforto",
+      start: "Início recomendado",
+      reference: "Divisão de referência",
+      projected: "Temperatura projetada",
+      conclusion: "Para o próximo período de conforto de {comfort}, os dados da divisão {room} indicam iniciar o aquecimento às {start}. O objetivo configurado é {target}; o limiar usado no cálculo é {calculationTarget}{projected}.",
+      noRecommendation: "A análise foi executada, mas ainda não existe uma recomendação calculável para o próximo período.",
+      sources: "Dados considerados",
+      history: "Histórico interior/exterior e aquecimento",
+      forecast: "Pontos meteorológicos usados",
+      weather: "Entidade meteorológica",
+      outdoor: "Fonte de temperatura exterior",
+      schedule: "Horário semanal",
+      boiler: "Estado do aquecimento",
+      rooms: "Ajuste do modelo por divisão",
+      method: "Método",
+      methodText: "O modelo térmico é ajustado com amostras sincronizadas de temperatura interior e exterior, estado do aquecimento e janelas fechadas. A projeção combina o modelo com a previsão horária e procura o último início possível em passos de 5 minutos que atinja o limiar de cálculo.",
+      days: "dias",
+      points: "pontos",
+      until: "até",
+      current: "Interior",
+      target: "Meta conforto",
+      samples: "amostras sincronizadas",
+      pairs: "pares ajustados",
+      heatingPairs: "aquecimento ligado",
+      coolingPairs: "aquecimento desligado",
+      heatRate: "ganho térmico",
+      lossRate: "coef. perda",
+      fitError: "erro do ajuste",
+      noModel: "Sem modelo térmico disponível",
+      noProjection: "Projeção indisponível: aguardam-se dados e previsão suficientes.",
+      projection: "Projeção térmica",
+    } : {
+      title: "Latest report",
+      complete: "Analysis complete",
+      waiting: "Analysis without recommendation",
+      unavailable: "Detailed report unavailable in this integration version.",
+      completedAt: "Completed",
+      comfort: "Next comfort period",
+      start: "Recommended start",
+      reference: "Reference room",
+      projected: "Projected temperature",
+      conclusion: "For the next comfort period at {comfort}, the data for {room} indicate starting heating at {start}. The configured target is {target}; the calculation threshold is {calculationTarget}{projected}.",
+      noRecommendation: "The analysis ran, but a start recommendation cannot yet be calculated for the next period.",
+      sources: "Data considered",
+      history: "Indoor/outdoor and heating history",
+      forecast: "Weather points used",
+      weather: "Weather entity",
+      outdoor: "Outdoor temperature source",
+      schedule: "Weekly schedule",
+      boiler: "Heating state",
+      rooms: "Model fit by room",
+      method: "Method",
+      methodText: "The thermal model is fitted from synchronized indoor and outdoor temperature, heating-state, and closed-window observations. The projection combines the fitted model with the hourly forecast and finds the latest possible start in 5-minute steps that reaches the calculation threshold.",
+      days: "days",
+      points: "points",
+      until: "through",
+      current: "Indoor",
+      target: "Comfort target",
+      samples: "synchronized samples",
+      pairs: "fitted pairs",
+      heatingPairs: "heating on",
+      coolingPairs: "heating off",
+      heatRate: "heat gain",
+      lossRate: "heat-loss coeff.",
+      fitError: "fit error",
+      noModel: "No thermal model available",
+      noProjection: "Projection unavailable: waiting for sufficient history and forecast.",
+      projection: "Temperature projection",
+    };
+    const formatDate = (value, options = { day: "numeric", month: "long", weekday: "long" }) => {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat(locale, options).format(date);
+    };
+    const formatTime = (value) => formatDate(value, { hour: "2-digit", minute: "2-digit" });
+    const formatNumber = (value, digits = 1) => value === null || value === undefined || !Number.isFinite(Number(value))
+      ? "—"
+      : Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const formatCount = (value) => Number(value || 0).toLocaleString(locale);
+    const temp = (value) => {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+      const display = fahrenheit ? Number(value) * 9 / 5 + 32 : Number(value);
+      return `${formatNumber(display)} ${fahrenheit ? "°F" : "°C"}`;
+    };
+    const safe = (value) => this._escape(value ?? "—");
+    const comfortAt = report.comfort_at || attributes.comfort_at;
+    const startAt = report.start_at || attributes.start_at;
+    const ready = attributes.status === "ready" && comfortAt && startAt;
+    const status = ready ? t.complete : t.waiting;
+    const scheduleDate = comfortAt
+      ? `${formatDate(comfortAt)} ${portuguese ? "às" : "at"} ${formatTime(comfortAt)}`
+      : "—";
+    const roomName = report.room_name || attributes.room || "—";
+    const target = report.target_c ?? attributes.target_c;
+    const calculationTarget = report.calculation_target_c ?? attributes.calculation_target_c;
+    const predicted = report.predicted_at_comfort_c ?? attributes.predicted_at_comfort_c;
+    const projectedText = predicted === null || predicted === undefined
+      ? ""
+      : ` ${t.projected}: ${temp(predicted)}.`;
+    const conclusion = ready
+      ? t.conclusion
+        .replace("{comfort}", safe(scheduleDate))
+        .replace("{room}", safe(roomName))
+        .replace("{start}", safe(formatTime(startAt)))
+        .replace("{target}", safe(temp(target)))
+        .replace("{calculationTarget}", safe(temp(calculationTarget)))
+        .replace("{projected}", safe(projectedText))
+      : t.noRecommendation;
+    const rooms = Array.isArray(report.rooms) ? report.rooms : [];
+    const roomRows = rooms.map((room) => {
+      const confidence = room.confidence === null || room.confidence === undefined
+        ? t.noModel
+        : `${Math.round(Number(room.confidence) * 100)}%`;
+      const modelText = room.heat_gain_c_per_hour === null || room.heat_gain_c_per_hour === undefined
+        ? `<div class="model-stats">${safe(t.noModel)}</div>`
+        : `<div class="model-stats">
+            <span>${safe(t.heatRate)} <strong>${formatNumber(room.heat_gain_c_per_hour)} °C/h</strong></span>
+            <span>${safe(t.lossRate)} <strong>${formatNumber(room.heat_loss_per_hour, 3)} h⁻¹</strong></span>
+            <span>${safe(t.fitError)} <strong>${formatNumber(room.fit_error_c_per_hour)} °C/h</strong></span>
+          </div>`;
+      return `<div class="room-row">
+        <div class="room-head"><strong>${safe(room.name)}</strong><span class="confidence">${safe(confidence)}${room.confidence === null || room.confidence === undefined ? "" : portuguese ? " confiança" : " confidence"}</span></div>
+        <div class="room-stats">
+          <span>${safe(t.current)} <strong>${temp(room.current_c)}</strong></span>
+          <span>${safe(t.target)} <strong>${temp(room.target_c)}</strong></span>
+          <span>${formatCount(room.sample_count)} ${safe(t.samples)}</span>
+          <span>${formatCount(room.model_sample_count)} ${safe(t.pairs)} (${formatCount(room.heating_sample_count)} ${safe(t.heatingPairs)}, ${formatCount(room.cooling_sample_count)} ${safe(t.coolingPairs)})</span>
+        </div>${modelText}
+      </div>`;
+    }).join("");
+    const forecast = report.forecast_point_count === undefined
+      ? "—"
+      : `${formatCount(report.forecast_point_count)} ${t.points}${report.forecast_until ? ` · ${t.until} ${formatDate(report.forecast_until, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}`;
+    const completion = report.completed_at ? formatDate(report.completed_at, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+    const history = report.history_days === undefined ? "—" : `${formatCount(report.history_days)} ${t.days}`;
+    return `<section class="report">
+      <div class="report-head"><div><p class="kicker">THERMOSYNC · ${safe(t.completedAt)} ${safe(completion)}</p><h2>${safe(t.title)}</h2></div><span class="status ${ready ? "" : "waiting"}">${safe(status)}</span></div>
+      <p class="conclusion">${conclusion}</p>
+      <div class="summary">
+        <div class="summary-item"><span class="summary-label">${safe(t.comfort)}</span><strong class="summary-value">${safe(scheduleDate)}</strong></div>
+        <div class="summary-item"><span class="summary-label">${safe(t.start)}</span><strong class="summary-value">${safe(startAt ? formatTime(startAt) : "—")}</strong></div>
+        <div class="summary-item"><span class="summary-label">${safe(t.reference)}</span><strong class="summary-value">${safe(roomName)}</strong></div>
+        <div class="summary-item"><span class="summary-label">${safe(t.projected)}</span><strong class="summary-value">${safe(temp(predicted))}</strong></div>
+      </div>
+      <section class="report-section"><h3>${safe(t.sources)}</h3>
+        <div class="inputs">
+          <div class="input"><span class="input-label">${safe(t.history)}</span>${history}</div>
+          <div class="input"><span class="input-label">${safe(t.forecast)}</span>${forecast}</div>
+          <div class="input"><span class="input-label">${safe(t.weather)}</span>${safe(report.weather_entity)}</div>
+          <div class="input"><span class="input-label">${safe(t.outdoor)}</span>${safe(report.outdoor_source)}</div>
+          <div class="input"><span class="input-label">${safe(t.schedule)}</span>${safe(report.schedule_entity)}</div>
+          <div class="input"><span class="input-label">${safe(t.boiler)}</span>${safe(report.boiler_entity)}</div>
+        </div>
+      </section>
+      <section class="report-section"><h3>${safe(t.rooms)}</h3><div class="room-list">${roomRows || `<div class="room-row">${safe(t.noModel)}</div>`}</div></section>
+      <p class="method"><strong>${safe(t.method)}:</strong> ${safe(t.methodText)}</p>
+    </section>`;
+  }
+
+  _showEmpty(reportMarkup, chartTitle) {
     this._ensureRoot();
-    const title = this._escape(this._config.title || "Projected room temperature");
     const message = this._escape(this._config.emptyMessage || "Projection unavailable");
     this.shadowRoot.innerHTML = `
-      <ha-card header="${title}"><div class="empty">${message}</div></ha-card>
-      <style>.empty{padding:18px 16px;color:var(--secondary-text-color)}</style>`;
+      <ha-card>${reportMarkup}<section class="chart-section"><h3>${chartTitle}</h3><div class="empty">${message}</div></section></ha-card>
+      <style>
+        :host{display:block;color:var(--primary-text-color)}.report{padding:18px 20px 16px}.report-head{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--divider-color);padding-bottom:12px}.kicker{margin:0 0 4px;color:var(--secondary-text-color);font-size:11px;font-weight:600;text-transform:uppercase}h2{margin:0;font-size:20px}.status{padding:5px 9px;border-radius:4px;background:var(--warning-color,#d39a3c);font-size:11px;font-weight:600}.conclusion{margin:14px 0;line-height:1.55}.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--divider-color)}.summary-item{padding:11px 12px;border-right:1px solid var(--divider-color)}.summary-item:last-child{border:0}.summary-label,.input-label{display:block;color:var(--secondary-text-color);font-size:11px}.summary-value{display:block;margin-top:4px;font-size:15px;overflow-wrap:anywhere}.report-section{margin-top:16px}.report-section h3,.chart-section h3{margin:0 0 8px;font-size:14px}.inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px}.input{overflow-wrap:anywhere}.room-row{padding:10px 0;border-top:1px solid var(--divider-color)}.room-stats,.model-stats{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:5px;color:var(--secondary-text-color);font-size:12px}.method{color:var(--secondary-text-color);font-size:12px;line-height:1.5}.chart-section{border-top:1px solid var(--divider-color);padding:14px 14px 0}.empty{padding:12px 0 18px;color:var(--secondary-text-color)}@media(max-width:600px){.report{padding:15px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-item:nth-child(2){border-right:0}.summary-item:nth-child(-n+2){border-bottom:1px solid var(--divider-color)}.inputs{grid-template-columns:1fr}}
+      </style>`;
   }
 
   _ensureRoot() {

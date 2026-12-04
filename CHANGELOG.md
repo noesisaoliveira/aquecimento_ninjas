@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.6 – 2026-12-04
+
+- Add a detailed ThermoSync analysis report with the scheduled comfort period, recommended start, data sources, per-room model metrics and projected comfort temperature.
+
 ## 2.1.5 – 2026-12-04
 
 - Parse native time values returned by Schedule helpers so ThermoSync can find upcoming comfort periods.

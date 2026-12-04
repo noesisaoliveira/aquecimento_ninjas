@@ -215,10 +215,13 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             recommendations = []
             if model is not None and current is not None and target is not None:
                 for comfort_at in periods:
+                    calculation_target = target + max(
+                        0.2, min(1.0, model.rmse_c_per_hour * 2)
+                    )
                     recommended_at = latest_start_time(
                         model,
                         indoor_c=current,
-                        target_c=target + max(0.2, min(1.0, model.rmse_c_per_hour * 2)),
+                        target_c=calculation_target,
                         now=now,
                         comfort_at=comfort_at,
                         outdoor_forecast=forecast,
@@ -229,6 +232,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 "comfort_at": comfort_at,
                                 "start_at": recommended_at,
                                 "target_c": target,
+                                "calculation_target_c": calculation_target,
                             }
                         )
             room_results[room.id] = {
@@ -317,7 +321,77 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             "temperature_c": round(temperature, 2),
                         }
                     )
+            if (
+                projection
+                and projection[-1]["at"]
+                == next_recommendation["comfort_at"].isoformat()
+            ):
+                next_recommendation["predicted_at_comfort_c"] = projection[-1][
+                    "temperature_c"
+                ]
             next_recommendation["projection"] = projection
+        analysis_rooms = []
+        for room_id, result in room_results.items():
+            model = result["model"]
+            room_recommendation = next(
+                (
+                    item
+                    for item in all_recommendations
+                    if next_recommendation is not None
+                    and item["room_id"] == room_id
+                    and item["comfort_at"] == next_recommendation["comfort_at"]
+                ),
+                None,
+            )
+            analysis_rooms.append(
+                {
+                    "name": result["name"],
+                    "current_c": result["current_c"],
+                    "target_c": result["target_c"],
+                    "sample_count": result["sample_count"],
+                    "model_sample_count": model.sample_count if model else 0,
+                    "heating_sample_count": model.heating_sample_count if model else 0,
+                    "cooling_sample_count": model.cooling_sample_count if model else 0,
+                    "heat_gain_c_per_hour": model.heat_gain_c_per_hour if model else None,
+                    "heat_loss_per_hour": model.heat_loss_per_hour if model else None,
+                    "fit_error_c_per_hour": model.rmse_c_per_hour if model else None,
+                    "confidence": model.confidence if model else None,
+                    "recommended_start_at": (
+                        room_recommendation["start_at"] if room_recommendation else None
+                    ),
+                    "calculation_target_c": (
+                        room_recommendation["calculation_target_c"]
+                        if room_recommendation
+                        else None
+                    ),
+                }
+            )
+        analysis = {
+            "completed_at": now,
+            "history_days": _HISTORY_DAYS,
+            "schedule_entity": self.config.get(CONF_SCHEDULE_ENTITY),
+            "weather_entity": weather_entity,
+            "outdoor_source": outdoor_sensor_entity or weather_entity,
+            "boiler_entity": boiler_entity,
+            "forecast_point_count": len(forecast),
+            "forecast_until": forecast[-1][0] if forecast else None,
+            "rooms": analysis_rooms,
+        }
+        if next_recommendation is not None:
+            analysis.update(
+                {
+                    "comfort_at": next_recommendation["comfort_at"],
+                    "start_at": next_recommendation["start_at"],
+                    "room_name": next_recommendation["room_name"],
+                    "target_c": next_recommendation["target_c"],
+                    "calculation_target_c": next_recommendation[
+                        "calculation_target_c"
+                    ],
+                    "predicted_at_comfort_c": next_recommendation.get(
+                        "predicted_at_comfort_c"
+                    ),
+                }
+            )
         self._schedule_notification(next_recommendation)
         return {
             "status": status,
@@ -330,6 +404,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "periods": periods,
             "recommendations": all_recommendations,
             "next": next_recommendation,
+            "analysis": analysis,
         }
 
     def _schedule_notification(self, recommendation: dict[str, Any] | None) -> None:

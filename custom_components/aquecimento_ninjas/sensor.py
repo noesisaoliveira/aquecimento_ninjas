@@ -438,6 +438,7 @@ class ThermoSyncNextStartSensor(
                 "schedule_period_count": len(data.get("periods", [])),
                 "forecast_point_count": len(data.get("forecast", [])),
                 "coordinator_updated_at": data.get("updated_at"),
+                "analysis": data.get("analysis", {}),
             }
         results = data.get("rooms", {})
         models = [result["model"] for result in results.values() if result.get("model")]
@@ -455,6 +456,11 @@ class ThermoSyncNextStartSensor(
             "confidence": round(confidence, 2),
             "weather_entity": data.get("weather_entity"),
             "projection": recommendation.get("projection", []),
+            "calculation_target_c": recommendation.get("calculation_target_c"),
+            "predicted_at_comfort_c": recommendation.get(
+                "predicted_at_comfort_c"
+            ),
+            "analysis": data.get("analysis", {}),
             "sample_counts": {
                 result["name"]: result.get("sample_count", 0)
                 for result in results.values()
