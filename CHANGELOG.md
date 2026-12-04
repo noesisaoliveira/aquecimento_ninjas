@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.8 – 2026-12-04
+
+- Report when the no-heating projection already meets the next comfort target, and show its projected temperature at the scheduled time.
+
 ## 2.1.7 – 2026-12-04
 
 - Calculate ThermoSync start times against the configured comfort target without an added uncertainty margin.

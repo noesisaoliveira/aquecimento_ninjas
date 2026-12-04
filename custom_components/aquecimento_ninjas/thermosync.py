@@ -34,6 +34,7 @@ from .controller import HeatingController, Room
 from .thermosync_model import (
     ThermalSample,
     fit_thermal_model,
+    heating_needed,
     latest_start_time,
     parse_forecast_datetime,
     parse_schedule_time,
@@ -213,8 +214,30 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else _comfort_target(self.hass, self.hass.states.get(room.climate))
             )
             recommendations = []
+            comfort_projections = []
             if model is not None and current is not None and target is not None:
                 for comfort_at in periods:
+                    projected_without_heating = predict_temperature(
+                        model,
+                        indoor_c=current,
+                        at=now,
+                        heat_start=comfort_at,
+                        until=comfort_at,
+                        outdoor_forecast=forecast,
+                    )
+                    needs_heating = heating_needed(projected_without_heating, target)
+                    comfort_projections.append(
+                        {
+                            "comfort_at": comfort_at,
+                            "projected_without_heating_c": projected_without_heating,
+                            "heating_needed": needs_heating,
+                            "room_id": room.id,
+                            "room_name": room.name,
+                            "target_c": target,
+                        }
+                    )
+                    if needs_heating is not True:
+                        continue
                     calculation_target = target
                     recommended_at = latest_start_time(
                         model,
@@ -231,6 +254,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 "start_at": recommended_at,
                                 "target_c": target,
                                 "calculation_target_c": calculation_target,
+                                "projected_without_heating_c": projected_without_heating,
                             }
                         )
             room_results[room.id] = {
@@ -241,6 +265,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "model": model,
                 "sample_count": len(samples.get(room.id, [])),
                 "recommendations": recommendations,
+                "comfort_projections": comfort_projections,
             }
 
         all_recommendations = [
@@ -249,37 +274,70 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for recommendation in result["recommendations"]
         ]
         models_ready = all(
-            room_results[room.id]["model"] is not None for room in rooms
+            room_results[room.id]["model"] is not None
+            and room_results[room.id]["current_c"] is not None
+            and room_results[room.id]["target_c"] is not None
+            for room in rooms
         )
         next_recommendation = None
+        no_heat_decision = None
         if models_ready:
             for comfort_at in periods:
                 period_key = comfort_at.isoformat()
                 if period_key in self._sent_periods:
                     continue
+                period_projections = [
+                    projection
+                    for result in room_results.values()
+                    for projection in result["comfort_projections"]
+                    if projection["comfort_at"] == comfort_at
+                ]
                 candidates = [
                     item
                     for item in all_recommendations
                     if item["comfort_at"] == comfort_at
                 ]
-                if not candidates:
-                    continue
-                candidate = min(candidates, key=lambda item: item["start_at"])
-                if candidate["start_at"] > now:
-                    next_recommendation = candidate
+                if candidates:
+                    candidate = min(candidates, key=lambda item: item["start_at"])
+                    if candidate["start_at"] > now:
+                        next_recommendation = candidate
+                        break
+                elif (
+                    len(period_projections) == len(rooms)
+                    and all(
+                        item["heating_needed"] is False
+                        for item in period_projections
+                    )
+                ):
+                    reference = min(
+                        period_projections,
+                        key=lambda item: (
+                            item["projected_without_heating_c"] - item["target_c"]
+                        ),
+                    )
+                    no_heat_decision = {
+                        **reference,
+                        "start_at": None,
+                        "decision": "do_not_heat",
+                        "calculation_target_c": reference["target_c"],
+                    }
                     break
+        next_result = next_recommendation or no_heat_decision
         ready = next_recommendation is not None
         if ready:
             status, reason = "ready", ""
+        elif no_heat_decision is not None:
+            status, reason = "no_heating_needed", "projected_temperature_meets_target"
         elif not forecast:
             status, reason = "forecast_unavailable", "hourly_forecast_missing"
         elif not periods:
             status, reason = "schedule_unavailable", "no_upcoming_comfort_period"
         else:
             status, reason = "insufficient_data", "room_model_or_forecast_coverage_missing"
-        if next_recommendation is not None:
-            result = room_results[next_recommendation["room_id"]]
+        if next_result is not None:
+            result = room_results[next_result["room_id"]]
             model = result["model"]
+            heat_start = next_result.get("start_at") or next_result["comfort_at"]
             projection = [
                 {
                     "at": now.isoformat(),
@@ -287,12 +345,12 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 }
             ]
             cursor = now + timedelta(minutes=30)
-            while cursor < next_recommendation["comfort_at"]:
+            while cursor < next_result["comfort_at"]:
                 temperature = predict_temperature(
                     model,
                     indoor_c=result["current_c"],
                     at=now,
-                    heat_start=next_recommendation["start_at"],
+                    heat_start=heat_start,
                     until=cursor,
                     outdoor_forecast=forecast,
                 )
@@ -303,41 +361,47 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     {"at": cursor.isoformat(), "temperature_c": round(temperature, 2)}
                 )
                 cursor += timedelta(minutes=30)
-            if projection and projection[-1]["at"] != next_recommendation["comfort_at"].isoformat():
+            if projection and projection[-1]["at"] != next_result["comfort_at"].isoformat():
                 temperature = predict_temperature(
                     model,
                     indoor_c=result["current_c"],
                     at=now,
-                    heat_start=next_recommendation["start_at"],
-                    until=next_recommendation["comfort_at"],
+                    heat_start=heat_start,
+                    until=next_result["comfort_at"],
                     outdoor_forecast=forecast,
                 )
                 if temperature is not None:
                     projection.append(
                         {
-                            "at": next_recommendation["comfort_at"].isoformat(),
+                            "at": next_result["comfort_at"].isoformat(),
                             "temperature_c": round(temperature, 2),
                         }
                     )
             if (
                 projection
-                and projection[-1]["at"]
-                == next_recommendation["comfort_at"].isoformat()
+                and projection[-1]["at"] == next_result["comfort_at"].isoformat()
             ):
-                next_recommendation["predicted_at_comfort_c"] = projection[-1][
-                    "temperature_c"
-                ]
-            next_recommendation["projection"] = projection
+                next_result["predicted_at_comfort_c"] = projection[-1]["temperature_c"]
+            next_result["projection"] = projection
         analysis_rooms = []
         for room_id, result in room_results.items():
             model = result["model"]
+            room_projection = next(
+                (
+                    item
+                    for item in result["comfort_projections"]
+                    if next_result is not None
+                    and item["comfort_at"] == next_result["comfort_at"]
+                ),
+                None,
+            )
             room_recommendation = next(
                 (
                     item
                     for item in all_recommendations
-                    if next_recommendation is not None
+                    if next_result is not None
                     and item["room_id"] == room_id
-                    and item["comfort_at"] == next_recommendation["comfort_at"]
+                    and item["comfort_at"] == next_result["comfort_at"]
                 ),
                 None,
             )
@@ -354,6 +418,14 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "heat_loss_per_hour": model.heat_loss_per_hour if model else None,
                     "fit_error_c_per_hour": model.rmse_c_per_hour if model else None,
                     "confidence": model.confidence if model else None,
+                    "projected_without_heating_c": (
+                        room_projection["projected_without_heating_c"]
+                        if room_projection
+                        else None
+                    ),
+                    "heating_needed": (
+                        room_projection["heating_needed"] if room_projection else None
+                    ),
                     "recommended_start_at": (
                         room_recommendation["start_at"] if room_recommendation else None
                     ),
@@ -375,19 +447,19 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "forecast_until": forecast[-1][0] if forecast else None,
             "rooms": analysis_rooms,
         }
-        if next_recommendation is not None:
+        if next_result is not None:
             analysis.update(
                 {
-                    "comfort_at": next_recommendation["comfort_at"],
-                    "start_at": next_recommendation["start_at"],
-                    "room_name": next_recommendation["room_name"],
-                    "target_c": next_recommendation["target_c"],
-                    "calculation_target_c": next_recommendation[
-                        "calculation_target_c"
-                    ],
-                    "predicted_at_comfort_c": next_recommendation.get(
-                        "predicted_at_comfort_c"
+                    "decision": next_result.get("decision", "heat"),
+                    "comfort_at": next_result["comfort_at"],
+                    "start_at": next_result.get("start_at"),
+                    "room_name": next_result["room_name"],
+                    "target_c": next_result["target_c"],
+                    "calculation_target_c": next_result["calculation_target_c"],
+                    "projected_without_heating_c": next_result.get(
+                        "projected_without_heating_c"
                     ),
+                    "predicted_at_comfort_c": next_result.get("predicted_at_comfort_c"),
                 }
             )
         self._schedule_notification(next_recommendation)
@@ -401,7 +473,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "rooms": room_results,
             "periods": periods,
             "recommendations": all_recommendations,
-            "next": next_recommendation,
+            "next": next_result,
             "analysis": analysis,
         }
 

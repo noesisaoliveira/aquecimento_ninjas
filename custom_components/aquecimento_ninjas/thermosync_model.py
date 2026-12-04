@@ -32,6 +32,15 @@ def parse_schedule_time(value: object) -> time | None:
         return None
 
 
+def heating_needed(projected_c: float | None, target_c: float | None) -> bool | None:
+    """Return whether projected temperature falls below the comfort target."""
+    if projected_c is None or target_c is None:
+        return None
+    if not isfinite(projected_c) or not isfinite(target_c):
+        return None
+    return projected_c < target_c
+
+
 def schedule_response_diagnostics(
     response: object, schedule_entity: str | None
 ) -> dict[str, object]:

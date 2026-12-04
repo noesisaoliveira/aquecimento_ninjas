@@ -23,6 +23,7 @@ model_spec.loader.exec_module(model_module)
 ThermalModel = model_module.ThermalModel
 ThermalSample = model_module.ThermalSample
 fit_thermal_model = model_module.fit_thermal_model
+heating_needed = model_module.heating_needed
 latest_start_time = model_module.latest_start_time
 predict_temperature = model_module.predict_temperature
 parse_forecast_datetime = model_module.parse_forecast_datetime
@@ -60,6 +61,12 @@ class ThermalModelTests(unittest.TestCase):
     def test_schedule_time_rejects_invalid_values(self) -> None:
         self.assertIsNone(parse_schedule_time("not-a-time"))
         self.assertIsNone(parse_schedule_time(None))
+
+    def test_heating_needed_compares_projection_with_comfort_target(self) -> None:
+        self.assertTrue(heating_needed(20.9, 21.0))
+        self.assertFalse(heating_needed(21.0, 21.0))
+        self.assertFalse(heating_needed(21.2, 21.0))
+        self.assertIsNone(heating_needed(None, 21.0))
 
     def test_schedule_response_diagnostics_reports_shape_only(self) -> None:
         response = {

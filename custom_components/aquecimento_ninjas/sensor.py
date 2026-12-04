@@ -445,13 +445,20 @@ class ThermoSyncNextStartSensor(
         confidence = min((model.confidence for model in models), default=0.0)
         return {
             "status": data.get("status"),
+            "reason": data.get("reason"),
+            "decision": recommendation.get("decision", "heat"),
             "comfort_at": recommendation["comfort_at"],
             "room": recommendation["room_name"],
             "target_c": recommendation["target_c"],
-            "start_at": recommendation["start_at"],
-            "lead_minutes": round(
-                (recommendation["comfort_at"] - recommendation["start_at"]).total_seconds()
-                / 60
+            "start_at": recommendation.get("start_at"),
+            "lead_minutes": (
+                round(
+                    (recommendation["comfort_at"] - recommendation["start_at"])
+                    .total_seconds()
+                    / 60
+                )
+                if recommendation.get("start_at") is not None
+                else None
             ),
             "confidence": round(confidence, 2),
             "weather_entity": data.get("weather_entity"),
@@ -459,6 +466,9 @@ class ThermoSyncNextStartSensor(
             "calculation_target_c": recommendation.get("calculation_target_c"),
             "predicted_at_comfort_c": recommendation.get(
                 "predicted_at_comfort_c"
+            ),
+            "projected_without_heating_c": recommendation.get(
+                "projected_without_heating_c"
             ),
             "analysis": data.get("analysis", {}),
             "sample_counts": {

@@ -106,6 +106,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
         h2{margin:0;font-size:20px;font-weight:600}
         .status{flex:none;padding:5px 9px;border-radius:4px;background:var(--success-color,#4b9b74);color:var(--text-primary-color,#fff);font-size:11px;font-weight:600}
         .status.waiting{background:var(--warning-color,#d39a3c)}
+        .status.no-heat{background:var(--success-color,#4b9b74)}
         .conclusion{margin:14px 0;color:var(--primary-text-color);line-height:1.55}
         .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--divider-color)}
         .summary-item{min-width:0;padding:11px 12px;border-right:1px solid var(--divider-color)}
@@ -145,6 +146,9 @@ class ThermoSyncProjectionCard extends HTMLElement {
       title: "Último relatório",
       complete: "Análise concluída",
       waiting: "Análise sem recomendação",
+      noHeating: "Aquecimento não recomendado",
+      noHeatingAction: "Não ligar",
+      noHeatingConclusion: "Para o próximo bloco de conforto, às {comfort}, a temperatura projetada da divisão {room}, sem aquecimento, é {projected}, igual ou acima do objetivo de {target}. Não é aconselhável ligar o aquecimento neste bloco.",
       unavailable: "Relatório detalhado indisponível nesta versão da integração.",
       completedAt: "Concluído",
       comfort: "Próximo conforto",
@@ -176,12 +180,16 @@ class ThermoSyncProjectionCard extends HTMLElement {
       lossRate: "coef. perda",
       fitError: "erro do ajuste",
       noModel: "Sem modelo térmico disponível",
+      passive: "sem aquecimento",
       noProjection: "Projeção indisponível: aguardam-se dados e previsão suficientes.",
       projection: "Projeção térmica",
     } : {
       title: "Latest report",
       complete: "Analysis complete",
       waiting: "Analysis without recommendation",
+      noHeating: "Heating not recommended",
+      noHeatingAction: "Do not turn on",
+      noHeatingConclusion: "For the next comfort block at {comfort}, the room {room} is projected to be {projected} without heating, at or above the {target} target. Heating is not recommended for this block.",
       unavailable: "Detailed report unavailable in this integration version.",
       completedAt: "Completed",
       comfort: "Next comfort period",
@@ -213,6 +221,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
       lossRate: "heat-loss coeff.",
       fitError: "fit error",
       noModel: "No thermal model available",
+      passive: "without heating",
       noProjection: "Projection unavailable: waiting for sufficient history and forecast.",
       projection: "Temperature projection",
     };
@@ -234,17 +243,27 @@ class ThermoSyncProjectionCard extends HTMLElement {
     const comfortAt = report.comfort_at || attributes.comfort_at;
     const startAt = report.start_at || attributes.start_at;
     const ready = attributes.status === "ready" && comfortAt && startAt;
-    const status = ready ? t.complete : t.waiting;
+    const noHeating = attributes.status === "no_heating_needed" || report.decision === "do_not_heat";
+    const status = noHeating ? t.noHeating : ready ? t.complete : t.waiting;
     const scheduleDate = comfortAt
       ? `${formatDate(comfortAt)} ${portuguese ? "às" : "at"} ${formatTime(comfortAt)}`
       : "—";
     const roomName = report.room_name || attributes.room || "—";
     const target = report.target_c ?? attributes.target_c;
     const predicted = report.predicted_at_comfort_c ?? attributes.predicted_at_comfort_c;
+    const passiveProjection = report.projected_without_heating_c
+      ?? attributes.projected_without_heating_c
+      ?? predicted;
     const projectedText = predicted === null || predicted === undefined
       ? t.projected + ": —"
       : `${t.projected}: ${temp(predicted)}`;
-    const conclusion = ready
+    const conclusion = noHeating
+      ? t.noHeatingConclusion
+        .replace("{comfort}", safe(scheduleDate))
+        .replace("{room}", safe(roomName))
+        .replace("{projected}", safe(temp(passiveProjection)))
+        .replace("{target}", safe(temp(target)))
+      : ready
       ? t.conclusion
         .replace("{comfort}", safe(scheduleDate))
         .replace("{room}", safe(roomName))
@@ -268,6 +287,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
         <div class="room-head"><strong>${safe(room.name)}</strong><span class="confidence">${safe(confidence)}${room.confidence === null || room.confidence === undefined ? "" : portuguese ? " confiança" : " confidence"}</span></div>
         <div class="room-stats">
           <span>${safe(t.current)} <strong>${temp(room.current_c)}</strong></span>
+          ${room.projected_without_heating_c === null || room.projected_without_heating_c === undefined ? "" : `<span>${safe(t.passive)} <strong>${temp(room.projected_without_heating_c)}</strong></span>`}
           <span>${safe(t.target)} <strong>${temp(room.target_c)}</strong></span>
           <span>${formatCount(room.sample_count)} ${safe(t.samples)}</span>
           <span>${formatCount(room.model_sample_count)} ${safe(t.pairs)} (${formatCount(room.heating_sample_count)} ${safe(t.heatingPairs)}, ${formatCount(room.cooling_sample_count)} ${safe(t.coolingPairs)})</span>
@@ -280,11 +300,11 @@ class ThermoSyncProjectionCard extends HTMLElement {
     const completion = report.completed_at ? formatDate(report.completed_at, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
     const history = report.history_days === undefined ? "—" : `${formatCount(report.history_days)} ${t.days}`;
     return `<section class="report">
-      <div class="report-head"><div><p class="kicker">THERMOSYNC · ${safe(t.completedAt)} ${safe(completion)}</p><h2>${safe(t.title)}</h2></div><span class="status ${ready ? "" : "waiting"}">${safe(status)}</span></div>
+      <div class="report-head"><div><p class="kicker">THERMOSYNC · ${safe(t.completedAt)} ${safe(completion)}</p><h2>${safe(t.title)}</h2></div><span class="status ${noHeating ? "no-heat" : ready ? "" : "waiting"}">${safe(status)}</span></div>
       <p class="conclusion">${conclusion}</p>
       <div class="summary">
         <div class="summary-item"><span class="summary-label">${safe(t.comfort)}</span><strong class="summary-value">${safe(scheduleDate)}</strong></div>
-        <div class="summary-item"><span class="summary-label">${safe(t.start)}</span><strong class="summary-value">${safe(startAt ? formatTime(startAt) : "—")}</strong></div>
+        <div class="summary-item"><span class="summary-label">${safe(t.start)}</span><strong class="summary-value">${safe(noHeating ? t.noHeatingAction : startAt ? formatTime(startAt) : "—")}</strong></div>
         <div class="summary-item"><span class="summary-label">${safe(t.reference)}</span><strong class="summary-value">${safe(roomName)}</strong></div>
         <div class="summary-item"><span class="summary-label">${safe(t.projected)}</span><strong class="summary-value">${safe(temp(predicted))}</strong></div>
       </div>
@@ -309,7 +329,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <ha-card>${reportMarkup}<section class="chart-section"><h3>${chartTitle}</h3><div class="empty">${message}</div></section></ha-card>
       <style>
-        :host{display:block;color:var(--primary-text-color)}.report{padding:18px 20px 16px}.report-head{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--divider-color);padding-bottom:12px}.kicker{margin:0 0 4px;color:var(--secondary-text-color);font-size:11px;font-weight:600;text-transform:uppercase}h2{margin:0;font-size:20px}.status{padding:5px 9px;border-radius:4px;background:var(--warning-color,#d39a3c);font-size:11px;font-weight:600}.conclusion{margin:14px 0;line-height:1.55}.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--divider-color)}.summary-item{padding:11px 12px;border-right:1px solid var(--divider-color)}.summary-item:last-child{border:0}.summary-label,.input-label{display:block;color:var(--secondary-text-color);font-size:11px}.summary-value{display:block;margin-top:4px;font-size:15px;overflow-wrap:anywhere}.report-section{margin-top:16px}.report-section h3,.chart-section h3{margin:0 0 8px;font-size:14px}.inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px}.input{overflow-wrap:anywhere}.room-row{padding:10px 0;border-top:1px solid var(--divider-color)}.room-stats,.model-stats{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:5px;color:var(--secondary-text-color);font-size:12px}.method{color:var(--secondary-text-color);font-size:12px;line-height:1.5}.chart-section{border-top:1px solid var(--divider-color);padding:14px 14px 0}.empty{padding:12px 0 18px;color:var(--secondary-text-color)}@media(max-width:600px){.report{padding:15px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-item:nth-child(2){border-right:0}.summary-item:nth-child(-n+2){border-bottom:1px solid var(--divider-color)}.inputs{grid-template-columns:1fr}}
+        :host{display:block;color:var(--primary-text-color)}.report{padding:18px 20px 16px}.report-head{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--divider-color);padding-bottom:12px}.kicker{margin:0 0 4px;color:var(--secondary-text-color);font-size:11px;font-weight:600;text-transform:uppercase}h2{margin:0;font-size:20px}.status{padding:5px 9px;border-radius:4px;background:var(--warning-color,#d39a3c);font-size:11px;font-weight:600}.status.no-heat{background:var(--success-color,#4b9b74)}.conclusion{margin:14px 0;line-height:1.55}.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--divider-color)}.summary-item{padding:11px 12px;border-right:1px solid var(--divider-color)}.summary-item:last-child{border:0}.summary-label,.input-label{display:block;color:var(--secondary-text-color);font-size:11px}.summary-value{display:block;margin-top:4px;font-size:15px;overflow-wrap:anywhere}.report-section{margin-top:16px}.report-section h3,.chart-section h3{margin:0 0 8px;font-size:14px}.inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px}.input{overflow-wrap:anywhere}.room-row{padding:10px 0;border-top:1px solid var(--divider-color)}.room-stats,.model-stats{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:5px;color:var(--secondary-text-color);font-size:12px}.method{color:var(--secondary-text-color);font-size:12px;line-height:1.5}.chart-section{border-top:1px solid var(--divider-color);padding:14px 14px 0}.empty{padding:12px 0 18px;color:var(--secondary-text-color)}@media(max-width:600px){.report{padding:15px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-item:nth-child(2){border-right:0}.summary-item:nth-child(-n+2){border-bottom:1px solid var(--divider-color)}.inputs{grid-template-columns:1fr}}
       </style>`;
   }
 
