@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1 – 2026-12-04
+
+- Fix ThermoSync setup by avoiding a collision with Home Assistant's coordinator refresh callback.
+
 ## 2.1.0 – 2026-12-04
 
 - Add ThermoSync, an independent advisory dashboard that estimates room warm-up time from seven days of Recorder history and hourly weather forecasts.

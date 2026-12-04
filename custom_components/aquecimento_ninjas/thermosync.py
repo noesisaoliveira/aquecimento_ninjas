@@ -108,12 +108,14 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if entity_ids:
             self._state_unsubs.append(
                 async_track_state_change_event(
-                    self.hass, list(dict.fromkeys(entity_ids)), self._schedule_refresh
+                    self.hass,
+                    list(dict.fromkeys(entity_ids)),
+                    self._schedule_debounced_refresh,
                 )
             )
 
     @callback
-    def _schedule_refresh(self, _event: Any) -> None:
+    def _schedule_debounced_refresh(self, _event: Any) -> None:
         if self._debounce_unsub is not None:
             self._debounce_unsub()
         self._debounce_unsub = async_call_later(
