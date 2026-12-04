@@ -139,9 +139,10 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <a class="toc-l2" href="#s-6-7"><span class="tn">6.7</span><span>Boost</span><span class="dots"></span><span class="tp">13</span></a>
   <a class="toc-l2" href="#s-6-8"><span class="tn">6.8</span><span>Better Thermostat and direct control</span><span class="dots"></span><span class="tp">13</span></a>
   <a class="toc-l2" href="#s-6-9"><span class="tn">6.9</span><span>Reliability, notifications and emergency</span><span class="dots"></span><span class="tp">14</span></a>
-  <a class="toc-l1" href="#s-7"><span class="tn">7</span><span>Entity reference</span><span class="dots"></span><span class="tp">15</span></a>
-  <a class="toc-l1" href="#s-8"><span class="tn">8</span><span>Everyday use and troubleshooting</span><span class="dots"></span><span class="tp">16</span></a>
-  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Services and diagnostics</span><span class="dots"></span><span class="tp">17</span></a>
+  <a class="toc-l2" href="#s-6-10"><span class="tn">6.10</span><span>ThermoSync: setup and algorithm</span><span class="dots"></span><span class="tp">15</span></a>
+  <a class="toc-l1" href="#s-7"><span class="tn">7</span><span>Entity reference</span><span class="dots"></span><span class="tp">17</span></a>
+  <a class="toc-l1" href="#s-8"><span class="tn">8</span><span>Everyday use and troubleshooting</span><span class="dots"></span><span class="tp">18</span></a>
+  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Services and diagnostics</span><span class="dots"></span><span class="tp">19</span></a>
 </section>
 
 <section class="newpage">
@@ -261,7 +262,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>Read-only summaries and history include current room temperatures, house average/minimum/maximum and spread, boiler reference, last sensor readings, room targets and temperature history. Depending on available cards and history, views can also include humidity, weekly averages, boiler on-time/cycles, battery trends and window history.</p>
   <figure class="shot"><img src="/aquecimento_ninjas/manual-assets/beta-charts.png" alt="Beta Labs summary and room temperature charts"><figcaption>Figure 6 - Charts summary and current room temperatures; histories populate as Home Assistant records data.</figcaption></figure>
   <h2>ThermoSync</h2>
-  <p>When enabled in integration options, ThermoSync creates a separate dashboard that analyzes up to seven days of Recorder history per room and hourly weather forecasts. It shows historical data, a projected room temperature up to the next Comfort period in the weekly Schedule, and the room that determines the recommended lead time. Select a weather forecast and rooms; an outdoor sensor and <code>notify.mobile_app_*</code> service are optional. Estimates depend on data coverage and quality and never turn heating on or off. If history or forecast coverage is insufficient, no start time is suggested.</p>
+  <p>ThermoSync is a separate, advisory dashboard that estimates when heating would need to start for the next weekly comfort period. It uses room and outdoor history, boiler state and hourly weather forecasts; it never controls heating. See <a href="#s-6-10">section 6.10</a> for setup, data requirements and the mathematical model.</p>
   <table><thead><tr><th>Dashboard style</th><th>Views</th><th>Dependencies</th></tr></thead><tbody>
     <tr><td>Automatic</td><td>Enhanced when Mushroom is installed; otherwise Standard.</td><td>Detected automatically.</td></tr>
     <tr><td>Enhanced</td><td>Heating, Schedule, Maintenance and Charts.</td><td>Mushroom; ApexCharts and mini-graph-card improve chart options.</td></tr>
@@ -318,6 +319,32 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Emergency heating</td><td>Forces the boiler and room targets without relying on room sensors; automatically ends after the maximum duration (2 hours by default).</td><td>Requires a 4-8 digit PIN. Five wrong attempts trigger a 5-minute lockout; stopping does not require the PIN.</td></tr>
   </tbody></table></div>
   <p>Notifications can also cover open windows and sensor failures. A notification service must be configured; each alert category can be enabled or disabled separately.</p>
+  <h2 id="s-6-10"><span class="hn">6.10</span>ThermoSync: setup and algorithm</h2>
+  <p>ThermoSync estimates a start time for the next comfort block in the selected weekly Schedule. It is advisory only: it does not switch the boiler, valves, master heating switch or Schedule on/off state. The Schedule helper must be selected and contain future blocks, but the Schedule control toggle may remain off. That toggle controls the integration's heating automation, not ThermoSync's reading of the helper.</p>
+  <h2>Configuration</h2>
+  <ol>
+    <li>Open <b>Settings &gt; Devices &amp; services &gt; Aquecimento Ninjas &gt; Configure &gt; ThermoSync</b>.</li>
+    <li>Enable <b>ThermoSync recommendations</b>.</li>
+    <li>Select a Home Assistant weather entity that provides hourly forecasts, then select the configured rooms to include.</li>
+    <li>Optionally select an outdoor temperature sensor. If omitted, ThermoSync uses the weather entity's current and recorded temperature when available.</li>
+    <li>Optionally select a registered <code>notify.mobile_app_*</code> service. Submit the options, then open <b>ThermoSync</b> from the sidebar (or <code>/thermosync</code>).</li>
+  </ol>
+  <p>The existing weekly Schedule helper supplies comfort-period start times, even while its control toggle is off. Home Assistant Recorder must retain usable history for room temperature, outdoor temperature (or weather temperature), boiler state and any window sensors. ThermoSync refreshes every 30 minutes and after relevant state changes, with a 30-second debounce.</p>
+  <h2>Thermal model</h2>
+  <p>For each room, consecutive observations are synchronized from Recorder. Pairs are excluded if the gap exceeds 90 minutes, the boiler changes state, a window is open, or a required value is unavailable. At least 12 valid pairs are required, including at least 3 with heating on and 3 with heating off. A separate model is fitted for every selected room using ordinary least squares:</p>
+  <p><code>xᵢ = average(Tout − Tin) for pair i</code>; <code>yᵢ = ΔTin / Δt</code>; <code>Hᵢ = 1</code> while heating and <code>0</code> otherwise.</p>
+  <p><code>yᵢ = α Hᵢ + β xᵢ</code>, equivalently <code>dTin/dt = α H + β (Tout − Tin)</code>.</p>
+  <p><code>α</code> estimates the room's heating gain in °C/hour; <code>β</code> estimates its heat-loss rate in 1/hour. The model is rejected if the fit is degenerate or either coefficient is not positive.</p>
+  <h2>Forecast and start-time calculation</h2>
+  <p>Hourly outdoor forecast values are linearly interpolated. The model advances in five-minute steps. For each step, the outdoor temperature is treated as constant and the room approaches the model's equilibrium:</p>
+  <p><code>Teq = Tout + α H / β</code></p>
+  <p><code>Tin(t + Δt) = Teq + [Tin(t) − Teq] exp(−β Δt)</code></p>
+  <p><code>H</code> is zero before the proposed start and one from the start onward. ThermoSync searches the five-minute grid by binary search for the latest start that still reaches the comfort target. It adds a small uncertainty margin to the target: <code>clamp(2 × RMSE, 0.2 °C, 1.0 °C)</code>. If no candidate reaches the target, or the forecast does not cover the whole interval, no start time is returned.</p>
+  <h2>Confidence and limits</h2>
+  <p>The fit error is <code>RMSE = sqrt(Σ(yᵢ − ŷᵢ)² / N)</code>. Its confidence score combines heating/cooling coverage, fit conditioning and error:</p>
+  <p><code>coverage = min(1, Nheat / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>conditioning = min(1, D / (Sxx Suu))</code>.</p>
+  <p>Here <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> and <code>Suu = ΣHᵢ²</code>. The resulting score is <code>confidence = coverage × sqrt(conditioning) × exp(−RMSE / 0.5)</code>.</p>
+  <p>This bounded score is not a probability or a guarantee. A usable forecast, a future Schedule block, current room readings, sufficient heating and cooling samples and a valid model are all needed. The dashboard shows history, target, forecast, projection, confidence and coverage when available. It can send at most one optional notification per comfort period; sent periods are remembered across restarts. It does not measure or guarantee gas savings.</p>
 </section>
 
 <section class="newpage">

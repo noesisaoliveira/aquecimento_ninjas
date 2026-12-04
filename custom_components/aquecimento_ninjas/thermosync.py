@@ -22,7 +22,6 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import (
-    CONF_SCHEDULE_ENABLED,
     CONF_SCHEDULE_ENTITY,
     CONF_THERMOSYNC_ENABLED,
     CONF_THERMOSYNC_NOTIFY,
@@ -414,7 +413,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_schedule_periods(self, now: datetime) -> list[datetime]:
         schedule_entity = self.config.get(CONF_SCHEDULE_ENTITY)
-        if not schedule_entity or not self.config.get(CONF_SCHEDULE_ENABLED, True):
+        if not schedule_entity:
             return []
         try:
             response = await self.hass.services.async_call(

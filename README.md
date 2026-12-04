@@ -27,7 +27,7 @@ Até **5 válvulas de radiador (TRV)**, assistente de configuração e painel co
 - **Diagnóstico** – "divisão não aquece", "sensor parado", contagem de comandos falhados e descarga de diagnóstico. No painel Manutenção, por divisão: o objetivo pedido e o motivo, a leitura do sensor, o estado do termóstato, o último comando enviado e a última resposta de cada válvula.
 - **Notificações** – janelas abertas, bateria fraca, sensor parado e divisão que não aquece.
 - **Estatísticas** – média, mínima, máxima, diferença entre divisões, horas/ciclos da caldeira hoje.
-- **ThermoSync** – painel separado que estima a antecedência para atingir Conforto usando sete dias do Recorder, o horário semanal e a previsão meteorológica horária. Mostra histórico e projeção, confiança e cobertura; pode enviar um aviso para o telemóvel. É consultivo e nunca liga a caldeira.
+- **ThermoSync** – painel consultivo que estima a antecedência para atingir Conforto usando sete dias do Recorder, o horário semanal e a previsão horária. O horário continua a ser lido mesmo com o controlo Schedule desligado; o ThermoSync nunca liga a caldeira.
 - **Painel** – criado automaticamente: Aquecimento, Horário, Manutenção e Gráficos (estilo Melhorado) ou Aquecimento, Horário e Gráficos (estilo Padrão).
 - **Painel Aquecimento** – navegação e superfícies neumórficas integradas no painel principal, com controlos e vistas atuais.
 - Português e inglês.
@@ -141,9 +141,25 @@ Para apagar em conjunto os horários do Scheduler, vai a **Definições → Disp
 
 ### ThermoSync
 
-Ativa em **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → ThermoSync**. Escolhe uma entidade meteorológica com previsão horária, as divisões e, opcionalmente, um sensor de temperatura exterior e um serviço `notify.mobile_app_*`. O horário semanal usa o helper Schedule selecionado no editor da integração; os blocos ativos representam os períodos de conforto.
+Configura em **Definições → Dispositivos e serviços → Aquecimento Ninjas → Configurar → ThermoSync**:
 
-O ThermoSync ajusta um modelo térmico por divisão com os estados guardados no Recorder nos últimos sete dias, excluindo períodos com janelas abertas. O painel independente mostra a temperatura histórica, a projeção até ao próximo período e a divisão que determina a antecedência. A notificação é enviada uma vez por período e a deduplicação sobrevive a reinícios. É necessário haver histórico suficiente de aquecimento e arrefecimento e uma previsão que cubra o período; caso contrário, o painel indica o motivo e não inventa uma hora.
+1. Ativa as recomendações.
+2. Seleciona uma entidade meteorológica com previsão horária e as divisões a analisar.
+3. Opcionalmente, seleciona um sensor exterior e um serviço `notify.mobile_app_*`.
+4. Mantém selecionado um helper Schedule semanal com blocos futuros. O ThermoSync lê esses blocos mesmo com o controlo **Schedule** desligado; esse controlo separado pode ativar automações que alteram o modo ou ligam/desligam o aquecimento.
+5. Confirma que o Recorder conserva histórico das temperaturas das divisões e do exterior, estado da caldeira e sensores de janela. Abre o painel ThermoSync na barra lateral. Atualiza a cada 30 minutos e 30 segundos após alterações relevantes.
+
+O ThermoSync ajusta um modelo independente por divisão com pares consecutivos dos últimos sete dias. Exclui pares com janela aberta, mudança do estado da caldeira ou intervalo superior a 90 minutos. Requer pelo menos 12 pares válidos, dos quais 3 com aquecimento ligado e 3 desligado.
+
+Para cada par, `xᵢ = média(Texterior − Tinterior)`, `yᵢ = ΔTinterior/Δt` e `Hᵢ = 1` com aquecimento ligado ou `0` desligado. Por mínimos quadrados, ajusta:
+
+$$yᵢ = αHᵢ + βxᵢ = αHᵢ + β(Texterior − Tinterior)$$
+
+`α` representa o ganho térmico (°C/h) e `β` a perda térmica (1/h). A projeção interpola linearmente a previsão exterior e avança em passos de cinco minutos:
+
+$$T_{eq} = T_{exterior} + αH/β, \qquad T_{interior}(t+Δt)=T_{eq}+[T_{interior}(t)-T_{eq}]e^{-βΔt}$$
+
+Uma busca binária em passos de cinco minutos procura o início mais tardio que ainda atinge o objetivo, acrescido de uma margem entre 0,2 °C e 1,0 °C baseada no erro RMSE. O erro é `RMSE = sqrt(Σ(yᵢ − ŷᵢ)²/N)`. Com `Sxx = Σxᵢ²`, `Sxu = ΣxᵢHᵢ`, `Suu = ΣHᵢ²` e `D = Sxx·Suu − Sxu²`, calcula-se `conditioning = min(1, D/(Sxx·Suu))` e `coverage = min(1, N_on/8, N_off/8)`. A confiança é `coverage × sqrt(conditioning) × exp(−RMSE/0.5)`: um indicador de qualidade, não uma probabilidade. Se faltar histórico, um bloco futuro ou cobertura da previsão, não há recomendação. O painel mostra a projeção e pode enviar no máximo uma notificação por período, guardando a deduplicação após reinícios. As estimativas não controlam o aquecimento nem medem ou garantem poupanças de gás.
 
 As horas são estimativas e não controlam o interruptor geral. Sem contador de gás, a integração não mede nem garante poupança; fatores como sol, vento e ocupação também podem alterar o resultado.
 

@@ -27,7 +27,7 @@ Up to **5 radiator valves (TRVs)**, a setup wizard, and an automatically created
 - **Diagnostics** – "room not heating", "sensor problem", failed command count and diagnostics download. In the Maintenance panel, per room: the requested target and why, the sensor reading, the thermostat state, the last command sent and the last report from each valve.
 - **Notifications** – open windows, low batteries, sensor problems and rooms not heating.
 - **Statistics** – average, minimum, maximum, spread between rooms, boiler hours/cycles today.
-- **ThermoSync** – a separate dashboard that estimates the lead time to reach Comfort using seven days of Recorder history, the weekly schedule and hourly weather forecasts. It shows history, projection, confidence and coverage, and can send a mobile notification. Advisory only; it never turns the boiler on.
+- **ThermoSync** – an advisory dashboard that estimates the lead time to reach Comfort from seven days of Recorder history, the weekly schedule and hourly forecasts. It reads the schedule even when Schedule control is off; it never turns the boiler on.
 - **Dashboard** – *Heating*, *Schedule*, *Maintenance* and *Charts* (Enhanced), or *Heating*, *Schedule* and *Charts* (Standard).
 - **Aquecimento dashboard** – the main dashboard now uses the integrated neumorphic navigation and current controls and views.
 - Portuguese and English.
@@ -141,9 +141,25 @@ To delete all schedules created by the Scheduler integration, go to **Settings �
 
 ### ThermoSync
 
-Enable it under **Settings → Devices & services → Aquecimento Ninjas → Configure → ThermoSync**. Select a weather entity with hourly forecasts, the rooms to include and, optionally, an outdoor temperature sensor and a `notify.mobile_app_*` service. The weekly schedule reuses the Schedule helper selected in the integration editor; active blocks are treated as comfort periods.
+Configure it under **Settings → Devices & services → Aquecimento Ninjas → Configure → ThermoSync**:
 
-ThermoSync fits one thermal model per room from Recorder states saved during the last seven days, excluding periods when windows are open. Its independent dashboard shows historical temperatures, a projection to the next comfort period and the room that determines the lead time. It sends at most one notification per period, with deduplication preserved across restarts. It needs enough heating and cooling history and a forecast covering the period; otherwise it reports why no time is available.
+1. Enable recommendations.
+2. Select a weather entity with hourly forecasts and the rooms to analyze.
+3. Optionally select an outdoor temperature sensor and a `notify.mobile_app_*` service.
+4. Keep a weekly Schedule helper with future blocks selected. ThermoSync reads those blocks even when the **Schedule** control is off; that separate control can enable automations that change the mode or turn heating on/off.
+5. Ensure Recorder retains room and outdoor temperatures, boiler state and window-sensor history. Open ThermoSync from the sidebar. It refreshes every 30 minutes and 30 seconds after relevant state changes.
+
+ThermoSync fits one independent model per room from consecutive observations in the last seven days. It excludes pairs with an open window, a boiler-state transition or a gap longer than 90 minutes. It requires at least 12 valid pairs, including at least 3 with heating on and 3 with heating off.
+
+For each pair, `xᵢ = average(Tout − Tin)`, `yᵢ = ΔTin/Δt`, and `Hᵢ = 1` when heating is on or `0` when off. Ordinary least squares fits:
+
+$$yᵢ = αHᵢ + βxᵢ = αHᵢ + β(Tout − Tin)$$
+
+`α` is the heating gain (°C/h) and `β` is the heat-loss rate (1/h). The projection linearly interpolates the outdoor forecast and advances in five-minute steps:
+
+$$T_{eq} = T_{out} + αH/β, \qquad T_{in}(t+Δt)=T_{eq}+[T_{in}(t)-T_{eq}]e^{-βΔt}$$
+
+A binary search on five-minute increments finds the latest start that still reaches the comfort target, with a 0.2–1.0 °C margin based on model RMSE. The error is `RMSE = sqrt(Σ(yᵢ − ŷᵢ)²/N)`. With `Sxx = Σxᵢ²`, `Sxu = ΣxᵢHᵢ`, `Suu = ΣHᵢ²` and `D = Sxx·Suu − Sxu²`, it calculates `conditioning = min(1, D/(Sxx·Suu))` and `coverage = min(1, N_on/8, N_off/8)`. Confidence is `coverage × sqrt(conditioning) × exp(−RMSE/0.5)`: a quality score, not a probability. If history, a future block or forecast coverage is insufficient, no start time is suggested. The dashboard shows the projection and can send at most one notification per period, persisting deduplication across restarts. Estimates do not control heating or measure/guarantee gas savings.
 
 Times are estimates and do not control the master heating switch. Without a gas meter, the integration cannot measure or guarantee gas savings; sun, wind and occupancy can also change the result.
 

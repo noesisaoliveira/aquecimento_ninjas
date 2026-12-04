@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2 – 2026-12-04
+
+- Keep ThermoSync recommendations available when Schedule heating control is disabled.
+- Expand Portuguese and English ThermoSync setup, model and formula documentation.
+
 ## 2.1.1 – 2026-12-04
 
 - Fix ThermoSync setup by avoiding a collision with Home Assistant's coordinator refresh callback.

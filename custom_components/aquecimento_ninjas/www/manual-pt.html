@@ -133,9 +133,10 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <a class="toc-l2" href="#s-6-7"><span class="tn">6.7</span><span>Boost</span><span class="dots"></span><span class="tp">13</span></a>
   <a class="toc-l2" href="#s-6-8"><span class="tn">6.8</span><span>Better Thermostat e controlo direto</span><span class="dots"></span><span class="tp">13</span></a>
   <a class="toc-l2" href="#s-6-9"><span class="tn">6.9</span><span>Fiabilidade, notificações e emergência</span><span class="dots"></span><span class="tp">14</span></a>
-  <a class="toc-l1" href="#s-7"><span class="tn">7</span><span>Referência de entidades</span><span class="dots"></span><span class="tp">15</span></a>
-  <a class="toc-l1" href="#s-8"><span class="tn">8</span><span>Utilização diária e resolução de problemas</span><span class="dots"></span><span class="tp">16</span></a>
-  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Serviços e diagnósticos</span><span class="dots"></span><span class="tp">17</span></a>
+  <a class="toc-l2" href="#s-6-10"><span class="tn">6.10</span><span>ThermoSync: configuração e algoritmo</span><span class="dots"></span><span class="tp">15</span></a>
+  <a class="toc-l1" href="#s-7"><span class="tn">7</span><span>Referência de entidades</span><span class="dots"></span><span class="tp">17</span></a>
+  <a class="toc-l1" href="#s-8"><span class="tn">8</span><span>Utilização diária e resolução de problemas</span><span class="dots"></span><span class="tp">18</span></a>
+  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Serviços e diagnósticos</span><span class="dots"></span><span class="tp">19</span></a>
 </section>
 
 <section class="newpage">
@@ -250,7 +251,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>Os resumos e históricos incluem temperaturas atuais, média/mínimo/máximo e dispersão da casa, referência da caldeira, últimas leituras, objetivos e evolução da temperatura. Conforme os cartões e o histórico disponíveis, podem também incluir humidade, médias semanais, tempo/ciclos da caldeira, baterias e janelas.</p>
   <figure class="shot"><img src="/aquecimento_ninjas/manual-assets/beta-charts.png" alt="Resumo e gráficos de temperatura do Beta Labs"><figcaption>Figura 6 - Resumo e temperaturas atuais; os históricos são preenchidos à medida que o Home Assistant regista dados.</figcaption></figure>
   <h2>ThermoSync</h2>
-  <p>Quando ativado nas opções, cria um painel independente que analisa até sete dias de histórico do Recorder por divisão e a previsão meteorológica horária. Mostra o histórico, a projeção da temperatura até ao próximo período Conforto do Schedule semanal e a divisão que determina a antecedência recomendada. É necessário selecionar uma previsão horária e divisões; um sensor exterior e o serviço móvel <code>notify.mobile_app_*</code> são opcionais. As estimativas dependem da cobertura e qualidade dos dados e nunca ligam nem desligam o aquecimento. Sem histórico ou previsão suficientes, não é apresentada uma hora recomendada.</p>
+  <p>O ThermoSync é um painel consultivo independente que estima quando o aquecimento teria de começar para o próximo período de conforto semanal. Usa histórico interior e exterior, estado da caldeira e previsão horária; nunca controla o aquecimento. Consulte a <a href="#s-6-10">secção 6.10</a> para configuração, requisitos de dados e modelo matemático.</p>
   <table><thead><tr><th>Estilo</th><th>Vistas</th><th>Dependências</th></tr></thead><tbody>
     <tr><td>Automático</td><td>Enhanced se o Mushroom estiver instalado; caso contrário, Standard.</td><td>Detetado automaticamente.</td></tr>
     <tr><td>Enhanced</td><td>Aquecimento, Horário, Manutenção e Gráficos.</td><td>Mushroom; ApexCharts e mini-graph-card melhoram as opções de gráficos.</td></tr>
@@ -308,6 +309,32 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Aquecimento de emergência</td><td>Força a caldeira e os objetivos das divisões sem depender dos sensores; termina automaticamente (2 horas por predefinição).</td><td>Requer PIN de 4 a 8 algarismos. Cinco tentativas incorretas bloqueiam durante 5 minutos; não é necessário PIN para parar.</td></tr>
   </tbody></table></div>
   <p>Também é possível notificar sobre janelas abertas e falhas de sensores. É necessário configurar um serviço de notificações; cada tipo de alerta pode ser ativado ou desativado separadamente.</p>
+  <h2 id="s-6-10"><span class="hn">6.10</span>ThermoSync: configuração e algoritmo</h2>
+  <p>O ThermoSync estima uma hora de início para o próximo bloco de conforto do Schedule semanal selecionado. É apenas consultivo: não altera o estado da caldeira, válvulas, interruptor geral nem o estado ligado/desligado do Schedule. É necessário selecionar um helper Schedule com blocos futuros, mas o controlo do Schedule pode permanecer desligado. Esse interruptor ativa ou desativa a automação de aquecimento da integração; não impede o ThermoSync de ler o helper.</p>
+  <h2>Configuração</h2>
+  <ol>
+    <li>Abra <b>Definições &gt; Dispositivos e serviços &gt; Aquecimento Ninjas &gt; Configurar &gt; ThermoSync</b>.</li>
+    <li>Ative <b>Ativar recomendações ThermoSync</b>.</li>
+    <li>Selecione uma entidade meteorológica do Home Assistant que forneça previsão horária e as divisões a incluir.</li>
+    <li>Opcionalmente, selecione um sensor de temperatura exterior. Se não o fizer, o ThermoSync usa a temperatura atual e o histórico da entidade meteorológica, quando disponíveis.</li>
+    <li>Opcionalmente, selecione um serviço registado <code>notify.mobile_app_*</code>. Submeta as opções e abra <b>ThermoSync</b> no menu lateral (ou em <code>/thermosync</code>).</li>
+  </ol>
+  <p>O helper Schedule semanal existente fornece as horas dos períodos de conforto, mesmo com o respetivo controlo desligado. O Recorder do Home Assistant tem de conservar histórico utilizável da temperatura das divisões, temperatura exterior (ou temperatura meteorológica), estado da caldeira e eventuais sensores de janela. O ThermoSync atualiza a cada 30 minutos e após alterações relevantes, com um atraso de 30 segundos para agrupar eventos.</p>
+  <h2>Modelo térmico</h2>
+  <p>Para cada divisão, sincronizam-se observações consecutivas do Recorder. Excluem-se pares separados por mais de 90 minutos, com mudança do estado da caldeira, janela aberta ou valores necessários indisponíveis. São necessários pelo menos 12 pares válidos, dos quais pelo menos 3 com aquecimento ligado e 3 desligado. Ajusta-se um modelo independente por divisão, por mínimos quadrados ordinários:</p>
+  <p><code>xᵢ = média(Texterior − Tinterior) no par i</code>; <code>yᵢ = ΔTinterior / Δt</code>; <code>Hᵢ = 1</code> com aquecimento ligado e <code>0</code> caso contrário.</p>
+  <p><code>yᵢ = α Hᵢ + β xᵢ</code>, ou <code>dTinterior/dt = α H + β (Texterior − Tinterior)</code>.</p>
+  <p><code>α</code> estima o ganho térmico da divisão em °C/hora; <code>β</code> estima a perda térmica em 1/hora. O modelo é rejeitado se o ajuste for degenerado ou algum coeficiente não for positivo.</p>
+  <h2>Previsão e cálculo da hora de início</h2>
+  <p>Os valores horários da previsão exterior são interpolados linearmente. O modelo avança em passos de cinco minutos. Em cada passo, considera a temperatura exterior constante e calcula a aproximação ao equilíbrio térmico do modelo:</p>
+  <p><code>Tequilíbrio = Texterior + α H / β</code></p>
+  <p><code>Tinterior(t + Δt) = Tequilíbrio + [Tinterior(t) − Tequilíbrio] exp(−β Δt)</code></p>
+  <p><code>H</code> é zero antes do início proposto e um a partir desse instante. O ThermoSync pesquisa a grelha de cinco minutos por busca binária para encontrar o início mais tardio que ainda atinge o objetivo de conforto. Acrescenta ao objetivo uma margem de incerteza: <code>limitar(2 × RMSE, 0,2 °C, 1,0 °C)</code>. Se nenhum início atingir o objetivo ou a previsão não cobrir todo o intervalo, não é apresentada uma hora.</p>
+  <h2>Confiança e limites</h2>
+  <p>O erro do ajuste é <code>RMSE = sqrt(Σ(yᵢ − ŷᵢ)² / N)</code>. A confiança combina a quantidade de dados de aquecimento/arrefecimento, o condicionamento do ajuste e o erro:</p>
+  <p><code>cobertura = min(1, Non / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>condicionamento = min(1, D / (Sxx Suu))</code>.</p>
+  <p>Aqui, <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> e <code>Suu = ΣHᵢ²</code>. A confiança resulta de <code>cobertura × sqrt(condicionamento) × exp(−RMSE / 0,5)</code>.</p>
+  <p>Este valor entre 0 e 1 é um indicador de qualidade, não uma probabilidade nem uma garantia. São necessários previsão utilizável, bloco futuro no Schedule, leituras atuais das divisões, amostras suficientes com aquecimento ligado e desligado e um modelo válido. Quando há dados, o painel mostra histórico, objetivo, previsão, projeção, confiança e cobertura. Pode enviar no máximo uma notificação opcional por período de conforto; os períodos notificados são guardados após reinícios. Não mede nem garante poupança de gás.</p>
 </section>
 
 <section class="newpage">
