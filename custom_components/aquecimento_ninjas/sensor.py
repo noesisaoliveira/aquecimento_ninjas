@@ -421,6 +421,7 @@ class ThermoSyncNextStartSensor(
         recommendation = data.get("next")
         if recommendation is None:
             results = data.get("rooms", {})
+            schedule_diagnostics = data.get("schedule_diagnostics", {})
             return {
                 "status": data.get("status", "not_configured"),
                 "reason": data.get("reason"),
@@ -432,6 +433,11 @@ class ThermoSyncNextStartSensor(
                     result["name"]: result.get("sample_count", 0)
                     for result in results.values()
                 },
+                **schedule_diagnostics,
+                "schedule_error": schedule_diagnostics.get("schedule_error"),
+                "schedule_period_count": len(data.get("periods", [])),
+                "forecast_point_count": len(data.get("forecast", [])),
+                "coordinator_updated_at": data.get("updated_at"),
             }
         results = data.get("rooms", {})
         models = [result["model"] for result in results.values() if result.get("model")]

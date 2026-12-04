@@ -20,6 +20,21 @@ def parse_forecast_datetime(value: object) -> datetime | None:
         return None
 
 
+def schedule_response_diagnostics(
+    response: object, schedule_entity: str | None
+) -> dict[str, object]:
+    """Return non-sensitive shape details for a Schedule response."""
+    response_keys = sorted(str(key) for key in response) if isinstance(response, dict) else []
+    week = response.get(schedule_entity, {}) if isinstance(response, dict) and schedule_entity else {}
+    week_keys = sorted(str(key) for key in week) if isinstance(week, dict) else []
+    return {
+        "schedule_entity": schedule_entity,
+        "schedule_response_type": type(response).__name__,
+        "schedule_response_keys": response_keys,
+        "schedule_week_keys": week_keys,
+    }
+
+
 @dataclass(frozen=True)
 class ThermalSample:
     """A synchronized room, outdoor and heating-state observation."""

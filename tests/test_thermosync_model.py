@@ -26,6 +26,7 @@ fit_thermal_model = model_module.fit_thermal_model
 latest_start_time = model_module.latest_start_time
 predict_temperature = model_module.predict_temperature
 parse_forecast_datetime = model_module.parse_forecast_datetime
+schedule_response_diagnostics = model_module.schedule_response_diagnostics
 
 
 class ThermalModelTests(unittest.TestCase):
@@ -45,6 +46,24 @@ class ThermalModelTests(unittest.TestCase):
     def test_forecast_datetime_rejects_invalid_values(self) -> None:
         self.assertIsNone(parse_forecast_datetime("not-a-datetime"))
         self.assertIsNone(parse_forecast_datetime(None))
+
+    def test_schedule_response_diagnostics_reports_shape_only(self) -> None:
+        response = {
+            "schedule.teste": {
+                "friday": [{"from": "18:30:00", "to": "23:30:00"}],
+                "saturday": [{"from": "06:00:00", "to": "07:30:00"}],
+            }
+        }
+
+        self.assertEqual(
+            schedule_response_diagnostics(response, "schedule.teste"),
+            {
+                "schedule_entity": "schedule.teste",
+                "schedule_response_type": "dict",
+                "schedule_response_keys": ["schedule.teste"],
+                "schedule_week_keys": ["friday", "saturday"],
+            },
+        )
 
     def test_fit_recovers_heating_and_heat_loss_rates(self) -> None:
         samples = _synthetic_samples()

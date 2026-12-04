@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.4 – 2026-12-04
+
+- Expose ThermoSync Schedule response shape, parsed period count and forecast point count for diagnostics.
+
 ## 2.1.3 – 2026-12-04
 
 - Accept native datetime values in hourly weather forecasts so ThermoSync can build projections.

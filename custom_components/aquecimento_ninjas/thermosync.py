@@ -37,6 +37,7 @@ from .thermosync_model import (
     latest_start_time,
     parse_forecast_datetime,
     predict_temperature,
+    schedule_response_diagnostics,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -198,7 +199,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if current_outdoor is not None and forecast:
             forecast = [(at, temperature) for at, temperature in forecast if at > now]
             forecast.insert(0, (now, current_outdoor))
-        periods = await self._async_schedule_periods(now)
+        periods, schedule_diagnostics = await self._async_schedule_periods(now)
 
         room_results: dict[str, dict[str, Any]] = {}
         for room in rooms:
@@ -323,6 +324,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "updated_at": now,
             "weather_entity": weather_entity,
             "forecast": forecast,
+            "schedule_diagnostics": schedule_diagnostics,
             "rooms": room_results,
             "periods": periods,
             "recommendations": all_recommendations,
@@ -412,10 +414,12 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         await self.async_refresh()
 
-    async def _async_schedule_periods(self, now: datetime) -> list[datetime]:
+    async def _async_schedule_periods(
+        self, now: datetime
+    ) -> tuple[list[datetime], dict[str, Any]]:
         schedule_entity = self.config.get(CONF_SCHEDULE_ENTITY)
         if not schedule_entity:
-            return []
+            return [], schedule_response_diagnostics(None, None)
         try:
             response = await self.hass.services.async_call(
                 "schedule",
@@ -425,10 +429,14 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 blocking=True,
                 return_response=True,
             )
-        except Exception:  # noqa: BLE001 - schedule helper may be unavailable
+        except Exception as err:  # noqa: BLE001 - schedule helper may be unavailable
             _LOGGER.debug("Could not read the selected ThermoSync schedule", exc_info=True)
-            return []
+            return [], {
+                **schedule_response_diagnostics(None, schedule_entity),
+                "schedule_error": type(err).__name__,
+            }
 
+        diagnostics = schedule_response_diagnostics(response, schedule_entity)
         week = response.get(schedule_entity, {}) if isinstance(response, dict) else {}
         local_now = dt_util.as_local(now)
         periods: list[datetime] = []
@@ -442,7 +450,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     continue
                 if local_now < comfort_at:
                     periods.append(dt_util.as_utc(comfort_at))
-        return sorted(periods)
+        return sorted(periods), diagnostics
 
 
 def _synchronized_samples(
