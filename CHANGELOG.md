@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.16 – 2026-12-04
+
+- Add a complete Portuguese (Portugal) manual with in-dashboard language switching and dark-theme support.
+
 ## 2.0.15 – 2026-12-04
 
 - Add an in-dashboard Manual tab to Beta Labs and package the manual and screenshots with the integration.

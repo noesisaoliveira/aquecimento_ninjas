@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aquecimento Ninjas - Manual</title>
+<style>
+@page { size: A4; margin: 20mm 17mm;
+  @top-left { content: "AQUECIMENTO NINJAS"; font: 600 7.5pt 'Segoe UI'; color: #8a97a8; letter-spacing: 1.5pt; }
+  @top-right { content: "Manual de utilização"; font: 7.5pt 'Segoe UI'; color: #8a97a8; }
+  @bottom-left { content: "Controlo de aquecimento Home Assistant"; font: 7.5pt 'Segoe UI'; color: #8a97a8; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 600 8pt 'Segoe UI'; color: #0f2a44; } }
+@page :first { margin: 0; @top-left { content: none } @top-right { content: none }
+  @bottom-left { content: none } @bottom-right { content: none } }
+* { box-sizing: border-box; }
+body { font: 9.5pt/1.5 'Segoe UI', Arial, sans-serif; color: #24292f; margin: 0; }
+.cover { height: 297mm; width: 210mm; background: linear-gradient(160deg, #0f2a44 0%, #16406a 58%, #f26b21 145%);
+  color: #fff; position: relative; padding: 22mm 20mm; page-break-after: always; overflow: hidden; }
+.cover-top { display: flex; align-items: center; gap: 10px; }
+.brand-mark { color: #f26b21; font-size: 22pt; }
+.brand { font-weight: 700; letter-spacing: 4pt; font-size: 11pt; }
+.cover-main { margin-top: 55mm; }
+.kicker { color: #f9a26c; letter-spacing: 5pt; font-size: 10pt; font-weight: 600; }
+.cover-title { font-size: 44pt; line-height: 1.05; margin: 8px 0 14px; font-weight: 300; color: #fff; border: 0; padding: 0; }
+.cover-sub { font-size: 12pt; opacity: .88; max-width: 125mm; }
+.cover-stamp { margin-top: 13mm; padding: 5mm 6mm; display: inline-block; border: 1px solid rgba(255,255,255,.4); border-radius: 6px; color: #fff; }
+.cover-foot { position: absolute; left: 20mm; right: 20mm; bottom: 16mm; display: flex; justify-content: space-between;
+  font-size: 8.5pt; opacity: .82; border-top: 1px solid rgba(255,255,255,.3); padding-top: 8px; }
+.tocpage { page-break-after: always; }
+.toc-h, h1 { font-size: 22pt; font-weight: 300; color: #0f2a44; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 3px solid #f26b21; }
+.toc-l1, .toc-l2 { display: flex; align-items: baseline; text-decoration: none; color: #24292f; }
+.toc-l1 { font-weight: 600; font-size: 11pt; margin-top: 10px; }
+.toc-l2 { font-size: 9.5pt; padding-left: 9mm; margin-top: 3px; color: #444c56; }
+.tn { width: 12mm; color: #f26b21; font-weight: 700; flex: none; }
+.toc-l2 .tn { width: 13mm; font-weight: 500; }
+.dots { flex: 1; border-bottom: 1px dotted #b6bfca; margin: 0 6px; transform: translateY(-3px); }
+.tp { font-variant-numeric: tabular-nums; color: #6e7781; }
+.newpage { page-break-before: always; }
+.hn { display: inline-block; min-width: 12mm; color: #f26b21; font-weight: 600; }
+h2 { font-size: 13pt; color: #0f2a44; margin: 18px 0 7px; font-weight: 600; break-after: avoid; }
+h2 .hn { min-width: 12mm; font-size: 10.5pt; }
+p, ul, ol { margin: 6px 0 9px; }
+ul, ol { padding-left: 7mm; }
+li { margin: 2px 0; }
+code { font: 8.1pt Consolas, monospace; background: #f1f4f8; padding: 1px 4px; border-radius: 3px; color: #0f2a44; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; margin: 9px 0 13px; font-size: 8.6pt; break-inside: auto; }
+th { background: #0f2a44; color: #fff; text-align: left; padding: 6px 8px; font-weight: 600; }
+td { padding: 6px 8px; border-bottom: 1px solid #e3e8ef; vertical-align: top; }
+tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
+.note { border-left: 5px solid; border-radius: 5px; padding: 8px 11px; margin: 9px 0; break-inside: avoid; font-size: 8.9pt; }
+.note.warn { border-color: #f26b21; background: #fff4ec; } .note.tip { border-color: #1aa38c; background: #e9f7f4; }
+.note-t { font-weight: 700; margin-bottom: 2px; }
+.note.warn .note-t::before { content: "!  "; color: #f26b21; } .note.tip .note-t::before { content: "i  "; color: #1aa38c; }
+.diagram { width: 100%; margin: 8px 0 0; }
+.d-title { font: 600 12px 'Segoe UI'; fill: #0f2a44; } .d-sub { font: 10px 'Segoe UI'; fill: #6e7781; }
+.caption { font-size: 8.1pt; color: #6e7781; text-align: center; font-style: italic; margin: 3px 0 10px; }
+.shot { margin: 10px 0 14px; break-inside: avoid; text-align: center; }
+.shot img { display: block; max-width: 100%; max-height: 225mm; object-fit: contain; margin: 0 auto; border: 1px solid #d5dce5; }
+.shot.wide img { max-height: 175mm; }
+.shot figcaption { font-size: 8pt; color: #6e7781; margin-top: 4px; font-style: italic; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.priority { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 6px; margin: 5px 0; color: #fff; font-size: 8.7pt; break-inside: avoid; }
+.priority b { display: inline-block; width: 8mm; font-size: 14pt; text-align: center; }
+.p1 { background: #9c2f24; } .p2 { background: #0a7bbd; } .p3 { background: #5b6470; }
+.p4 { background: #c2410c; } .p5 { background: #1f6feb; } .p6 { background: #147d64; } .p7 { background: #16406a; }
+.backcover { break-before: page; height: 297mm; width: 210mm; background: #0f2a44; color: #fff; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.brand-mark.big { font-size: 40pt; } .backcover p { opacity: .72; font-size: 9pt; margin-top: 12px; }
+@media screen {
+  .cover { width: 100%; height: auto; min-height: max(560px, 100svh); padding: clamp(28px, 5.5vw, 80px) clamp(24px, 7vw, 112px); }
+  .cover-main { margin-top: clamp(110px, 17vh, 220px); }
+  .cover-sub { max-width: min(125mm, 100%); }
+  .cover-foot { left: clamp(24px, 7vw, 112px); right: clamp(24px, 7vw, 112px); bottom: clamp(24px, 4vh, 56px); gap: 8px; flex-wrap: wrap; }
+  .backcover { width: 100%; height: auto; min-height: max(560px, 100svh); padding: 24px; }
+}
+@media screen and (max-width: 600px) { .table-scroll table { min-width: 540px; } }
+.language-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8mm; }
+.language-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px;
+  border: 1px solid rgba(255,255,255,.48); border-radius: 6px; color: #fff; text-decoration: none; font-size: 10pt; font-weight: 600; }
+.language-button:hover, .language-button[aria-current="page"] { border-color: #fff; background: rgba(255,255,255,.15); }
+.language-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media print { .language-switch { display: none; } }
+@media screen {
+  html[data-theme="dark"] { color-scheme: dark; background: #202629; }
+  html[data-theme="dark"] body { color: #e7edef; background: #202629; }
+  html[data-theme="dark"] .toc-l1, html[data-theme="dark"] .toc-l2 { color: #e7edef; }
+  html[data-theme="dark"] .toc-l2 { color: #b7c2c6; }
+  html[data-theme="dark"] .toc-h, html[data-theme="dark"] h1, html[data-theme="dark"] h2 { color: #dce7eb; }
+  html[data-theme="dark"] td { border-color: #465258; }
+  html[data-theme="dark"] tbody tr:nth-child(even) td { background: #293237; }
+  html[data-theme="dark"] code { color: #c4dce8; background: #303b40; }
+  html[data-theme="dark"] .note.warn { color: #f1dfd3; background: #382a22; }
+  html[data-theme="dark"] .note.tip { color: #d7eee9; background: #1d3532; }
+  html[data-theme="dark"] .tp, html[data-theme="dark"] .caption, html[data-theme="dark"] .shot figcaption { color: #aebbc0; }
+  html[data-theme="dark"] .dots { border-color: #59666c; }
+  html[data-theme="dark"] .shot img { border-color: #48565d; }
+}
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="cover-top"><div class="brand-mark">◆</div><div class="brand">AQUECIMENTO NINJAS</div></div>
+  <div class="cover-main">
+    <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
+    <h1 class="cover-title">Aquecimento<br>inteligente</h1>
+    <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
+    <div class="cover-stamp">Manual · Integração 2.0.15</div>
+    <nav class="language-switch" aria-label="Idioma do manual">
+      <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
+      <a class="language-button" href="manual.html" data-language="en">English</a>
+    </nav>
+  </div>
+  <div class="cover-foot"><span>HA · até 5 válvulas</span><span>Dezembro de 2026</span></div>
+</div>
+
+<section class="tocpage">
+  <h1 class="toc-h">Índice</h1>
+  <a class="toc-l1" href="#s-1"><span class="tn">1</span><span>Sobre este manual</span><span class="dots"></span><span class="tp">3</span></a>
+  <a class="toc-l1" href="#s-2"><span class="tn">2</span><span>Visão geral do sistema</span><span class="dots"></span><span class="tp">4</span></a>
+  <a class="toc-l2" href="#s-2-1"><span class="tn">2.1</span><span>Componentes e nomes das divisões</span><span class="dots"></span><span class="tp">4</span></a>
+  <a class="toc-l1" href="#s-3"><span class="tn">3</span><span>Prioridades de controlo e segurança</span><span class="dots"></span><span class="tp">5</span></a>
+  <a class="toc-l1" href="#s-4"><span class="tn">4</span><span>Instalação e configuração</span><span class="dots"></span><span class="tp">6</span></a>
+  <a class="toc-l2" href="#s-4-1"><span class="tn">4.1</span><span>Requisitos e instalação</span><span class="dots"></span><span class="tp">6</span></a>
+  <a class="toc-l2" href="#s-4-2"><span class="tn">4.2</span><span>Opções de configuração</span><span class="dots"></span><span class="tp">7</span></a>
+  <a class="toc-l1" href="#s-5"><span class="tn">5</span><span>Painéis</span><span class="dots"></span><span class="tp">8</span></a>
+  <a class="toc-l1" href="#s-6"><span class="tn">6</span><span>Controlos e funcionalidades</span><span class="dots"></span><span class="tp">10</span></a>
+  <a class="toc-l2" href="#s-6-1"><span class="tn">6.1</span><span>Interruptor geral e modos de funcionamento</span><span class="dots"></span><span class="tp">10</span></a>
+  <a class="toc-l2" href="#s-6-2"><span class="tn">6.2</span><span>Temperaturas das divisões e sincronização</span><span class="dots"></span><span class="tp">10</span></a>
+  <a class="toc-l2" href="#s-6-3"><span class="tn">6.3</span><span>Presença e modo Ausente</span><span class="dots"></span><span class="tp">11</span></a>
+  <a class="toc-l2" href="#s-6-4"><span class="tn">6.4</span><span>Horário semanal</span><span class="dots"></span><span class="tp">11</span></a>
+  <a class="toc-l2" href="#s-6-5"><span class="tn">6.5</span><span>Caldeira e temperatura de referência</span><span class="dots"></span><span class="tp">12</span></a>
+  <a class="toc-l2" href="#s-6-6"><span class="tn">6.6</span><span>Pausa por janela aberta</span><span class="dots"></span><span class="tp">12</span></a>
+  <a class="toc-l2" href="#s-6-7"><span class="tn">6.7</span><span>Boost</span><span class="dots"></span><span class="tp">13</span></a>
+  <a class="toc-l2" href="#s-6-8"><span class="tn">6.8</span><span>Better Thermostat e controlo direto</span><span class="dots"></span><span class="tp">13</span></a>
+  <a class="toc-l2" href="#s-6-9"><span class="tn">6.9</span><span>Fiabilidade, notificações e emergência</span><span class="dots"></span><span class="tp">14</span></a>
+  <a class="toc-l1" href="#s-7"><span class="tn">7</span><span>Referência de entidades</span><span class="dots"></span><span class="tp">15</span></a>
+  <a class="toc-l1" href="#s-8"><span class="tn">8</span><span>Utilização diária e resolução de problemas</span><span class="dots"></span><span class="tp">16</span></a>
+  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Serviços e diagnósticos</span><span class="dots"></span><span class="tp">17</span></a>
+</section>
+
+<section class="newpage">
+  <h1 id="s-1"><span class="hn">1</span>Sobre este manual</h1>
+  <p>Este manual descreve a integração <b>Aquecimento Ninjas</b> para Home Assistant: instalação, configuração das divisões e da caldeira, utilização dos painéis gerados e interpretação das entidades e das funções de segurança. O conteúdo acompanha o fluxo de configuração e as funcionalidades atuais da integração.</p>
+  <div class="note tip"><div class="note-t">Nomes genéricos para as divisões</div><div>Os exemplos usam <b>Sala</b>, <b>Quarto 1</b>, <b>Quarto 2</b> e <b>Quarto 3</b>. Na configuração pode escolher os nomes que preferir. Os nomes das entidades incluem o nome configurado para cada divisão; o Home Assistant traduz os nomes conforme o idioma e gere os respetivos IDs. Os exemplos são designações, não IDs fixos.</div></div>
+  <table><thead><tr><th>Termo</th><th>Significado</th></tr></thead><tbody>
+    <tr><td>TRV</td><td>Válvula termostática do radiador, que regula a circulação de água no radiador.</td></tr>
+    <tr><td>Termóstato da divisão</td><td>Normalmente, uma entidade Better Thermostat que combina o sensor da divisão com uma ou mais TRV.</td></tr>
+    <tr><td>Temperatura de referência</td><td>Média dos sensores das divisões selecionadas, utilizada pelo termóstato da caldeira.</td></tr>
+    <tr><td>ID da entidade</td><td>Identificador técnico atribuído pelo Home Assistant. Pode variar; escolha a entidade no seletor em vez de copiar um ID de exemplo.</td></tr>
+  </tbody></table>
+</section>
+
+<section class="newpage">
+  <h1 id="s-2"><span class="hn">2</span>Visão geral do sistema</h1>
+  <p>A integração coordena os termóstatos das divisões e a caldeira. Pode utilizar uma entidade de termóstato de caldeira existente ou criar um termóstato liga/desliga para um relé. Os sensores medem a temperatura de cada divisão; as divisões selecionadas contribuem para a temperatura de referência da caldeira.</p>
+  <svg viewBox="0 0 780 250" class="diagram" role="img" aria-label="Visão geral do sistema de aquecimento">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
+    <rect x="18" y="26" width="205" height="72" rx="8" fill="#f7f9fc" stroke="#1f6feb" stroke-width="2"/>
+    <text x="38" y="55" class="d-title">Painel Home Assistant</text><text x="38" y="77" class="d-sub">Aquecimento · Horário · Manutenção · Gráficos</text>
+    <rect x="287" y="26" width="205" height="72" rx="8" fill="#fff4ec" stroke="#f26b21" stroke-width="2"/>
+    <text x="307" y="55" class="d-title">Aquecimento Ninjas</text><text x="307" y="77" class="d-sub">Modos · objetivos · segurança · diagnósticos</text>
+    <rect x="557" y="26" width="205" height="72" rx="8" fill="#e9f7f4" stroke="#1aa38c" stroke-width="2"/>
+    <text x="577" y="55" class="d-title">Controlo das divisões</text><text x="577" y="77" class="d-sub">Better Thermostat ou teste direto da TRV</text>
+    <rect x="150" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#1aa38c" stroke-width="2"/>
+    <text x="170" y="180" class="d-title">Sensores das divisões</text><text x="170" y="202" class="d-sub">Temperatura · humidade/janelas opcionais</text>
+    <rect x="422" y="151" width="205" height="72" rx="8" fill="#fff" stroke="#f26b21" stroke-width="2"/>
+    <text x="442" y="180" class="d-title">Caldeira e TRV</text><text x="442" y="202" class="d-sub">Relé · até 5 válvulas de radiador</text>
+    <line x1="223" y1="62" x2="287" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="492" y1="62" x2="557" y2="62" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="620" y1="98" x2="552" y2="151" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="355" y1="187" x2="422" y2="187" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/><line x1="320" y1="151" x2="375" y2="98" stroke="#8a97a8" stroke-width="2" marker-end="url(#arrow)"/>
+  </svg>
+  <p class="caption">Figura 1 - Controlos do utilizador, medições das divisões e equipamento de aquecimento.</p>
+  <h2 id="s-2-1"><span class="hn">2.1</span>Componentes e nomes das divisões</h2>
+  <table><thead><tr><th>Componente</th><th>Função</th></tr></thead><tbody>
+    <tr><td>Home Assistant 2026.5 ou posterior</td><td>Executa a integração e o editor de horários.</td></tr>
+    <tr><td>Better Thermostat</td><td>Integração necessária para controlar os termóstatos das divisões; normalmente existe uma entidade de clima por divisão.</td></tr>
+    <tr><td>TRV</td><td>Uma ou mais válvulas por divisão; máximo de cinco válvulas na integração.</td></tr>
+    <tr><td>Sensores de temperatura</td><td>Medem a temperatura das divisões. Humidade, bateria e janelas são opcionais.</td></tr>
+    <tr><td>Termóstato da caldeira ou relé</td><td>Utilize um termóstato existente ou deixe a integração criar um para um interruptor da caldeira.</td></tr>
+  </tbody></table>
+  <p>Uma divisão com dois radiadores pode utilizar um único Better Thermostat a controlar ambas as válvulas. O modo de teste de controlo direto conta a TRV selecionada como uma válvula e não deve enviar comandos em simultâneo com o Better Thermostat para a mesma válvula.</p>
+  <table><thead><tr><th>Exemplo de divisão</th><th>Configuração habitual</th></tr></thead><tbody>
+    <tr><td>Sala</td><td>Um termóstato da divisão; pode controlar vários radiadores.</td></tr>
+    <tr><td>Quarto 1</td><td>Termóstato, sensor de temperatura e sensores opcionais de janela/bateria.</td></tr>
+    <tr><td>Quarto 2</td><td>Termóstato, sensor de temperatura e sensores opcionais de janela/bateria.</td></tr>
+    <tr><td>Quarto 3</td><td>Termóstato, sensor de temperatura e sensores opcionais de janela/bateria.</td></tr>
+  </tbody></table>
+</section>
+
+<section class="newpage">
+  <h1 id="s-3"><span class="hn">3</span>Prioridades de controlo e segurança</h1>
+  <p>Quando várias regras se aplicam ao mesmo tempo, o plano da divisão segue esta ordem. O aquecimento de emergência sobrepõe-se intencionalmente às regras normais de segurança e dos sensores.</p>
+  <div class="priority p1"><b>1</b><span><strong>Aquecimento de emergência</strong> - força a caldeira a ligar e utiliza a temperatura alvo do respetivo cartão; protegido por PIN.</span></div>
+  <div class="priority p2"><b>2</b><span><strong>Divisão em pausa por janela</strong> - a divisão permanece desligada até a pausa ser levantada ou as condições permitirem retomar.</span></div>
+  <div class="priority p3"><b>3</b><span><strong>Aquecimento geral desligado</strong> - desliga a caldeira e os termóstatos das divisões e mantém-nos desligados.</span></div>
+  <div class="priority p4"><b>4</b><span><strong>Boost</strong> - as divisões selecionadas usam a temperatura Boost; as restantes ficam desligadas.</span></div>
+  <div class="priority p5"><b>5</b><span><strong>Modo Ausente</strong> - as divisões usam a temperatura configurada para ausência.</span></div>
+  <div class="priority p6"><b>6</b><span><strong>Modo Manual</strong> - as divisões usam a temperatura alvo do cartão da caldeira.</span></div>
+  <div class="priority p7"><b>7</b><span><strong>Conforto / Eco</strong> - cada divisão usa o respetivo valor; se o sensor falhar, essa divisão passa a Eco.</span></div>
+  <div class="note warn"><div class="note-t">A emergência é uma sobreposição</div><div>O modo de emergência ignora os sensores de temperatura e pode acionar a caldeira. Utilize-o apenas quando o controlo automático normal não estiver disponível e desligue-o assim que deixar de ser necessário. Termina automaticamente ao atingir a duração máxima configurada.</div></div>
+  <div class="note tip"><div class="note-t">Proteção contra gelo</div><div>Desligar o interruptor geral da integração não desativa a proteção contra gelo da própria válvula. Esse comportamento depende do dispositivo e da respetiva configuração.</div></div>
+</section>
+
+<section class="newpage">
+  <h1 id="s-4"><span class="hn">4</span>Instalação e configuração</h1>
+  <h2 id="s-4-1"><span class="hn">4.1</span>Requisitos e instalação</h2>
+  <ol>
+    <li>Faça uma cópia de segurança do Home Assistant antes de alterar o controlo do aquecimento.</li>
+    <li>Instale e configure primeiro o Better Thermostat. Crie um termóstato por divisão e associe o sensor e a(s) TRV. Deixe o cooler por configurar para manter um único objetivo de aquecimento.</li>
+    <li>No HACS, adicione <code>https://github.com/noesisaoliveira/aquecimento_ninjas</code> como repositório de integração personalizado, se ainda não estiver listado. Instale o Aquecimento Ninjas e reinicie o Home Assistant. Para instalação manual, copie <code>custom_components/aquecimento_ninjas</code> para a pasta <code>custom_components</code> do Home Assistant antes de reiniciar.</li>
+    <li>Abra <b>Definições &gt; Dispositivos e serviços &gt; Adicionar integração</b>, procure <b>Aquecimento Ninjas</b> e siga o assistente.</li>
+    <li>Escolha um termóstato de caldeira existente ou crie um com o relé da caldeira. Configure as divisões e, em seguida, a presença, as automações, as janelas, o horário e o painel.</li>
+    <li>Abra o painel criado e confirme que os sensores e termóstatos de cada divisão comunicam corretamente.</li>
+  </ol>
+  <div class="note warn"><div class="note-t">Migração de YAML</div><div>Não mantenha o pacote YAML antigo, automações ou scripts a controlar as mesmas válvulas e caldeira. Desative os controlos antigos antes de ativar esta integração, para evitar comandos concorrentes. Mantenha os dispositivos físicos, os sensores e a integração Zigbee.</div></div>
+  <table><thead><tr><th>Requisito</th><th>Notas</th></tr></thead><tbody>
+    <tr><td>Home Assistant 2026.5+</td><td>Versão mínima declarada pela integração; necessária para o editor atual de horários semanais.</td></tr>
+    <tr><td>Better Thermostat</td><td>Necessário, incluindo quando utiliza o controlo direto para testar uma divisão.</td></tr>
+    <tr><td>Sensores e TRV</td><td>Pelo menos uma divisão e uma válvula selecionada; máximo de cinco válvulas.</td></tr>
+    <tr><td>Controlo da caldeira</td><td>Entidade de clima existente ou interruptor/relé para o termóstato criado pela integração.</td></tr>
+    <tr><td>Cartões opcionais</td><td>Mushroom para o estilo Enhanced; ApexCharts e mini-graph-card acrescentam opções aos gráficos. O estilo Standard utiliza cartões integrados.</td></tr>
+  </tbody></table>
+  <h2 id="s-4-2"><span class="hn">4.2</span>Opções de configuração</h2>
+  <p>Após a configuração inicial, abra <b>Definições &gt; Dispositivos e serviços &gt; Aquecimento Ninjas &gt; Configurar</b>. As opções estão agrupadas por tarefa:</p>
+  <figure class="shot wide"><img src="/aquecimento_ninjas/manual-assets/integration-dashboard-options.png" alt="Opções do painel Aquecimento Ninjas no Home Assistant"><figcaption>Figura 2 - Opções do painel: idioma, criação, Beta Labs e estilo. Recriar substitui as alterações manuais ao painel.</figcaption></figure>
+  <table><thead><tr><th>Secção</th><th>O que controla</th></tr></thead><tbody>
+    <tr><td>Caldeira</td><td>Termóstato existente e relé opcional, ou termóstato criado para o relé. Inclui PumpOverrun Protection, tolerâncias, ciclo mínimo, PIN e duração máxima de emergência.</td></tr>
+    <tr><td>Divisões</td><td>Nome, entidade Better Thermostat ou TRV direta, sensor de temperatura, humidade opcional, baterias e janelas. Alterações atualizam as entidades e o painel.</td></tr>
+    <tr><td>Presença e notificações</td><td>Pessoas, atraso de ausência, serviço de notificações, tipos de alerta e limite de bateria fraca.</td></tr>
+    <tr><td>Comportamento das automações</td><td>Aplicação de Conforto/Eco, sincronização de temperaturas, presença, objetivo de ausência, interruptor geral, reaplicação, verificação e tentativas, sensores lentos, hora da verificação diária e duração máxima.</td></tr>
+    <tr><td>Comportamento das janelas</td><td>Pausa, debounce do contacto, deteção de descida de temperatura e duração mínima/máxima da pausa.</td></tr>
+    <tr><td>Horário</td><td>Escolhe se os blocos ativos mudam entre Conforto/Eco ou ligam/desligam o aquecimento; permite remover horários antigos do Scheduler.</td></tr>
+    <tr><td>Painel</td><td>Idioma, criação/remoção, Beta Labs, título e estilo. Recriar aplica o idioma e substitui alterações manuais.</td></tr>
+  </tbody></table>
+</section>
+
+<section class="newpage">
+  <h1 id="s-5"><span class="hn">5</span>Painéis</h1>
+  <p>A integração pode criar um painel normal e um painel experimental separado, o <b>Beta Labs</b>. Este apresenta os mesmos controlos de aquecimento com um estilo neumórfico alternativo. As capturas usam nomes genéricos; estados e leituras são exemplos em tempo real e variam entre instalações.</p>
+  <h2>Aquecimento</h2>
+  <p>Apresenta o interruptor geral, os modos Conforto/Eco/Manual, o controlo de ausência e a presença. Em cada divisão mostra a leitura, a temperatura alvo, os valores Conforto e Eco e se participa na referência da caldeira. O cartão da caldeira mostra o estado e a temperatura alvo.</p>
+  <figure class="shot"><img src="/aquecimento_ninjas/manual-assets/beta-heating.png" alt="Vista de aquecimento Beta Labs com nomes genéricos"><figcaption>Figura 3 - Controlos gerais e de modo, estado da caldeira, objetivos das divisões e seleção das divisões de referência.</figcaption></figure>
+  <h2>Horário</h2>
+  <p>Permite consultar e editar o horário semanal selecionado. Pode criar um horário, selecionar um existente ou mudar-lhe o nome. Um administrador pode adicionar, mover e redimensionar blocos. Consulte a secção 6.4 para conhecer as ações e limitações.</p>
+  <figure class="shot"><img src="/aquecimento_ninjas/manual-assets/beta-schedule.png" alt="Editor semanal de horários do Beta Labs"><figcaption>Figura 4 - Vista semanal do horário; o nome e os blocos são exemplos do painel.</figcaption></figure>
+  <h2>Manutenção</h2>
+  <p>Os painéis Enhanced e Beta Labs apresentam diagnósticos por divisão, deteção de janelas, comunicação das válvulas, estado das baterias e janelas. O aquecimento de emergência está disponível quando é configurado um PIN.</p>
+  <figure class="shot"><img src="/aquecimento_ninjas/manual-assets/beta-maintenance.png" alt="Diagnósticos de manutenção Beta Labs com nomes genéricos"><figcaption>Figura 5 - Diagnósticos do detetor geral de janelas e das divisões.</figcaption></figure>
+  <h2>Gráficos</h2>
+  <p>Os resumos e históricos incluem temperaturas atuais, média/mínimo/máximo e dispersão da casa, referência da caldeira, últimas leituras, objetivos e evolução da temperatura. Conforme os cartões e o histórico disponíveis, podem também incluir humidade, médias semanais, tempo/ciclos da caldeira, baterias e janelas.</p>
+  <figure class="shot"><img src="/aquecimento_ninjas/manual-assets/beta-charts.png" alt="Resumo e gráficos de temperatura do Beta Labs"><figcaption>Figura 6 - Resumo e temperaturas atuais; os históricos são preenchidos à medida que o Home Assistant regista dados.</figcaption></figure>
+  <table><thead><tr><th>Estilo</th><th>Vistas</th><th>Dependências</th></tr></thead><tbody>
+    <tr><td>Automático</td><td>Enhanced se o Mushroom estiver instalado; caso contrário, Standard.</td><td>Detetado automaticamente.</td></tr>
+    <tr><td>Enhanced</td><td>Aquecimento, Horário, Manutenção e Gráficos.</td><td>Mushroom; ApexCharts e mini-graph-card melhoram as opções de gráficos.</td></tr>
+    <tr><td>Standard</td><td>Aquecimento, Horário e Gráficos.</td><td>Apenas cartões integrados no Home Assistant.</td></tr>
+    <tr><td>Beta Labs</td><td>Painel experimental separado, com os controlos e vistas atuais da integração.</td><td>Ative em Configurar &gt; Painel.</td></tr>
+  </tbody></table>
+  <div class="note warn"><div class="note-t">Recriar substitui alterações</div><div>Alterar o idioma não atualiza um painel existente até o recriar. Recrie nas opções do Painel ou através do serviço da integração. As alterações manuais ao painel gerado serão substituídas.</div></div>
+</section>
+
+<section class="newpage">
+  <h1 id="s-6"><span class="hn">6</span>Controlos e funcionalidades</h1>
+  <h2 id="s-6-1"><span class="hn">6.1</span>Interruptor geral e modos de funcionamento</h2>
+  <ul>
+    <li><b>Aquecimento ligado</b> é o interruptor geral. Quando desligado, desliga a caldeira e os termóstatos das divisões; a imposição deste estado depende da opção de enforcement.</li>
+    <li><b>Conforto</b> e <b>Eco</b> aplicam o respetivo objetivo a cada divisão. O modo selecionado é restaurado após reiniciar o Home Assistant.</li>
+    <li><b>Manual</b> aplica a todas as divisões o objetivo definido no cartão da caldeira. O estado ligado/desligado da entidade da caldeira também controla o aquecimento. Os horários não alteram o modo Manual.</li>
+  </ul>
+  <p>Depois de ligar o interruptor geral, os objetivos são aplicados após um atraso configurável (5 segundos por predefinição). Os objetivos automáticos também são reaplicados após alterações relevantes e no intervalo configurado (30 minutos por predefinição).</p>
+  <h2 id="s-6-2"><span class="hn">6.2</span>Temperaturas das divisões e sincronização</h2>
+  <p>Cada divisão tem valores Conforto e Eco separados (predefinições: 20 °C e 17 °C). O intervalo é de 5 a 30 °C, em passos de 0,5 °C. Com a sincronização ativa, alterar o objetivo no termóstato da divisão pode atualizar o valor Conforto ou Eco do modo atual. A sincronização é suspensa com o aquecimento desligado, em Ausente/Boost, ou quando a divisão está em pausa ou com falha do sensor.</p>
+  <h2 id="s-6-3"><span class="hn">6.3</span>Presença e modo Ausente</h2>
+  <p>Selecione entidades Pessoa do Home Assistant e defina um atraso de ausência (30 minutos por predefinição). Se todas as pessoas estiverem ausentes durante esse período, o modo Ausente pode ser ativado; desativa-se quando alguém regressa. Também pode ser controlado manualmente. A temperatura de ausência é ajustável (15 °C por predefinição). A gestão automática da presença e a aplicação do objetivo de ausência podem ser desativadas separadamente.</p>
+  <h2 id="s-6-4"><span class="hn">6.4</span>Horário semanal</h2>
+  <p>Na vista Horário, escolha ou crie um auxiliar Schedule e configure os blocos ativos de cada dia. A opção Horário determina o efeito dos blocos:</p>
+  <div class="table-scroll"><table><thead><tr><th>Ação do horário</th><th>Durante os blocos ativos</th><th>Fora dos blocos</th></tr></thead><tbody>
+    <tr><td>Modo</td><td>Seleciona Conforto.</td><td>Seleciona Eco.</td></tr>
+    <tr><td>Aquecimento</td><td>Liga o interruptor geral.</td><td>Desliga o interruptor geral.</td></tr>
+  </tbody></table></div>
+  <p>O editor permite adicionar, mover e redimensionar blocos; não permite sobreposições nem blocos que atravessem a meia-noite. Auxiliares Schedule em YAML são só de leitura. O editor semanal requer Home Assistant 2026.5 ou posterior. Os horários do Scheduler não são convertidos automaticamente; existe uma ação separada, com confirmação, para os eliminar.</p>
+  <h2 id="s-6-5"><span class="hn">6.5</span>Caldeira e temperatura de referência</h2>
+  <p>Escolha uma entidade de clima da caldeira ou deixe a integração criar um termóstato para um relé. Para uma entidade existente, configure o respetivo sensor alvo para a entidade <b>Temperatura de referência</b> da integração. A referência é a média das temperaturas selecionadas; a primeira divisão configurada é selecionada por predefinição. Se nenhuma divisão selecionada tiver uma leitura válida, é utilizada a primeira divisão configurada com sensor válido. Sensores com falha são excluídos. Ao iniciar o aquecimento em Conforto ou Eco, o objetivo da caldeira passa a ser o maior objetivo das divisões nesse modo; este ajuste automático não é aplicado em Manual, Ausente ou Boost.</p>
+  <table><thead><tr><th>Opção da caldeira</th><th>Finalidade</th></tr></thead><tbody>
+    <tr><td>Interruptor da caldeira</td><td>Relé utilizado pelo termóstato criado pela integração; opcional quando já existe um termóstato.</td></tr>
+    <tr><td>Tolerância inferior/superior</td><td>No termóstato criado, define a diferença entre a referência e o objetivo que provoca a comutação.</td></tr>
+    <tr><td>Ciclo mínimo</td><td>Duração mínima dos ciclos ligado/desligado do termóstato criado (recomendam-se 5 minutos). Um termóstato existente mantém as suas próprias definições.</td></tr>
+    <tr><td>PumpOverrun Protection</td><td>Opcional e desligada por predefinição. Quando ativa num termóstato criado pela integração, desliga o relé 0,1 °C antes do objetivo para permitir a circulação do calor residual. Com um termóstato existente, a integração envia um objetivo 0,1 °C inferior ao solicitado. Ajusta o objetivo da caldeira; não ordena às válvulas que abram.</td></tr>
+  </tbody></table>
+  <div class="note tip"><div class="note-t">Sensor de referência indisponível</div><div>Se nenhuma divisão configurada tiver uma temperatura válida, a referência fica sem valor. O termóstato criado pela integração desliga o relé até existir uma leitura válida. O comportamento de um termóstato existente depende da respetiva configuração.</div></div>
+  <h2 id="s-6-6"><span class="hn">6.6</span>Pausa por janela aberta</h2>
+  <p>A deteção pode usar sensores de contacto configurados, o estado de janela da própria TRV e a descida de temperatura. Por predefinição, o contacto tem de permanecer aberto durante 10 segundos para pausar toda a divisão; para retomar, tem de permanecer fechado pelo mesmo período. A integração também pode detetar uma descida rápida enquanto aquece (por predefinição, pelo menos 1 °C em 5 minutos) e pausar durante um intervalo configurável (15 a 60 minutos por predefinição).</p>
+  <p>Ative ou desative a opção <b>Deteção de janela por descida de temperatura</b> para controlar essa alternativa. O estado da divisão indica o motivo da pausa. As notificações de janela aberta são opcionais e independentes da pausa.</p>
+  <h2 id="s-6-7"><span class="hn">6.7</span>Boost</h2>
+  <p>Escolha as divisões, a duração (0,5 a 6 horas; 1 hora por predefinição) e a temperatura (16 a 30 °C; 23 °C por predefinição) e ative o Boost. As divisões selecionadas e a caldeira usam esse objetivo; as restantes ficam desligadas. O estado anterior é restaurado quando o temporizador termina ou o Boost é parado. Um Boost em curso sobrevive a reinícios; desligar o interruptor geral cancela-o.</p>
+  <h2 id="s-6-8"><span class="hn">6.8</span>Better Thermostat e controlo direto</h2>
+  <p>O Better Thermostat é necessário. Uma divisão com várias válvulas deve normalmente usar um único Better Thermostat configurado com o sensor da divisão e todas as válvulas. Para um teste de controlo direto, selecione a entidade de clima da TRV Zigbee2MQTT e ative o controlo direto. Remova primeiro essa válvula do Better Thermostat para evitar comandos concorrentes; o modo direto conta como uma válvula.</p>
+  <p>Quando a válvula o suporta, o Better Thermostat pode usar a calibração <b>Offset Based</b> com <b>External Sensor Offset Only</b> para alinhar a leitura local com o sensor da divisão. Não altere separadamente a calibração enquanto o Better Thermostat controlar esse desvio.</p>
+  <h2 id="s-6-9"><span class="hn">6.9</span>Fiabilidade, notificações e emergência</h2>
+  <div class="table-scroll"><table><thead><tr><th>Funcionalidade</th><th>Comportamento</th><th>Configuração</th></tr></thead><tbody>
+    <tr><td>Confirmação de comandos</td><td>Verifica se o termóstato aplicou o comando e volta a tentar se necessário (verificação após 90 segundos e até 3 tentativas, por predefinição). Os objetivos automáticos são reaplicados a cada 30 minutos, por predefinição.</td><td>Atraso de verificação, tentativas e intervalo de reaplicação.</td></tr>
+    <tr><td>Falha do sensor</td><td>Sensores indisponíveis ou desatualizados geram um diagnóstico; a divisão passa a Eco e é excluída da referência da caldeira. Limite de antiguidade: 3 horas.</td><td>Sensores lentos podem usar um limite de 8 horas.</td></tr>
+    <tr><td>Divisão não aquece</td><td>Assinala uma divisão pelo menos 1 °C abaixo do objetivo durante 2 horas seguidas com o aquecimento ligado.</td><td>Notificação opcional.</td></tr>
+    <tr><td>Baterias</td><td>Notifica sobre bateria fraca e verifica diariamente (09:00 por predefinição).</td><td>Limite de 20% por predefinição; hora e notificação configuráveis.</td></tr>
+    <tr><td>Duração máxima</td><td>Desliga o interruptor geral após o período de aquecimento contínuo configurado; 0 desativa o limite.</td><td>Aviso opcional 10 minutos antes de desligar.</td></tr>
+    <tr><td>Aquecimento de emergência</td><td>Força a caldeira e os objetivos das divisões sem depender dos sensores; termina automaticamente (2 horas por predefinição).</td><td>Requer PIN de 4 a 8 algarismos. Cinco tentativas incorretas bloqueiam durante 5 minutos; não é necessário PIN para parar.</td></tr>
+  </tbody></table></div>
+  <p>Também é possível notificar sobre janelas abertas e falhas de sensores. É necessário configurar um serviço de notificações; cada tipo de alerta pode ser ativado ou desativado separadamente.</p>
+</section>
+
+<section class="newpage">
+  <h1 id="s-7"><span class="hn">7</span>Referência de entidades</h1>
+  <p>A integração cria entidades num dispositivo do Home Assistant. Os IDs dependem do nome da integração, do idioma e dos nomes das divisões. Utilize o seletor de entidades ou a página do dispositivo para encontrar os IDs da sua instalação.</p>
+  <table><thead><tr><th>Plataforma</th><th>Designações e finalidade</th></tr></thead><tbody>
+    <tr><td>Interruptor</td><td><b>Aquecimento ligado</b>, <b>Modo Ausente</b>, <b>Boost</b>, <b>Deteção de janela por descida de temperatura</b>; por divisão: <b>{room} usar na caldeira</b> e <b>{room} Boost</b>.</td></tr>
+    <tr><td>Seletor</td><td><b>Modo</b>: Eco, Conforto ou Manual.</td></tr>
+    <tr><td>Número</td><td><b>Temperatura de ausência</b>, <b>Duração Boost</b>, <b>Temperatura Boost</b>; por divisão: <b>{room} Conforto</b> e <b>{room} Eco</b>.</td></tr>
+    <tr><td>Sensor</td><td><b>Temperatura de referência</b>, objetivo por divisão e humidade opcional, média/mínimo/máximo/dispersão da casa, tempo/ciclos/média de ciclo da caldeira, fim do Boost e último comando por divisão.</td></tr>
+    <tr><td>Sensor binário</td><td>Por divisão: <b>{room} janela aberta</b>, <b>{room} problema no sensor</b> e <b>{room} não aquece</b>.</td></tr>
+    <tr><td>Painel de alarme</td><td><b>Emergência - ligar caldeira</b>; disponível quando existe um PIN configurado.</td></tr>
+    <tr><td>Clima</td><td><b>Caldeira</b>, apenas quando a integração cria o próprio termóstato.</td></tr>
+  </tbody></table>
+  <div class="note tip"><div class="note-t">Os nomes das divisões fazem parte das entidades</div><div>Com nomes genéricos, as designações seguem a mesma convenção, por exemplo <b>Quarto 1 Conforto</b>, <b>Quarto 2 janela aberta</b> e <b>Quarto 3 usar na caldeira</b>. Os IDs são geridos pelo Home Assistant e podem diferir dos exemplos.</div></div>
+  <p>Os atributos de diagnóstico incluem o motivo da pausa, antiguidade do sensor, objetivo planeado e respetivo motivo, estado do comando, número de tentativas e divisões incluídas na referência da caldeira.</p>
+</section>
+
+<section class="newpage">
+  <h1 id="s-8"><span class="hn">8</span>Utilização diária e resolução de problemas</h1>
+  <table><thead><tr><th>Pretendo...</th><th>Faça o seguinte</th></tr></thead><tbody>
+    <tr><td>Ligar ou desligar todo o aquecimento</td><td>Utilize <b>Aquecimento ligado</b>.</td></tr>
+    <tr><td>Alterar os objetivos gerais</td><td>Selecione <b>Conforto</b> ou <b>Eco</b>; ajuste os valores das divisões se necessário.</td></tr>
+    <tr><td>Definir um objetivo temporário para todas as divisões</td><td>Selecione <b>Manual</b> e ajuste o objetivo da caldeira.</td></tr>
+    <tr><td>Aquecer apenas algumas divisões durante um período</td><td>Selecione-as no Boost e inicie-o pela duração pretendida.</td></tr>
+    <tr><td>Reduzir o aquecimento durante uma ausência</td><td>Ative o modo Ausente ou configure pessoas e o atraso de ausência.</td></tr>
+    <tr><td>Programar horários de aquecimento</td><td>Utilize a vista Horário e escolha a ação nas opções da integração.</td></tr>
+    <tr><td>Retomar uma divisão pausada por janela</td><td>Feche o sensor e aguarde o debounce, ou limpe a pausa da divisão em Manutenção.</td></tr>
+    <tr><td>Verificar um problema numa divisão ou válvula</td><td>Abra Manutenção e consulte o estado da divisão, o sensor e o último comando; se necessário, veja os registos do Home Assistant.</td></tr>
+  </tbody></table>
+  <table><thead><tr><th>Sintoma</th><th>Verificações</th></tr></thead><tbody>
+    <tr><td>A configuração indica que falta Better Thermostat</td><td>Instale e configure Better Thermostat e volte a carregar ou reinicie o Home Assistant.</td></tr>
+    <tr><td>Uma divisão não segue Conforto/Eco</td><td>Verifique o interruptor geral, o modo atual, Ausente/Boost, a pausa por janela, o sensor e a disponibilidade do termóstato.</td></tr>
+    <tr><td>Uma divisão permanece em Eco</td><td>Verifique o sensor. Uma leitura falhada ou desatualizada faz a divisão passar intencionalmente a Eco.</td></tr>
+    <tr><td>A caldeira não liga</td><td>Verifique o termóstato/relé selecionado e se o sensor alvo é a Temperatura de referência da integração.</td></tr>
+    <tr><td>Uma divisão pausa inesperadamente</td><td>Verifique os contactos e a deteção por descida de temperatura. Desative esta última se correntes de ar causarem falsos positivos.</td></tr>
+    <tr><td>Aparecem dois objetivos de temperatura</td><td>Remova o cooler da configuração Better Thermostat; o controlo de aquecimento espera um único objetivo.</td></tr>
+    <tr><td>O painel está em falta ou desatualizado</td><td>Consulte os registos e as opções do Painel. Recrie-o para aplicar a configuração atual; as alterações manuais serão substituídas.</td></tr>
+    <tr><td>Dois sistemas alteram os objetivos</td><td>Procure automações ou pacotes YAML antigos a controlar as mesmas entidades e desative a lógica duplicada.</td></tr>
+  </tbody></table>
+</section>
+
+<section class="newpage">
+  <h1 id="s-a"><span class="hn">A</span>Serviços e diagnósticos</h1>
+  <table><thead><tr><th>Serviço</th><th>Utilização</th><th>Campos</th></tr></thead><tbody>
+    <tr><td><code>aquecimento_ninjas.start_boost</code></td><td>Inicia o Boost nas divisões selecionadas na integração.</td><td><code>hours</code> e <code>temperature</code> são opcionais; se forem omitidos, usam-se os valores configurados.</td></tr>
+    <tr><td><code>aquecimento_ninjas.stop_boost</code></td><td>Termina o Boost e restaura o estado guardado.</td><td>Nenhum.</td></tr>
+    <tr><td><code>aquecimento_ninjas.create_dashboard</code></td><td>Recria o painel normal e, se estiver ativo, o Beta Labs.</td><td>Substitui alterações manuais às vistas geradas.</td></tr>
+  </tbody></table>
+  <p>Para transferir um pacote de diagnóstico, abra <b>Definições &gt; Dispositivos e serviços &gt; Aquecimento Ninjas &gt; menu &gt; Transferir diagnósticos</b>. Reveja o pacote antes de o partilhar; pode incluir detalhes das entidades e dispositivos configurados.</p>
+  <div class="note warn"><div class="note-t">Mantenha as credenciais privadas</div><div>Nunca publique cópias de segurança do Home Assistant, tokens de acesso, credenciais de notificações, chaves da rede Zigbee ou exportações de configuração/diagnóstico sem as rever.</div></div>
+  <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
+</section>
+
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.0.15</p></div>
+<script>
+const theme = new URLSearchParams(location.search).get("theme");
+if (theme === "dark") document.documentElement.dataset.theme = "dark";
+for (const link of document.querySelectorAll(".language-button")) {
+  if (theme) {
+    const target = new URL(link.href);
+    target.searchParams.set("theme", theme);
+    link.href = target.href;
+  }
+}
+</script>
+</body>
+</html>

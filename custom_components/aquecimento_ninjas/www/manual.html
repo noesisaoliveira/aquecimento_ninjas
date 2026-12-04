@@ -78,6 +78,29 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
 @media screen and (max-width: 600px) {
   .table-scroll table { min-width: 540px; }
 }
+ .language-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8mm; }
+ .language-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
+  padding: 8px 14px; border: 1px solid rgba(255,255,255,.48); border-radius: 6px; color: #fff;
+  text-decoration: none; font-size: 10pt; font-weight: 600; }
+ .language-button:hover, .language-button[aria-current="page"] { border-color: #fff; background: rgba(255,255,255,.15); }
+ .language-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media print { .language-switch { display: none; } }
+ @media screen {
+  html[data-theme="dark"] { color-scheme: dark; background: #202629; }
+  html[data-theme="dark"] body { color: #e7edef; background: #202629; }
+  html[data-theme="dark"] .toc-l1, html[data-theme="dark"] .toc-l2 { color: #e7edef; }
+  html[data-theme="dark"] .toc-l2 { color: #b7c2c6; }
+  html[data-theme="dark"] .toc-h, html[data-theme="dark"] h1, html[data-theme="dark"] h2 { color: #dce7eb; }
+  html[data-theme="dark"] td { border-color: #465258; }
+  html[data-theme="dark"] tbody tr:nth-child(even) td { background: #293237; }
+  html[data-theme="dark"] code { color: #c4dce8; background: #303b40; }
+  html[data-theme="dark"] .note.warn { color: #f1dfd3; background: #382a22; }
+  html[data-theme="dark"] .note.tip { color: #d7eee9; background: #1d3532; }
+  html[data-theme="dark"] .tp, html[data-theme="dark"] .caption,
+  html[data-theme="dark"] .shot figcaption { color: #aebbc0; }
+  html[data-theme="dark"] .dots { border-color: #59666c; }
+  html[data-theme="dark"] .shot img { border-color: #48565d; }
+ }
 </style>
 </head>
 <body>
@@ -88,6 +111,10 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
     <div class="cover-stamp">User Manual · Integration 2.0.15</div>
+    <nav class="language-switch" aria-label="Manual language">
+      <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
+      <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
+    </nav>
   </div>
   <div class="cover-foot"><span>Home Assistant · Up to 5 radiator valves</span><span>December 2026</span></div>
 </div>
@@ -342,5 +369,16 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
 </section>
 
 <div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.0.15</p></div>
+<script>
+const theme = new URLSearchParams(location.search).get("theme");
+if (theme === "dark") document.documentElement.dataset.theme = "dark";
+for (const link of document.querySelectorAll(".language-button")) {
+  if (theme) {
+    const target = new URL(link.href);
+    target.searchParams.set("theme", theme);
+    link.href = target.href;
+  }
+}
+</script>
 </body>
 </html>
