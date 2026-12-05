@@ -94,6 +94,15 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   html[data-theme="dark"] .tp, html[data-theme="dark"] .caption, html[data-theme="dark"] .shot figcaption { color: #aebbc0; }
   html[data-theme="dark"] .dots { border-color: #59666c; }
   html[data-theme="dark"] .shot img { border-color: #48565d; }
+  html[data-theme="dark"] .d-title { fill: #e7edef; }
+  html[data-theme="dark"] .d-sub { fill: #b7c2c6; }
+  html[data-theme="dark"] .diagram [stroke="#0f2a44"] { stroke: #c4d3da; }
+  html[data-theme="dark"] .diagram [fill="#0f2a44"] { fill: #c4d3da; }
+  html[data-theme="dark"] .diagram [fill="#c2410c"] { fill: #f59e5b; }
+  html[data-theme="dark"] .diagram rect[fill="#f7f9fc"] { fill: #293237; }
+  html[data-theme="dark"] .diagram rect[fill="#fff"] { fill: #202629; }
+  html[data-theme="dark"] .diagram rect[fill="#fff4ec"] { fill: #382a22; }
+  html[data-theme="dark"] .diagram rect[fill="#e9f7f4"] { fill: #1d3532; }
 }
 </style>
 </head>
@@ -104,7 +113,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.1.13</div>
+    <div class="cover-stamp">Manual · Integração 2.1.14</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -525,7 +534,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.13</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.14</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

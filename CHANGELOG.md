@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.14 – 2026-12-05
+
+- Make manual diagrams readable in the dark theme: text, lines and boxes switch to dark-theme colours; the light theme is unchanged.
+
 ## 2.1.13 – 2026-12-05
 
 - Expand the ThermoSync manual section with its scientific framing (1R1C grey-box model, OLS normal equations, zero-order-hold projection, optimum start), illustrative figures, the analytical solution that justifies binary search, decision rules and limitations.

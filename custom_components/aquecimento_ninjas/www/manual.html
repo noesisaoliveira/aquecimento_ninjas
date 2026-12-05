@@ -100,6 +100,15 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   html[data-theme="dark"] .shot figcaption { color: #aebbc0; }
   html[data-theme="dark"] .dots { border-color: #59666c; }
   html[data-theme="dark"] .shot img { border-color: #48565d; }
+  html[data-theme="dark"] .d-title { fill: #e7edef; }
+  html[data-theme="dark"] .d-sub { fill: #b7c2c6; }
+  html[data-theme="dark"] .diagram [stroke="#0f2a44"] { stroke: #c4d3da; }
+  html[data-theme="dark"] .diagram [fill="#0f2a44"] { fill: #c4d3da; }
+  html[data-theme="dark"] .diagram [fill="#c2410c"] { fill: #f59e5b; }
+  html[data-theme="dark"] .diagram rect[fill="#f7f9fc"] { fill: #293237; }
+  html[data-theme="dark"] .diagram rect[fill="#fff"] { fill: #202629; }
+  html[data-theme="dark"] .diagram rect[fill="#fff4ec"] { fill: #382a22; }
+  html[data-theme="dark"] .diagram rect[fill="#e9f7f4"] { fill: #1d3532; }
  }
 </style>
 </head>
@@ -110,7 +119,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.1.13</div>
+    <div class="cover-stamp">User Manual · Integration 2.1.14</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -535,7 +544,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.13</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.14</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";
