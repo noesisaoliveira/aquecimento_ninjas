@@ -50,7 +50,6 @@ Without these the integration works normally and creates the Standard dashboard 
 | Frontend card (HACS → Frontend) | Used for | Without it |
 |---|---|---|
 | [Mushroom](https://github.com/piitaya/lovelace-mushroom) | Whole Enhanced layout | Standard dashboard is used |
-| [ApexCharts card](https://github.com/RomRider/apexcharts-card) | Room temperature chart | Chart is skipped |
 | [mini-graph-card](https://github.com/kalkih/mini-graph-card) | Room sensors chart | Built-in history graph is used |
 Install the cards **before** creating the dashboard, or recreate it afterwards (*Configure → Dashboard → Recreate*).
 
@@ -254,7 +253,7 @@ Created at `/aquecimento-ninjas`. Two styles (*Configure → Dashboard → Style
 
 | Style | Views | Needs |
 |---|---|---|
-| **Enhanced** | Heating (with Boost), Schedule, Maintenance, Charts | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Optional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card) |
+| **Enhanced** | Heating (with Boost), Schedule, Maintenance, Charts | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Optional: [mini-graph](https://github.com/kalkih/mini-graph-card) |
 | **Standard** | Heating, Schedule, Charts | Nothing (built-in cards) |
 | **Automatic** (default) | Enhanced when Mushroom is installed, otherwise Standard | |
 | **Aquecimento dashboard** | Main dashboard with the interface previously available in Beta Labs | Created at `/aquecimento-ninjas` |

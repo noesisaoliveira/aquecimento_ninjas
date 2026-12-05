@@ -134,7 +134,7 @@
         },
         "data_description": {
           "language": "Escolhe o idioma dos painéis e mensagens da integração. Alterações posteriores não atualizam os painéis existentes; recria-os nas opções de Painel.",
-          "dashboard_style": "Melhorado usa cartões Mushroom (e ApexCharts e mini-graph quando instalados). Automático escolhe Melhorado quando o Mushroom está instalado."
+          "dashboard_style": "Melhorado usa cartões Mushroom (e mini-graph quando instalado). Automático escolhe Melhorado quando o Mushroom está instalado."
         }
       }
     },

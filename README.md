@@ -50,7 +50,6 @@ Sem estes cartões a integração funciona normalmente e cria o painel Padrão (
 | Cartão (HACS → Frontend) | Usado para | Sem ele |
 |---|---|---|
 | [Mushroom](https://github.com/piitaya/lovelace-mushroom) | Todo o painel Melhorado | É usado o painel Padrão |
-| [ApexCharts card](https://github.com/RomRider/apexcharts-card) | Gráfico de temperatura das divisões | O gráfico não aparece |
 | [mini-graph-card](https://github.com/kalkih/mini-graph-card) | Gráfico dos sensores de divisão | É usado o gráfico de histórico normal |
 Instala os cartões **antes** de criar o painel, ou recria-o depois (*Configurar → Painel → Recriar*).
 
@@ -254,7 +253,7 @@ Criado em `/aquecimento-ninjas`. Dois estilos (*Configurar → Painel → Estilo
 
 | Estilo | Vistas | Requer |
 |---|---|---|
-| **Melhorado** | Aquecimento (com Boost), Horário, Manutenção, Gráficos | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Opcional: [ApexCharts](https://github.com/RomRider/apexcharts-card), [mini-graph](https://github.com/kalkih/mini-graph-card) |
+| **Melhorado** | Aquecimento (com Boost), Horário, Manutenção, Gráficos | [Mushroom](https://github.com/piitaya/lovelace-mushroom). Opcional: [mini-graph](https://github.com/kalkih/mini-graph-card) |
 | **Padrão** | Aquecimento, Horário, Gráficos | Nada (cartões do Home Assistant) |
 | **Automático** (por omissão) | Melhorado se o Mushroom estiver instalado, senão Padrão | |
 | **Painel Aquecimento** | Painel principal com navegação e controlos na interface anteriormente disponível em Beta Labs | Criado em `/aquecimento-ninjas` |

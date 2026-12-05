@@ -1,7 +1,7 @@
 """Creates the Aquecimento Ninjas dashboard.
 
 Two layouts:
-- enhanced: Mushroom cards (+ ApexCharts and mini-graph cards when installed)
+- enhanced: Mushroom cards (+ mini-graph cards when installed)
 - standard: only built-in Home Assistant cards
 
 Uses Home Assistant's internal Lovelace storage classes; if they change in a future
@@ -60,7 +60,6 @@ LEGACY_AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
 
 CARD_RESOURCES = {
     "mushroom": "mushroom",
-    "apexcharts": "apexcharts-card",
     "mini_graph": "mini-graph-card",
 }
 
@@ -2370,32 +2369,12 @@ def _enhanced_charts(
     history: list[Any] = [
         _heading(t["history"], "mdi:chart-line"),
         _chart_export_card(c, ids, t),
+        _history(
+            t["rooms_temp_24h"],
+            [{"entity": r.sensor, "name": r.name} for r in c.rooms],
+            24,
+        ),
     ]
-    if "apexcharts" in cards:
-        history.append(
-            {
-                "type": "custom:apexcharts-card",
-                "header": {
-                    "show": True,
-                    "title": t["rooms_temp_24h"],
-                    "show_states": True,
-                    "colorize_states": True,
-                },
-                "graph_span": "24h",
-                "span": {"end": "minute"},
-                "chart_type": "line",
-                "apex_config": {"chart": {"height": 260}, "stroke": {"curve": "smooth"}},
-                "series": [
-                    {
-                        "entity": r.climate,
-                        "name": r.name,
-                        "attribute": "current_temperature",
-                        "stroke_width": 2,
-                    }
-                    for r in c.rooms
-                ],
-            }
-        )
     history += _common_charts(c, ids, t)
     sensors = _room_sensors(c, t, ids)
     if "mini_graph" in cards:

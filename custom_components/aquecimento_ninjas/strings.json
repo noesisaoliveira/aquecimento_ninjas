@@ -133,7 +133,7 @@
         },
         "data_description": {
           "language": "Choose the language for integration-created dashboards and messages. Later changes do not update existing dashboards; recreate them from Dashboard settings.",
-          "dashboard_style": "Enhanced uses Mushroom cards (and ApexCharts and mini-graph when installed). Automatic picks Enhanced when Mushroom is installed."
+          "dashboard_style": "Enhanced uses Mushroom cards (and mini-graph when installed). Automatic picks Enhanced when Mushroom is installed."
         }
       }
     },

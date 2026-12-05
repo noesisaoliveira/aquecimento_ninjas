@@ -113,7 +113,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.1.14</div>
+    <div class="cover-stamp">Manual · Integração 2.1.16</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -227,7 +227,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Better Thermostat</td><td>Necessário, incluindo quando utiliza o controlo direto para testar uma divisão.</td></tr>
     <tr><td>Sensores e TRV</td><td>Pelo menos uma divisão e uma válvula selecionada; máximo de cinco válvulas.</td></tr>
     <tr><td>Controlo da caldeira</td><td>Entidade de clima existente ou interruptor/relé para o termóstato criado pela integração.</td></tr>
-    <tr><td>Cartões opcionais</td><td>Mushroom para o estilo Enhanced; ApexCharts e mini-graph-card acrescentam opções aos gráficos. O estilo Standard utiliza cartões integrados.</td></tr>
+    <tr><td>Cartões opcionais</td><td>Mushroom para o estilo Enhanced; mini-graph-card acrescenta uma opção aos gráficos. Os restantes gráficos usam cartões integrados. O estilo Standard utiliza apenas cartões integrados.</td></tr>
   </tbody></table>
   <h2 id="s-4-2"><span class="hn">4.2</span>Opções de configuração</h2>
   <p>Após a configuração inicial, abra <b>Definições &gt; Dispositivos e serviços &gt; Aquecimento Ninjas &gt; Configurar</b>. As opções estão agrupadas por tarefa:</p>
@@ -264,7 +264,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>O ThermoSync é um painel consultivo independente que estima quando o aquecimento teria de começar para o próximo período de conforto semanal. Usa histórico interior e exterior, estado da caldeira e previsão horária; nunca controla o aquecimento. Consulte a <a href="#s-6-10">secção 6.10</a> para configuração, requisitos de dados e modelo matemático.</p>
   <table><thead><tr><th>Estilo</th><th>Vistas</th><th>Dependências</th></tr></thead><tbody>
     <tr><td>Automático</td><td>Enhanced se o Mushroom estiver instalado; caso contrário, Standard.</td><td>Detetado automaticamente.</td></tr>
-    <tr><td>Enhanced</td><td>Aquecimento, Horário, Manutenção e Gráficos.</td><td>Mushroom; ApexCharts e mini-graph-card melhoram as opções de gráficos.</td></tr>
+    <tr><td>Enhanced</td><td>Aquecimento, Horário, Manutenção e Gráficos.</td><td>Mushroom; mini-graph-card é opcional para o gráfico dos sensores.</td></tr>
     <tr><td>Standard</td><td>Aquecimento, Horário e Gráficos.</td><td>Apenas cartões integrados no Home Assistant.</td></tr>
   </tbody></table>
   <div class="note warn"><div class="note-t">Recriar substitui alterações</div><div>Alterar o idioma não atualiza um painel existente até o recriar. Recrie nas opções do Painel ou através do serviço da integração. Com a criação do painel ativa, cada atualização da integração recria o painel e substitui alterações manuais. Na atualização para 2.0.21, o painel Aquecimento passou a usar a interface anteriormente disponível em Beta Labs e essa entrada foi removida do menu lateral.</div></div>
@@ -534,7 +534,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.14</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.16</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

@@ -119,7 +119,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.1.14</div>
+    <div class="cover-stamp">User Manual · Integration 2.1.16</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -237,7 +237,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Better Thermostat</td><td>Required, including when direct control is used for a test room.</td></tr>
     <tr><td>Room sensors and TRVs</td><td>At least one room and one selected valve; maximum five valves total.</td></tr>
     <tr><td>Boiler control</td><td>Existing boiler climate entity, or a switch/relay if the integration creates its boiler thermostat.</td></tr>
-    <tr><td>Optional dashboard cards</td><td>Mushroom for Enhanced style; ApexCharts and mini-graph-card add chart choices. Standard uses built-in Home Assistant cards.</td></tr>
+    <tr><td>Optional dashboard cards</td><td>Mushroom for Enhanced style; mini-graph-card adds one chart option. The other charts use built-in cards. Standard uses built-in Home Assistant cards only.</td></tr>
   </tbody></table>
 
   <h2 id="s-4-2"><span class="hn">4.2</span>Configuration options</h2>
@@ -275,7 +275,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>ThermoSync is a separate, advisory dashboard that estimates when heating would need to start for the next weekly comfort period. It uses room and outdoor history, boiler state and hourly weather forecasts; it never controls heating. See <a href="#s-6-10">section 6.10</a> for setup, data requirements and the mathematical model.</p>
   <table><thead><tr><th>Dashboard style</th><th>Views</th><th>Dependencies</th></tr></thead><tbody>
     <tr><td>Automatic</td><td>Enhanced when Mushroom is installed; otherwise Standard.</td><td>Detected automatically.</td></tr>
-    <tr><td>Enhanced</td><td>Heating, Schedule, Maintenance and Charts.</td><td>Mushroom; ApexCharts and mini-graph-card improve chart options.</td></tr>
+    <tr><td>Enhanced</td><td>Heating, Schedule, Maintenance and Charts.</td><td>Mushroom; mini-graph-card is optional for the room sensors chart.</td></tr>
     <tr><td>Standard</td><td>Heating, Schedule and Charts.</td><td>Built-in Home Assistant cards only.</td></tr>
   </tbody></table>
   <div class="note warn"><div class="note-t">Recreate replaces edits</div><div>Changing dashboard language does not update an existing dashboard until it is recreated. Recreate from the integration's Dashboard options or use the integration service. When dashboard creation is enabled, each integration version update automatically recreates the dashboard and overwrites manual edits. On upgrade to 2.0.21, the Aquecimento dashboard adopted the former Beta Labs interface and the Beta Labs sidebar entry was removed.</div></div>
@@ -544,7 +544,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.14</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.16</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

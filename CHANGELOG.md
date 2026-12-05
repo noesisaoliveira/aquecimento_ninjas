@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.16 – 2026-12-05
+
+- Replace the archived ApexCharts room-temperature chart with Home Assistant's built-in history graph. The chart now appears for every Enhanced dashboard, not only when ApexCharts was installed; ApexCharts is no longer used or detected.
+
 ## 2.1.15 – 2026-12-05
 
 - Use the native climate temperature API (`native_temperature_unit`, `native_current_temperature`, `native_target_temperature`) for the boiler thermostat, removing the deprecation warnings that would stop working in Home Assistant 2027.11. Older Home Assistant releases keep the previous API.
