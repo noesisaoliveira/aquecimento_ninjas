@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.15 – 2026-12-05
+
+- Use the native climate temperature API (`native_temperature_unit`, `native_current_temperature`, `native_target_temperature`) for the boiler thermostat, removing the deprecation warnings that would stop working in Home Assistant 2027.11. Older Home Assistant releases keep the previous API.
+
 ## 2.1.14 – 2026-12-05
 
 - Make manual diagrams readable in the dark theme: text, lines and boxes switch to dark-theme colours; the light theme is unchanged.

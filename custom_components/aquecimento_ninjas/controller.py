@@ -428,7 +428,7 @@ class HeatingController:
     def manual_target(self) -> float | None:
         """Manual mode: the target set on the boiler card applies to every room."""
         if self.boiler_entity is not None:
-            return self.boiler_entity.target_temperature
+            return self.boiler_entity.target
         climate = self.boiler_climate_id
         state = self.hass.states.get(climate) if climate else None
         return _as_float(state.attributes.get("temperature")) if state else None
@@ -897,7 +897,7 @@ class HeatingController:
             return
         target = max(targets)
         if self.boiler_entity is not None:
-            if self.boiler_entity.target_temperature != target:
+            if self.boiler_entity.target != target:
                 await self.boiler_entity.async_set_temperature(temperature=target)
             return
         if self.config.get(CONF_PUMP_OVERRUN_PROTECTION, False):

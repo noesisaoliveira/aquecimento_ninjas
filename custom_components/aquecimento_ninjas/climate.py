@@ -39,6 +39,9 @@ from .const import (
 from .controller import HeatingController
 from .entity import AquecimentoEntity
 
+# Home Assistant 2026.12 renamed the temperature API to native_*; older releases lack it.
+_NATIVE_API = hasattr(ClimateEntity, "native_current_temperature")
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -61,7 +64,10 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
         | ClimateEntityFeature.TURN_ON
         | ClimateEntityFeature.TURN_OFF
     )
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    if _NATIVE_API:
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.1
     _attr_min_temp = MIN_TEMP
     _attr_max_temp = MAX_TEMP
@@ -76,7 +82,7 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
         self._pump_overrun_protection = bool(cfg.get(CONF_PUMP_OVERRUN_PROTECTION, False))
         self._min_cycle = timedelta(minutes=float(cfg.get(CONF_MIN_CYCLE, DEFAULT_MIN_CYCLE)))
         self._attr_hvac_mode = HVACMode.HEAT
-        self._attr_target_temperature = DEFAULT_BOILER_TARGET
+        self._target: float | None = DEFAULT_BOILER_TARGET
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -85,7 +91,7 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
             if last.state in (HVACMode.HEAT, HVACMode.OFF):
                 self._attr_hvac_mode = HVACMode(last.state)
             if (target := last.attributes.get(ATTR_TEMPERATURE)) is not None:
-                self._attr_target_temperature = float(target)
+                self._target = float(target)
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass, self.controller.signal_temperatures, self._schedule_control
@@ -100,8 +106,28 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
         self._schedule_control()
 
     @property
-    def current_temperature(self) -> float | None:
-        return self.controller.reference()[0]
+    def target(self) -> float | None:
+        return self._target
+
+    if _NATIVE_API:
+
+        @property
+        def native_current_temperature(self) -> float | None:
+            return self.controller.reference()[0]
+
+        @property
+        def native_target_temperature(self) -> float | None:
+            return self._target
+
+    else:
+
+        @property
+        def current_temperature(self) -> float | None:
+            return self.controller.reference()[0]
+
+        @property
+        def target_temperature(self) -> float | None:
+            return self._target
 
     @property
     def _heater_on(self) -> bool:
@@ -140,7 +166,7 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
     async def async_set_temperature(self, **kwargs: Any) -> None:
         if (target := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
-        self._attr_target_temperature = float(target)
+        self._target = float(target)
         self.async_write_ha_state()
         await self._async_control()
         if self._manual_control:
@@ -190,8 +216,8 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
             if heater_on:
                 await self._switch(False)
             return
-        current = self.current_temperature
-        target = self._attr_target_temperature
+        current = self.controller.reference()[0]
+        target = self._target
         if current is None:
             # Emergency: no trustworthy room temperature, never leave the boiler firing.
             if heater_on:
