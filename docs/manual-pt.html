@@ -104,7 +104,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.1.12</div>
+    <div class="cover-stamp">Manual · Integração 2.1.13</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -321,21 +321,130 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <li>Opcionalmente, selecione um serviço registado <code>notify.mobile_app_*</code>. Submeta as opções e abra <b>ThermoSync</b> no menu lateral (ou em <code>/thermosync</code>).</li>
   </ol>
   <p>O helper Schedule semanal existente fornece as horas dos períodos de conforto, mesmo com o respetivo controlo desligado. O Recorder do Home Assistant tem de conservar histórico utilizável da temperatura das divisões, temperatura exterior (ou temperatura meteorológica), estado da caldeira e eventuais sensores de janela. O ThermoSync atualiza a cada 30 minutos e após alterações relevantes, com um atraso de 30 segundos para agrupar eventos.</p>
+  <h2>Enquadramento científico</h2>
+  <p>O ThermoSync combina técnicas estabelecidas de engenharia térmica de edifícios e de identificação de sistemas. As subsecções seguintes descrevem a implementação com detalhe suficiente para a reproduzir. A tabela relaciona cada etapa com a designação usada na literatura.</p>
+  <table><thead><tr><th>Etapa</th><th>Designação na literatura</th><th>Implementação</th></tr></thead><tbody>
+    <tr><td>Modelo da divisão</td><td>Modelo RC de 1.ª ordem (1R1C), de capacitância concentrada (<i>lumped capacitance</i>); a perda de calor segue a lei de arrefecimento de Newton</td><td><code>dTin/dt = α H + β (Tout − Tin)</code></td></tr>
+    <tr><td>Estimação de α e β</td><td>Identificação de sistemas <i>grey-box</i>: estrutura física fixa, parâmetros estimados a partir dos dados por mínimos quadrados ordinários sobre derivadas por diferenças finitas (estrutura próxima de ARX)</td><td>Um modelo independente por divisão, com 7 dias de histórico</td></tr>
+    <tr><td>Pré-processamento</td><td>Reamostragem com filtro de mediana</td><td>Intervalos de 5 minutos</td></tr>
+    <tr><td>Projeção</td><td>Solução exata da EDO linear de 1.ª ordem com entradas constantes em cada passo (discretização <i>zero-order hold</i>)</td><td>Passos de 5 minutos</td></tr>
+    <tr><td>Hora de início</td><td><i>Optimum start</i> (arranque ótimo) de sistemas de gestão de edifícios (BMS/HVAC), resolvido por pesquisa binária</td><td>Grelha de 5 minutos</td></tr>
+    <tr><td>Previsão exterior</td><td>Interpolação linear</td><td>Pontos horários de <code>weather.get_forecasts</code></td></tr>
+    <tr><td>Confiança</td><td>Heurística própria; não é uma métrica estatística padrão</td><td><code>cobertura × √condicionamento × exp(−RMSE/0,5)</code></td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 780 240" class="diagram" role="img" aria-label="Circuito térmico equivalente 1R1C de uma divisão">
+    <defs><marker id="ts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
+    <g stroke="#0f2a44" stroke-width="2" fill="none">
+      <line x1="110" y1="200" x2="620" y2="200"/>
+      <line x1="110" y1="60" x2="420" y2="60"/>
+      <line x1="110" y1="60" x2="110" y2="102"/><line x1="110" y1="158" x2="110" y2="200"/>
+      <circle cx="110" cy="130" r="28" stroke="#f26b21"/>
+      <line x1="330" y1="60" x2="330" y2="122"/><line x1="330" y1="134" x2="330" y2="200"/>
+      <line x1="303" y1="122" x2="357" y2="122" stroke="#1aa38c" stroke-width="3"/><line x1="303" y1="134" x2="357" y2="134" stroke="#1aa38c" stroke-width="3"/>
+      <polyline points="420,60 430,46 445,74 460,46 475,74 490,46 505,74 515,60" stroke="#1f6feb"/>
+      <line x1="515" y1="60" x2="620" y2="60"/>
+      <line x1="620" y1="60" x2="620" y2="102"/><line x1="620" y1="158" x2="620" y2="200"/>
+      <circle cx="620" cy="130" r="28" stroke="#1f6feb"/>
+    </g>
+    <line x1="110" y1="148" x2="110" y2="112" stroke="#f26b21" stroke-width="2" marker-end="url(#ts-arrow)"/>
+    <circle cx="330" cy="60" r="4" fill="#0f2a44"/>
+    <text x="613" y="125" class="d-title">+</text><text x="614" y="148" class="d-title">−</text>
+    <text x="148" y="124" class="d-title">Q · H</text><text x="148" y="140" class="d-sub">caldeira, H ∈ {0, 1}</text>
+    <text x="338" y="48" class="d-title">Tin</text>
+    <text x="366" y="124" class="d-title">C</text><text x="366" y="140" class="d-sub">capacidade térmica</text><text x="366" y="153" class="d-sub">da divisão (J/K)</text>
+    <text x="468" y="36" class="d-title" text-anchor="middle">R</text><text x="468" y="94" class="d-sub" text-anchor="middle">resistência para o exterior (K/W)</text>
+    <text x="658" y="124" class="d-title">Tout</text><text x="658" y="140" class="d-sub">temperatura exterior</text>
+    <text x="365" y="224" class="d-sub" text-anchor="middle">C · dTin/dt = Q · H + (Tout − Tin) / R</text>
+  </svg>
+  <p class="caption">Figura 7 - Circuito térmico equivalente 1R1C de uma divisão: a temperatura é a “tensão” e o fluxo de calor é a “corrente”.</p>
+  <p>Dividindo a equação do circuito por <code>C</code> obtém-se o modelo usado: <code>β = 1 / (R C)</code> (1/hora) e <code>α = Q / C</code> (°C/hora). A constante de tempo da divisão é <code>τ = R C = 1 / β</code> e, com aquecimento contínuo, a divisão tende para <code>Tout + α / β = Tout + Q R</code>. Os dados só permitem identificar as razões <code>α</code> e <code>β</code>, não <code>R</code>, <code>C</code> e <code>Q</code> separadamente; essas razões são suficientes para a projeção.</p>
+  <svg viewBox="0 0 780 215" class="diagram" role="img" aria-label="Fluxo de processamento do ThermoSync">
+    <g stroke-width="2">
+      <rect x="15" y="20" width="165" height="66" rx="8" fill="#f7f9fc" stroke="#1f6feb"/>
+      <rect x="210" y="20" width="165" height="66" rx="8" fill="#f7f9fc" stroke="#1f6feb"/>
+      <rect x="405" y="20" width="165" height="66" rx="8" fill="#fff4ec" stroke="#f26b21"/>
+      <rect x="600" y="20" width="165" height="66" rx="8" fill="#e9f7f4" stroke="#1aa38c"/>
+      <rect x="600" y="130" width="165" height="66" rx="8" fill="#e9f7f4" stroke="#1aa38c"/>
+      <rect x="405" y="130" width="165" height="66" rx="8" fill="#f7f9fc" stroke="#1f6feb"/>
+      <rect x="210" y="130" width="165" height="66" rx="8" fill="#fff4ec" stroke="#f26b21"/>
+      <rect x="15" y="130" width="165" height="66" rx="8" fill="#fff" stroke="#0f2a44"/>
+    </g>
+    <text x="27" y="48" class="d-title">1 · Histórico Recorder</text><text x="27" y="66" class="d-sub">Tin, Tout, H · 7 dias</text>
+    <text x="222" y="48" class="d-title">2 · Sincronização</text><text x="222" y="66" class="d-sub">exclui janelas abertas</text>
+    <text x="417" y="48" class="d-title">3 · Mediana de 5 min</text><text x="417" y="66" class="d-sub">reduz ruído/quantização</text>
+    <text x="612" y="48" class="d-title">4 · Ajuste OLS</text><text x="612" y="66" class="d-sub">α, β e RMSE por divisão</text>
+    <text x="612" y="158" class="d-title">5 · Confiança ≥ 5%</text><text x="612" y="176" class="d-sub">senão: dados insuficientes</text>
+    <text x="417" y="158" class="d-title">6 · Previsão exterior</text><text x="417" y="176" class="d-sub">interpolação linear</text>
+    <text x="222" y="158" class="d-title">7 · Simulação (ZOH)</text><text x="222" y="176" class="d-sub">passos de 5 min até tc</text>
+    <text x="27" y="158" class="d-title">8 · Decisão</text><text x="27" y="176" class="d-sub">início ótimo / não aquecer</text>
+    <g stroke="#8a97a8" stroke-width="2" marker-end="url(#ts-arrow)">
+      <line x1="180" y1="53" x2="208" y2="53"/><line x1="375" y1="53" x2="403" y2="53"/><line x1="570" y1="53" x2="598" y2="53"/>
+      <line x1="682" y1="86" x2="682" y2="128"/>
+      <line x1="600" y1="163" x2="572" y2="163"/><line x1="405" y1="163" x2="377" y2="163"/><line x1="210" y1="163" x2="182" y2="163"/>
+    </g>
+  </svg>
+  <p class="caption">Figura 8 - Fluxo de processamento executado a cada atualização (30 minutos ou após alterações relevantes).</p>
   <h2>Modelo térmico</h2>
   <p>Para cada divisão, as observações do Recorder são agregadas em intervalos de cinco minutos, usando a mediana para reduzir o ruído de sensores e arredondamentos. Intervalos que incluem uma mudança do estado da caldeira são excluídos. Excluem-se também pares separados por mais de 90 minutos, com janela aberta ou valores necessários indisponíveis. São necessários pelo menos 12 pares válidos, dos quais pelo menos 3 com aquecimento ligado e 3 desligado. Ajusta-se um modelo independente por divisão, por mínimos quadrados ordinários:</p>
   <p><code>xᵢ = média(Texterior − Tinterior) no par i</code>; <code>yᵢ = ΔTinterior / Δt</code>; <code>Hᵢ = 1</code> com aquecimento ligado e <code>0</code> caso contrário.</p>
   <p><code>yᵢ = α Hᵢ + β xᵢ</code>, ou <code>dTinterior/dt = α H + β (Texterior − Tinterior)</code>.</p>
   <p><code>α</code> estima o ganho térmico da divisão em °C/hora; <code>β</code> estima a perda térmica em 1/hora. O modelo é rejeitado se o ajuste for degenerado, algum coeficiente não for positivo ou a confiança ficar abaixo de 5%.</p>
+  <p>Os coeficientes resultam das equações normais do sistema 2×2, com <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code>, <code>Suu = ΣHᵢ²</code>, <code>Sxy = Σxᵢyᵢ</code> e <code>Suy = ΣHᵢyᵢ</code>:</p>
+  <p><code>D = Sxx·Suu − Sxu²</code>; <code>β = (Sxy·Suu − Sxu·Suy) / D</code>; <code>α = (Sxx·Suy − Sxu·Sxy) / D</code>.</p>
+  <p>O modelo não tem termo independente: sem aquecimento e com <code>Tin = Tout</code>, a variação esperada é nula. O ajuste é rejeitado quando <code>D ≤ 10⁻⁶ · Sxx · Suu</code>, isto é, quando o estado da caldeira e a diferença de temperatura são praticamente colineares e os dois efeitos não se conseguem separar. A mediana de 5 minutos é essencial: com leituras arredondadas a 0,1 °C e atualizações a cada poucos segundos, a derivada por diferenças finitas seria dominada pelo ruído de quantização e inflacionaria α e β.</p>
   <h2>Previsão e cálculo da hora de início</h2>
   <p>Os valores horários da previsão exterior são interpolados linearmente. O modelo avança em passos de cinco minutos. Em cada passo, considera a temperatura exterior constante e calcula a aproximação ao equilíbrio térmico do modelo:</p>
   <p><code>Tequilíbrio = Texterior + α H / β</code></p>
   <p><code>Tinterior(t + Δt) = Tequilíbrio + [Tinterior(t) − Tequilíbrio] exp(−β Δt)</code></p>
   <p><code>H</code> é zero antes do início proposto e um desde esse instante até ao horário de conforto. O ThermoSync pesquisa a grelha de cinco minutos por busca binária para encontrar o início mais tardio cuja temperatura projetada no horário programado atinge o objetivo configurado, sem acrescentar margem ao setpoint. Se a projeção sem aquecimento para o início do bloco for igual ou superior ao objetivo, o relatório indica que não é aconselhável ligar nesse período. Esta projeção não simula o termóstato a desligar ao atingir o objetivo; é uma estimativa consultiva baseada no modelo e na previsão. Se nenhum início atingir o objetivo ou a previsão não cobrir todo o intervalo, não é apresentada uma hora.</p>
+  <h2>Solução analítica e justificação da pesquisa binária</h2>
+  <p>Como o modelo é linear, a temperatura no horário de conforto <code>tc</code>, com aquecimento a partir de <code>s</code>, decompõe-se por sobreposição numa parcela sem aquecimento e numa parcela devida ao aquecimento:</p>
+  <p><code>Tin(tc) = Tpassiva(tc) + (α / β) · [1 − exp(−β (tc − s))]</code></p>
+  <p><code>Tpassiva(tc)</code> é a projeção sem aquecimento com a previsão exterior. Com <code>α, β &gt; 0</code>, a segunda parcela cresce estritamente quando <code>s</code> recua no tempo. Atingir o objetivo é, por isso, monótono em <code>s</code>: se um início atinge o objetivo, qualquer início anterior também o atinge. É esta propriedade que justifica a pesquisa binária, que encontra o início mais tardio entre <code>n</code> candidatos da grelha de 5 minutos com <code>O(log n)</code> simulações (cerca de 11 para 24 horas, com 288 candidatos, incluindo as duas verificações iniciais).</p>
+  <p>A mesma expressão dá a solução fechada <code>s* = tc + ln(1 − β (T* − Tpassiva(tc)) / α) / β</code>, que só existe se <code>T* − Tpassiva(tc) &lt; α / β</code>. A implementação usa a simulação para manter exatamente a mesma discretização da curva apresentada no relatório e alinhar o resultado à grelha de 5 minutos.</p>
+  <svg viewBox="0 0 780 262" class="diagram" role="img" aria-label="Projeção da temperatura até ao início do bloco de conforto">
+    <line x1="70" y1="30" x2="70" y2="210" stroke="#0f2a44" stroke-width="1.5"/><line x1="70" y1="210" x2="735" y2="210" stroke="#0f2a44" stroke-width="1.5"/>
+    <text x="62" y="214" class="d-sub" text-anchor="end">19 °C</text><text x="62" y="142" class="d-sub" text-anchor="end">20 °C</text><text x="62" y="70" class="d-sub" text-anchor="end">21 °C</text>
+    <line x1="70" y1="66" x2="735" y2="66" stroke="#f26b21" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="80" y="58" class="d-sub" fill="#c2410c">Objetivo T* = 21 °C</text>
+    <line x1="544" y1="30" x2="544" y2="210" stroke="#8a97a8" stroke-width="1" stroke-dasharray="2 3"/>
+    <line x1="730" y1="30" x2="730" y2="210" stroke="#0f2a44" stroke-width="1"/>
+    <path d="M543.9,157.1 C603.1,162.7 665,167 730,170" fill="none" stroke="#8a97a8" stroke-width="2" stroke-dasharray="6 4"/>
+    <path d="M560,158 C622,128 690,92 730,76" fill="none" stroke="#8a97a8" stroke-width="1.5" stroke-dasharray="2 3"/>
+    <path d="M70,73 C212.5,112 366.3,140.3 543.9,157.1 C610,120 680,80 730,66" fill="none" stroke="#1aa38c" stroke-width="3"/>
+    <circle cx="730" cy="66" r="5" fill="#1aa38c"/><circle cx="544" cy="157" r="4" fill="#1aa38c"/>
+    <text x="722" y="50" class="d-sub" text-anchor="end">Tin(tc) = T*</text>
+    <text x="725" y="190" class="d-sub" text-anchor="end">Tpassiva(tc)</text>
+    <text x="532" y="104" class="d-sub" text-anchor="end">início 5 min depois: não atinge T*</text>
+    <text x="70" y="228" class="d-sub">agora</text><text x="544" y="228" class="d-sub" text-anchor="middle">s* (início recomendado)</text><text x="730" y="228" class="d-sub" text-anchor="end">tc</text>
+    <line x1="80" y1="250" x2="110" y2="250" stroke="#1aa38c" stroke-width="3"/><text x="116" y="254" class="d-sub">Projeção com início em s*</text>
+    <line x1="330" y1="250" x2="360" y2="250" stroke="#8a97a8" stroke-width="2" stroke-dasharray="6 4"/><text x="366" y="254" class="d-sub">Projeção sem aquecimento</text>
+    <line x1="560" y1="250" x2="590" y2="250" stroke="#8a97a8" stroke-width="1.5" stroke-dasharray="2 3"/><text x="596" y="254" class="d-sub">Início mais tarde</text>
+  </svg>
+  <p class="caption">Figura 9 - Projeção ilustrativa: a divisão arrefece até <i>s*</i> e aquece de seguida para atingir o objetivo exatamente em <i>tc</i>. Um início 5 minutos mais tarde já não o atinge.</p>
+  <h2>Regras de decisão e várias divisões</h2>
+  <ul>
+    <li>Para cada divisão selecionada e para cada início de bloco futuro do Schedule (até 7 dias), calcula-se <code>Tpassiva(tc)</code>.</li>
+    <li>Se <code>Tpassiva(tc) &lt; T*</code>, procura-se o início mais tardio dessa divisão. A recomendação do bloco é o início mais cedo entre as divisões: a divisão mais exigente determina a hora e é a divisão de referência do relatório.</li>
+    <li>Se todas as divisões selecionadas tiverem modelo válido e <code>Tpassiva(tc) ≥ T*</code>, o relatório indica que não é aconselhável aquecer nesse bloco e apresenta a temperatura projetada para <code>tc</code>.</li>
+    <li>Se o início recomendado já tiver passado, ou o bloco já tiver sido notificado, avança-se para o bloco seguinte.</li>
+    <li>Se faltar um modelo válido, uma leitura atual, a previsão ou um bloco futuro, o estado é de dados insuficientes e não há recomendação.</li>
+  </ul>
   <h2>Confiança e limites</h2>
   <p>O erro do ajuste é <code>RMSE = sqrt(Σ(yᵢ − ŷᵢ)² / N)</code>. A confiança combina a quantidade de dados de aquecimento/arrefecimento, o condicionamento do ajuste e o erro:</p>
   <p><code>cobertura = min(1, Non / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>condicionamento = min(1, D / (Sxx Suu))</code>.</p>
   <p>Aqui, <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> e <code>Suu = ΣHᵢ²</code>. A confiança resulta de <code>cobertura × sqrt(condicionamento) × exp(−RMSE / 0,5)</code>.</p>
   <p>Este valor entre 0 e 1 é um indicador de qualidade, não uma probabilidade nem uma garantia. Modelos abaixo de 5% de confiança são recusados para evitar recomendações baseadas em ajustes instáveis. São necessários previsão utilizável, bloco futuro no Schedule, leituras atuais das divisões, amostras suficientes com aquecimento ligado e desligado e um modelo válido. Quando há dados, o relatório mostra o período de conforto, a hora recomendada, a temperatura projetada, as fontes e cobertura dos dados e as métricas do modelo por divisão. Pode enviar no máximo uma notificação opcional por período de conforto; os períodos notificados são guardados após reinícios. Não controla o aquecimento nem mede ou garante poupança de gás.</p>
+  <h2>Limitações e extensões possíveis</h2>
+  <ul>
+    <li><b>Uma única constante de tempo.</b> O modelo 1R1C não separa o ar da massa térmica das paredes e pavimentos. Depois de longos períodos sem aquecimento, a resposta real pode ser mais lenta do que a projetada. Os modelos 2R2C/3R3C captam esse efeito, mas exigem mais parâmetros e dados.</li>
+    <li><b>Entrada de aquecimento binária.</b> <code>H ∈ {0, 1}</code> assume potência constante; a modulação da caldeira, a temperatura de ida e a abertura parcial das TRV não são modeladas.</li>
+    <li><b>Ganhos não modelados.</b> Radiação solar, ocupação, equipamentos, vento e trocas de calor entre divisões são absorvidos pelo erro do ajuste.</li>
+    <li><b>Aquecimento contínuo na projeção.</b> A projeção assume aquecimento ligado desde <code>s</code> até <code>tc</code> e não simula o termóstato a desligar ao atingir o objetivo.</li>
+    <li><b>Parâmetros estáticos em janela deslizante.</b> α e β são reestimados a cada atualização com os últimos 7 dias; não há estimação recursiva. Alternativas na literatura: mínimos quadrados recursivos, filtro de Kalman e controlo preditivo (MPC).</li>
+    <li><b>Confiança heurística.</b> O indicador de confiança não é um intervalo de confiança nem uma probabilidade.</li>
+  </ul>
+  <p>Termos de pesquisa: <i>RC thermal model building</i>, <i>lumped capacitance</i>, <i>grey-box system identification</i>, <i>optimum start HVAC</i>.</p>
 </section>
 
 <section class="newpage">
@@ -416,7 +525,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.12</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.13</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

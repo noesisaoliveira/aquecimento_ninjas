@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.13 – 2026-12-05
+
+- Expand the ThermoSync manual section with its scientific framing (1R1C grey-box model, OLS normal equations, zero-order-hold projection, optimum start), illustrative figures, the analytical solution that justifies binary search, decision rules and limitations.
+- Rename the ThermoSync dashboard heading card to "Ninjas ThermoSync", including saved dashboards; the sidebar entry stays "ThermoSync".
+
 ## 2.1.12 – 2026-12-05
 
 - Add a Recommendations chapter to the manuals and READMEs: tolerance settings that open valves before the boiler fires and use residual heat, plus boiler water temperature guidance.

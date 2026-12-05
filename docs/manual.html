@@ -110,7 +110,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.1.12</div>
+    <div class="cover-stamp">User Manual · Integration 2.1.13</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -331,21 +331,130 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <li>Optionally select a registered <code>notify.mobile_app_*</code> service. Submit the options, then open <b>ThermoSync</b> from the sidebar (or <code>/thermosync</code>).</li>
   </ol>
   <p>The existing weekly Schedule helper supplies comfort-period start times, even while its control toggle is off. Home Assistant Recorder must retain usable history for room temperature, outdoor temperature (or weather temperature), boiler state and any window sensors. ThermoSync refreshes every 30 minutes and after relevant state changes, with a 30-second debounce.</p>
+  <h2>Scientific framing</h2>
+  <p>ThermoSync combines established techniques from building thermal engineering and system identification. The following subsections describe the implementation in enough detail to reproduce it. The table maps each stage to the term used in the literature.</p>
+  <table><thead><tr><th>Stage</th><th>Name in the literature</th><th>Implementation</th></tr></thead><tbody>
+    <tr><td>Room model</td><td>First-order RC model (1R1C), lumped capacitance; heat loss follows Newton's law of cooling</td><td><code>dTin/dt = α H + β (Tout − Tin)</code></td></tr>
+    <tr><td>Estimating α and β</td><td>Grey-box system identification: fixed physical structure, parameters estimated from data by ordinary least squares on finite-difference derivatives (close to an ARX structure)</td><td>One independent model per room, 7 days of history</td></tr>
+    <tr><td>Pre-processing</td><td>Median-filter resampling</td><td>5-minute intervals</td></tr>
+    <tr><td>Projection</td><td>Exact solution of the first-order linear ODE with inputs held constant per step (zero-order hold discretisation)</td><td>5-minute steps</td></tr>
+    <tr><td>Start time</td><td>Optimum start, as found in building management systems (BMS/HVAC), solved by binary search</td><td>5-minute grid</td></tr>
+    <tr><td>Outdoor forecast</td><td>Linear interpolation</td><td>Hourly points from <code>weather.get_forecasts</code></td></tr>
+    <tr><td>Confidence</td><td>Custom heuristic; not a standard statistical measure</td><td><code>coverage × √conditioning × exp(−RMSE/0.5)</code></td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 780 240" class="diagram" role="img" aria-label="Equivalent 1R1C thermal circuit of a room">
+    <defs><marker id="ts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
+    <g stroke="#0f2a44" stroke-width="2" fill="none">
+      <line x1="110" y1="200" x2="620" y2="200"/>
+      <line x1="110" y1="60" x2="420" y2="60"/>
+      <line x1="110" y1="60" x2="110" y2="102"/><line x1="110" y1="158" x2="110" y2="200"/>
+      <circle cx="110" cy="130" r="28" stroke="#f26b21"/>
+      <line x1="330" y1="60" x2="330" y2="122"/><line x1="330" y1="134" x2="330" y2="200"/>
+      <line x1="303" y1="122" x2="357" y2="122" stroke="#1aa38c" stroke-width="3"/><line x1="303" y1="134" x2="357" y2="134" stroke="#1aa38c" stroke-width="3"/>
+      <polyline points="420,60 430,46 445,74 460,46 475,74 490,46 505,74 515,60" stroke="#1f6feb"/>
+      <line x1="515" y1="60" x2="620" y2="60"/>
+      <line x1="620" y1="60" x2="620" y2="102"/><line x1="620" y1="158" x2="620" y2="200"/>
+      <circle cx="620" cy="130" r="28" stroke="#1f6feb"/>
+    </g>
+    <line x1="110" y1="148" x2="110" y2="112" stroke="#f26b21" stroke-width="2" marker-end="url(#ts-arrow)"/>
+    <circle cx="330" cy="60" r="4" fill="#0f2a44"/>
+    <text x="613" y="125" class="d-title">+</text><text x="614" y="148" class="d-title">−</text>
+    <text x="148" y="124" class="d-title">Q · H</text><text x="148" y="140" class="d-sub">boiler, H ∈ {0, 1}</text>
+    <text x="338" y="48" class="d-title">Tin</text>
+    <text x="366" y="124" class="d-title">C</text><text x="366" y="140" class="d-sub">room thermal</text><text x="366" y="153" class="d-sub">capacitance (J/K)</text>
+    <text x="468" y="36" class="d-title" text-anchor="middle">R</text><text x="468" y="94" class="d-sub" text-anchor="middle">resistance to outdoors (K/W)</text>
+    <text x="658" y="124" class="d-title">Tout</text><text x="658" y="140" class="d-sub">outdoor temperature</text>
+    <text x="365" y="224" class="d-sub" text-anchor="middle">C · dTin/dt = Q · H + (Tout − Tin) / R</text>
+  </svg>
+  <p class="caption">Figure 7 - Equivalent 1R1C thermal circuit of a room: temperature plays the role of voltage and heat flow the role of current.</p>
+  <p>Dividing the circuit equation by <code>C</code> gives the model used: <code>β = 1 / (R C)</code> (1/hour) and <code>α = Q / C</code> (°C/hour). The room time constant is <code>τ = R C = 1 / β</code>, and with continuous heating the room tends to <code>Tout + α / β = Tout + Q R</code>. The data identify only the ratios <code>α</code> and <code>β</code>, not <code>R</code>, <code>C</code> and <code>Q</code> separately; those ratios are sufficient for the projection.</p>
+  <svg viewBox="0 0 780 215" class="diagram" role="img" aria-label="ThermoSync processing pipeline">
+    <g stroke-width="2">
+      <rect x="15" y="20" width="165" height="66" rx="8" fill="#f7f9fc" stroke="#1f6feb"/>
+      <rect x="210" y="20" width="165" height="66" rx="8" fill="#f7f9fc" stroke="#1f6feb"/>
+      <rect x="405" y="20" width="165" height="66" rx="8" fill="#fff4ec" stroke="#f26b21"/>
+      <rect x="600" y="20" width="165" height="66" rx="8" fill="#e9f7f4" stroke="#1aa38c"/>
+      <rect x="600" y="130" width="165" height="66" rx="8" fill="#e9f7f4" stroke="#1aa38c"/>
+      <rect x="405" y="130" width="165" height="66" rx="8" fill="#f7f9fc" stroke="#1f6feb"/>
+      <rect x="210" y="130" width="165" height="66" rx="8" fill="#fff4ec" stroke="#f26b21"/>
+      <rect x="15" y="130" width="165" height="66" rx="8" fill="#fff" stroke="#0f2a44"/>
+    </g>
+    <text x="27" y="48" class="d-title">1 · Recorder history</text><text x="27" y="66" class="d-sub">Tin, Tout, H · 7 days</text>
+    <text x="222" y="48" class="d-title">2 · Synchronisation</text><text x="222" y="66" class="d-sub">drops open-window samples</text>
+    <text x="417" y="48" class="d-title">3 · 5-minute median</text><text x="417" y="66" class="d-sub">reduces noise/quantisation</text>
+    <text x="612" y="48" class="d-title">4 · OLS fit</text><text x="612" y="66" class="d-sub">α, β and RMSE per room</text>
+    <text x="612" y="158" class="d-title">5 · Confidence ≥ 5%</text><text x="612" y="176" class="d-sub">otherwise: insufficient data</text>
+    <text x="417" y="158" class="d-title">6 · Outdoor forecast</text><text x="417" y="176" class="d-sub">linear interpolation</text>
+    <text x="222" y="158" class="d-title">7 · Simulation (ZOH)</text><text x="222" y="176" class="d-sub">5-minute steps to tc</text>
+    <text x="27" y="158" class="d-title">8 · Decision</text><text x="27" y="176" class="d-sub">optimum start / do not heat</text>
+    <g stroke="#8a97a8" stroke-width="2" marker-end="url(#ts-arrow)">
+      <line x1="180" y1="53" x2="208" y2="53"/><line x1="375" y1="53" x2="403" y2="53"/><line x1="570" y1="53" x2="598" y2="53"/>
+      <line x1="682" y1="86" x2="682" y2="128"/>
+      <line x1="600" y1="163" x2="572" y2="163"/><line x1="405" y1="163" x2="377" y2="163"/><line x1="210" y1="163" x2="182" y2="163"/>
+    </g>
+  </svg>
+  <p class="caption">Figure 8 - Processing pipeline run on every refresh (every 30 minutes or after relevant changes).</p>
   <h2>Thermal model</h2>
   <p>For each room, Recorder observations are aggregated into five-minute intervals using the median to reduce sensor and rounding noise. Intervals that include a boiler-state change are discarded. Pairs are also excluded if the gap exceeds 90 minutes, a window is open, or a required value is unavailable. At least 12 valid pairs are required, including at least 3 with heating on and 3 with heating off. A separate model is fitted for every selected room using ordinary least squares:</p>
   <p><code>xᵢ = average(Tout − Tin) for pair i</code>; <code>yᵢ = ΔTin / Δt</code>; <code>Hᵢ = 1</code> while heating and <code>0</code> otherwise.</p>
   <p><code>yᵢ = α Hᵢ + β xᵢ</code>, equivalently <code>dTin/dt = α H + β (Tout − Tin)</code>.</p>
   <p><code>α</code> estimates the room's heating gain in °C/hour; <code>β</code> estimates its heat-loss rate in 1/hour. The model is rejected if the fit is degenerate, either coefficient is not positive, or confidence is below 5%.</p>
+  <p>The coefficients come from the normal equations of the 2×2 system, with <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code>, <code>Suu = ΣHᵢ²</code>, <code>Sxy = Σxᵢyᵢ</code> and <code>Suy = ΣHᵢyᵢ</code>:</p>
+  <p><code>D = Sxx·Suu − Sxu²</code>; <code>β = (Sxy·Suu − Sxu·Suy) / D</code>; <code>α = (Sxx·Suy − Sxu·Sxy) / D</code>.</p>
+  <p>The model has no intercept: without heating and with <code>Tin = Tout</code>, the expected change is zero. The fit is rejected when <code>D ≤ 10⁻⁶ · Sxx · Suu</code>, that is, when boiler state and temperature difference are almost collinear and the two effects cannot be separated. The 5-minute median is essential: with readings rounded to 0.1 °C and updates every few seconds, the finite-difference derivative would be dominated by quantisation noise and inflate α and β.</p>
   <h2>Forecast and start-time calculation</h2>
   <p>Hourly outdoor forecast values are linearly interpolated. The model advances in five-minute steps. For each step, the outdoor temperature is treated as constant and the room approaches the model's equilibrium:</p>
   <p><code>Teq = Tout + α H / β</code></p>
   <p><code>Tin(t + Δt) = Teq + [Tin(t) − Teq] exp(−β Δt)</code></p>
   <p><code>H</code> is zero before the proposed start and one from that point until the scheduled comfort time. ThermoSync searches the five-minute grid by binary search for the latest start whose projected temperature at the scheduled time reaches the configured target, without adding a setpoint margin. If the no-heating projection at the start of the comfort block is at or above the target, the report advises against turning heating on for that period. The projection does not simulate the thermostat switching off at the target; it is an advisory estimate based on the model and forecast. If no candidate reaches the target, or the forecast does not cover the whole interval, no start time is returned.</p>
+  <h2>Analytical solution and why binary search applies</h2>
+  <p>Because the model is linear, the temperature at the comfort time <code>tc</code>, with heating from <code>s</code>, splits by superposition into a no-heating part and a heating part:</p>
+  <p><code>Tin(tc) = Tpassive(tc) + (α / β) · [1 − exp(−β (tc − s))]</code></p>
+  <p><code>Tpassive(tc)</code> is the no-heating projection with the outdoor forecast. With <code>α, β &gt; 0</code>, the second term increases strictly as <code>s</code> moves earlier. Reaching the target is therefore monotonic in <code>s</code>: if a start reaches the target, every earlier start does too. This property is what justifies binary search, which finds the latest start among <code>n</code> candidates on the 5-minute grid with <code>O(log n)</code> simulations (about 11 for 24 hours and 288 candidates, including the two initial checks).</p>
+  <p>The same expression gives the closed form <code>s* = tc + ln(1 − β (T* − Tpassive(tc)) / α) / β</code>, which exists only when <code>T* − Tpassive(tc) &lt; α / β</code>. The implementation uses simulation so that the result uses exactly the same discretisation as the curve shown in the report and is aligned to the 5-minute grid.</p>
+  <svg viewBox="0 0 780 262" class="diagram" role="img" aria-label="Temperature projection to the start of the comfort block">
+    <line x1="70" y1="30" x2="70" y2="210" stroke="#0f2a44" stroke-width="1.5"/><line x1="70" y1="210" x2="735" y2="210" stroke="#0f2a44" stroke-width="1.5"/>
+    <text x="62" y="214" class="d-sub" text-anchor="end">19 °C</text><text x="62" y="142" class="d-sub" text-anchor="end">20 °C</text><text x="62" y="70" class="d-sub" text-anchor="end">21 °C</text>
+    <line x1="70" y1="66" x2="735" y2="66" stroke="#f26b21" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="80" y="58" class="d-sub" fill="#c2410c">Target T* = 21 °C</text>
+    <line x1="544" y1="30" x2="544" y2="210" stroke="#8a97a8" stroke-width="1" stroke-dasharray="2 3"/>
+    <line x1="730" y1="30" x2="730" y2="210" stroke="#0f2a44" stroke-width="1"/>
+    <path d="M543.9,157.1 C603.1,162.7 665,167 730,170" fill="none" stroke="#8a97a8" stroke-width="2" stroke-dasharray="6 4"/>
+    <path d="M560,158 C622,128 690,92 730,76" fill="none" stroke="#8a97a8" stroke-width="1.5" stroke-dasharray="2 3"/>
+    <path d="M70,73 C212.5,112 366.3,140.3 543.9,157.1 C610,120 680,80 730,66" fill="none" stroke="#1aa38c" stroke-width="3"/>
+    <circle cx="730" cy="66" r="5" fill="#1aa38c"/><circle cx="544" cy="157" r="4" fill="#1aa38c"/>
+    <text x="722" y="50" class="d-sub" text-anchor="end">Tin(tc) = T*</text>
+    <text x="725" y="190" class="d-sub" text-anchor="end">Tpassive(tc)</text>
+    <text x="532" y="104" class="d-sub" text-anchor="end">start 5 min later: misses T*</text>
+    <text x="70" y="228" class="d-sub">now</text><text x="544" y="228" class="d-sub" text-anchor="middle">s* (recommended start)</text><text x="730" y="228" class="d-sub" text-anchor="end">tc</text>
+    <line x1="80" y1="250" x2="110" y2="250" stroke="#1aa38c" stroke-width="3"/><text x="116" y="254" class="d-sub">Projection with start at s*</text>
+    <line x1="330" y1="250" x2="360" y2="250" stroke="#8a97a8" stroke-width="2" stroke-dasharray="6 4"/><text x="366" y="254" class="d-sub">No-heating projection</text>
+    <line x1="560" y1="250" x2="590" y2="250" stroke="#8a97a8" stroke-width="1.5" stroke-dasharray="2 3"/><text x="596" y="254" class="d-sub">Later start</text>
+  </svg>
+  <p class="caption">Figure 9 - Illustrative projection: the room cools until <i>s*</i>, then heats to reach the target exactly at <i>tc</i>. A start 5 minutes later no longer reaches it.</p>
+  <h2>Decision rules and multiple rooms</h2>
+  <ul>
+    <li>For every selected room and every future Schedule block start (up to 7 days), <code>Tpassive(tc)</code> is calculated.</li>
+    <li>If <code>Tpassive(tc) &lt; T*</code>, the latest start for that room is searched. The block recommendation is the earliest start across rooms: the most demanding room sets the time and is the report's reference room.</li>
+    <li>If every selected room has a valid model and <code>Tpassive(tc) ≥ T*</code>, the report advises against heating for that block and shows the projected temperature at <code>tc</code>.</li>
+    <li>If the recommended start has already passed, or the block has already been notified, the next block is used.</li>
+    <li>If a valid model, a current reading, the forecast or a future block is missing, the status is insufficient data and no recommendation is made.</li>
+  </ul>
   <h2>Confidence and limits</h2>
   <p>The fit error is <code>RMSE = sqrt(Σ(yᵢ − ŷᵢ)² / N)</code>. Its confidence score combines heating/cooling coverage, fit conditioning and error:</p>
   <p><code>coverage = min(1, Nheat / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>conditioning = min(1, D / (Sxx Suu))</code>.</p>
   <p>Here <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> and <code>Suu = ΣHᵢ²</code>. The resulting score is <code>confidence = coverage × sqrt(conditioning) × exp(−RMSE / 0.5)</code>.</p>
   <p>This bounded score is not a probability or a guarantee. Models below 5% confidence are rejected to prevent recommendations from unstable fits. A usable forecast, a future Schedule block, current room readings, sufficient heating and cooling samples and a valid model are all needed. When available, the report shows the comfort period, recommended start, projected temperature, data sources and coverage, and per-room model metrics. It can send at most one optional notification per comfort period; sent periods are remembered across restarts. It does not control heating or measure or guarantee gas savings.</p>
+  <h2>Limitations and possible extensions</h2>
+  <ul>
+    <li><b>Single time constant.</b> The 1R1C model does not separate room air from the thermal mass of walls and floors. After long unheated periods, the real response can be slower than projected. 2R2C/3R3C models capture this, at the cost of more parameters and data.</li>
+    <li><b>Binary heating input.</b> <code>H ∈ {0, 1}</code> assumes constant power; boiler modulation, flow temperature and partial TRV opening are not modelled.</li>
+    <li><b>Unmodelled gains.</b> Solar radiation, occupancy, appliances, wind and heat exchange between rooms are absorbed into the fit error.</li>
+    <li><b>Continuous heating in the projection.</b> The projection assumes heating stays on from <code>s</code> to <code>tc</code> and does not simulate the thermostat switching off at the target.</li>
+    <li><b>Static parameters over a sliding window.</b> α and β are re-estimated on every refresh from the last 7 days; there is no recursive estimation. Alternatives in the literature include recursive least squares, Kalman filtering and model predictive control (MPC).</li>
+    <li><b>Heuristic confidence.</b> The confidence score is neither a confidence interval nor a probability.</li>
+  </ul>
+  <p>Search terms: <i>RC thermal model building</i>, <i>lumped capacitance</i>, <i>grey-box system identification</i>, <i>optimum start HVAC</i>.</p>
 </section>
 
 <section class="newpage">
@@ -426,7 +535,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.12</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.13</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

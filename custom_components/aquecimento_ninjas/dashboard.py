@@ -53,6 +53,7 @@ MANUAL_ASSETS_URL = "/aquecimento_ninjas/manual-assets"
 CHART_EXPORT_URL_PREFIX = "/aquecimento_ninjas/charts-export"
 CHART_EXPORT_URL = f"{CHART_EXPORT_URL_PREFIX}-v2.0.13.js"
 THERMOSYNC_CARD_URL = "/aquecimento_ninjas/thermosync-projection.js"
+THERMOSYNC_HEADING = "# Ninjas ThermoSync"
 EXCELJS_URL = "/aquecimento_ninjas/exceljs.min.js"
 FFLATE_URL = "/aquecimento_ninjas/fflate.js"
 LEGACY_AURA_CARD_URL = "/aquecimento_ninjas/AquecimentoNinjas.js"
@@ -545,8 +546,26 @@ async def async_setup_thermosync_dashboard(hass: HomeAssistant, entry: Any) -> N
             existing = None
         if not existing:
             await storage.async_save(_build_thermosync_dashboard(hass, controller))
+        elif _rename_thermosync_heading(existing):
+            await storage.async_save(existing)
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception("Could not create the ThermoSync dashboard")
+
+
+def _rename_thermosync_heading(config: Any) -> bool:
+    """Update the heading card of ThermoSync dashboards saved before 2.1.13."""
+    changed = False
+    views = config.get("views") if isinstance(config, dict) else None
+    for view in views if isinstance(views, list) else []:
+        cards = view.get("cards") if isinstance(view, dict) else None
+        for card in cards if isinstance(cards, list) else []:
+            if not isinstance(card, dict) or card.get("type") != "markdown":
+                continue
+            content = card.get("content")
+            if isinstance(content, str) and content.startswith("# ThermoSync\n"):
+                card["content"] = THERMOSYNC_HEADING + content[len("# ThermoSync"):]
+                changed = True
+    return changed
 
 
 def _build_thermosync_dashboard(
@@ -603,7 +622,7 @@ def _build_thermosync_dashboard(
         if room.id in selected_rooms
     }
     cards: list[dict[str, Any]] = [
-        {"type": "markdown", "content": f"# ThermoSync\n\n{labels['notice']}"},
+        {"type": "markdown", "content": f"{THERMOSYNC_HEADING}\n\n{labels['notice']}"},
     ]
     if recommendation_entity:
         cards.append(
