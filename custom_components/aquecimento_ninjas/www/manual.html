@@ -110,7 +110,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.1.1</div>
+    <div class="cover-stamp">User Manual · Integration 2.1.12</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -142,7 +142,8 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <a class="toc-l2" href="#s-6-10"><span class="tn">6.10</span><span>ThermoSync: setup and algorithm</span><span class="dots"></span><span class="tp">15</span></a>
   <a class="toc-l1" href="#s-7"><span class="tn">7</span><span>Entity reference</span><span class="dots"></span><span class="tp">17</span></a>
   <a class="toc-l1" href="#s-8"><span class="tn">8</span><span>Everyday use and troubleshooting</span><span class="dots"></span><span class="tp">18</span></a>
-  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Services and diagnostics</span><span class="dots"></span><span class="tp">19</span></a>
+  <a class="toc-l1" href="#s-9"><span class="tn">9</span><span>Recommendations</span><span class="dots"></span><span class="tp">19</span></a>
+  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Services and diagnostics</span><span class="dots"></span><span class="tp">20</span></a>
 </section>
 
 <section class="newpage">
@@ -295,7 +296,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>Choose an existing boiler climate entity or let the integration create a boiler thermostat using a relay. For an existing climate entity, set its target sensor to the integration's <b>Reference temperature</b> sensor. With <b>Multizone off</b> (the default), the reference averages selected room temperatures; the first configured room is selected by default. If none has a valid reading, the first configured room with a valid sensor is used. Rooms with failed sensors are excluded. With <b>Multizone on</b>, the reference encodes the largest remaining target deficit among active rooms, and the boiler target tracks the highest active-room target. Heat demand therefore remains until every participating room reaches its own target. Rooms paused by a window, rooms without valid readings, and unselected Boost rooms do not participate. The per-room <b>Use for boiler</b> selections are ignored while Multizone is on. Toggle it in the Aquecimento Heating header beside master heating. Without Multizone, the boiler target is set to the highest Comfort/Eco target when heating starts; automatic target changes are skipped in Manual, Away and Boost.</p>
   <table><thead><tr><th>Boiler option</th><th>Purpose</th></tr></thead><tbody>
     <tr><td>Boiler switch</td><td>Relay used by an integration-created boiler climate; optional with an existing climate entity.</td></tr>
-    <tr><td>Cold / hot tolerance</td><td>For an integration-created boiler thermostat, define how far the reference can fall below or rise above the target before switching.</td></tr>
+    <tr><td>Cold / hot tolerance</td><td>For an integration-created boiler thermostat, define how far the reference can fall below or rise above the target before switching. Defaults: 0.4 °C (cold) and 0 °C (hot). Version 2.1.11 raised existing cold tolerances below 0.4 °C automatically, once. See <a href="#s-9">chapter 9</a>.</td></tr>
     <tr><td>Minimum cycle</td><td>Minimum on/off cycle duration for the integration-created thermostat (5 minutes is recommended). An existing thermostat keeps its own cycle settings.</td></tr>
     <tr><td>PumpOverrun Protection</td><td>Optional and off by default. When enabled, an integration-created thermostat switches the relay off 0.1 °C before its target so the valves can remain open and residual heat can circulate. With an existing boiler thermostat, the integration sends a target 0.1 °C below the requested value. This adjusts the boiler target; it does not command valves to open.</td></tr>
   </tbody></table>
@@ -384,7 +385,33 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Two temperature targets appear</td><td>Remove the cooler from the Better Thermostat room configuration; heating control expects one target.</td></tr>
     <tr><td>Dashboard is missing or outdated</td><td>Inspect integration logs and Dashboard options. Recreate the dashboard to apply the current configuration; manual edits will be replaced.</td></tr>
     <tr><td>Two systems keep changing targets</td><td>Look for legacy YAML automations/packages still controlling the same entities and disable the duplicate heating logic.</td></tr>
+    <tr><td>The boiler fires but no valve opens</td><td>The boiler cold tolerance is equal to or lower than the Better Thermostat tolerance. See <a href="#s-9">chapter 9</a>.</td></tr>
   </tbody></table>
+</section>
+
+<section class="newpage">
+  <h1 id="s-9"><span class="hn">9</span>Recommendations</h1>
+  <h2>Tolerances and residual heat</h2>
+  <p>Recommended scenario for an installation with one Better Thermostat per room, an integration-created boiler thermostat and Multizone on. The goal is to make sure valves open before the boiler fires and to use residual heat after the boiler stops. The examples use a 21 °C target.</p>
+  <table><thead><tr><th>Setting</th><th>Recommended value</th><th>Why</th></tr></thead><tbody>
+    <tr><td>Better Thermostat tolerance (every room)</td><td>0.2 °C</td><td>Valves open at 20.8 °C, 0.2 °C before the boiler. With 0.1 °C, sensors with 0.1 °C resolution would open and close valves on every small change, wasting batteries and motors for no real benefit.</td></tr>
+    <tr><td>Boiler cold tolerance</td><td>0.4 °C</td><td>The boiler fires at 20.6 °C, only after the valves are open.</td></tr>
+    <tr><td>PumpOverrun Protection</td><td>On</td><td>The boiler stops 0.1 °C before the target while valves are still open; this is what uses the residual heat.</td></tr>
+    <tr><td>Boiler hot tolerance</td><td>0 °C</td><td>A higher value would keep the boiler running after the valves close, heating water with no circulation.</td></tr>
+    <tr><td>Minimum cycle</td><td>5 min</td><td>Rooms that heat slowly already produce long cycles. A higher value only causes overshoot.</td></tr>
+  </tbody></table>
+  <h2>Resulting cycle (21 °C target)</h2>
+  <ol>
+    <li>At <b>20.8 °C</b>, valves open and radiators use the heat still in the pipes.</li>
+    <li>At <b>20.6 °C</b>, the boiler fires with the valves already open.</li>
+    <li>At <b>20.9 °C</b>, the boiler stops while the valves are still open.</li>
+    <li>Up to <b>21.0 °C</b>, the hot water left in pipes and radiators keeps heating the rooms. This is where the saving comes from.</li>
+    <li>At <b>21.0 °C</b>, the valves close.</li>
+  </ol>
+  <p>The saving is moderate: the boiler never heats without circulation, and the heat left in radiators after it stops is used. Without a gas meter, the integration does not measure or guarantee it.</p>
+  <div class="note tip"><div class="note-t">Rule of thumb</div><div>The boiler cold tolerance must always be higher than the Better Thermostat tolerance, ideally by at least 0.2 °C. If they are equal, the boiler can fire with no valve open, because Better Thermostat decides on a filtered reading while the boiler uses the sensor reading. Change the Better Thermostat tolerance in each Better Thermostat's configuration, and the boiler tolerance in <b>Configure &gt; Boiler</b>.</div></div>
+  <h2>Boiler water temperature</h2>
+  <p>On a condensing boiler, start with a <b>55 °C</b> radiator flow temperature; 50 °C in mild weather and 60 °C on the coldest days if a room does not reach comfort. Avoid 70–80 °C: the boiler stops condensing and the temperature swings more.</p>
 </section>
 
 <section class="newpage">
@@ -399,7 +426,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.1</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.12</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

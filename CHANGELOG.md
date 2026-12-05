@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.12 – 2026-12-05
+
+- Add a Recommendations chapter to the manuals and READMEs: tolerance settings that open valves before the boiler fires and use residual heat, plus boiler water temperature guidance.
+- Document the 0.4 °C cold-tolerance default and update manual version stamps.
+
 ## 2.1.11 – 2026-12-04
 
 - Raise the default boiler cold tolerance to 0.4 °C and migrate existing installations below that value, so Better Thermostat (0.3 °C) opens valves before the boiler starts.

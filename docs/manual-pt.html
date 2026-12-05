@@ -104,7 +104,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.1.1</div>
+    <div class="cover-stamp">Manual · Integração 2.1.12</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -136,7 +136,8 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <a class="toc-l2" href="#s-6-10"><span class="tn">6.10</span><span>ThermoSync: configuração e algoritmo</span><span class="dots"></span><span class="tp">15</span></a>
   <a class="toc-l1" href="#s-7"><span class="tn">7</span><span>Referência de entidades</span><span class="dots"></span><span class="tp">17</span></a>
   <a class="toc-l1" href="#s-8"><span class="tn">8</span><span>Utilização diária e resolução de problemas</span><span class="dots"></span><span class="tp">18</span></a>
-  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Serviços e diagnósticos</span><span class="dots"></span><span class="tp">19</span></a>
+  <a class="toc-l1" href="#s-9"><span class="tn">9</span><span>Recomendações</span><span class="dots"></span><span class="tp">19</span></a>
+  <a class="toc-l1" href="#s-a"><span class="tn">A</span><span>Serviços e diagnósticos</span><span class="dots"></span><span class="tp">20</span></a>
 </section>
 
 <section class="newpage">
@@ -285,7 +286,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p>Ative ou desative o interruptor <b>Multizone</b> no cabeçalho Aquecimento, junto do interruptor geral. Com Multizone ativo, a procura de calor da caldeira mantém-se até todas as divisões participantes atingirem o respetivo objetivo. A entidade <b>Temperatura de referência</b> passa a representar o maior défice entre o objetivo e a temperatura das divisões ativas; as opções <b>Usar para a caldeira</b> por divisão são ignoradas. Divisões em pausa por janela, sem leitura válida e divisões Boost não selecionadas não participam.</p>
   <table><thead><tr><th>Opção da caldeira</th><th>Finalidade</th></tr></thead><tbody>
     <tr><td>Interruptor da caldeira</td><td>Relé utilizado pelo termóstato criado pela integração; opcional quando já existe um termóstato.</td></tr>
-    <tr><td>Tolerância inferior/superior</td><td>No termóstato criado, define a diferença entre a referência e o objetivo que provoca a comutação.</td></tr>
+    <tr><td>Tolerância inferior/superior</td><td>No termóstato criado, define a diferença entre a referência e o objetivo que provoca a comutação. Predefinições: 0,4 °C (a frio) e 0 °C (a quente). Na versão 2.1.11, as instalações com tolerância a frio inferior a 0,4 °C foram atualizadas automaticamente uma única vez. Consulte o <a href="#s-9">capítulo 9</a>.</td></tr>
     <tr><td>Ciclo mínimo</td><td>Duração mínima dos ciclos ligado/desligado do termóstato criado (recomendam-se 5 minutos). Um termóstato existente mantém as suas próprias definições.</td></tr>
     <tr><td>PumpOverrun Protection</td><td>Opcional e desligada por predefinição. Quando ativa num termóstato criado pela integração, desliga o relé 0,1 °C antes do objetivo para permitir a circulação do calor residual. Com um termóstato existente, a integração envia um objetivo 0,1 °C inferior ao solicitado. Ajusta o objetivo da caldeira; não ordena às válvulas que abram.</td></tr>
   </tbody></table>
@@ -374,7 +375,33 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Aparecem dois objetivos de temperatura</td><td>Remova o cooler da configuração Better Thermostat; o controlo de aquecimento espera um único objetivo.</td></tr>
     <tr><td>O painel está em falta ou desatualizado</td><td>Consulte os registos e as opções do Painel. Recrie-o para aplicar a configuração atual; as alterações manuais serão substituídas.</td></tr>
     <tr><td>Dois sistemas alteram os objetivos</td><td>Procure automações ou pacotes YAML antigos a controlar as mesmas entidades e desative a lógica duplicada.</td></tr>
+    <tr><td>A caldeira liga mas nenhuma válvula abre</td><td>A tolerância a frio da caldeira é igual ou inferior à do Better Thermostat. Consulte o <a href="#s-9">capítulo 9</a>.</td></tr>
   </tbody></table>
+</section>
+
+<section class="newpage">
+  <h1 id="s-9"><span class="hn">9</span>Recomendações</h1>
+  <h2>Tolerâncias e calor residual</h2>
+  <p>Cenário recomendado para uma instalação com um Better Thermostat por divisão, termóstato da caldeira criado pela integração e Multizone ativo. O objetivo é garantir que as válvulas abrem antes de a caldeira ligar e aproveitar o calor residual depois de a caldeira desligar. Os exemplos usam um objetivo de 21 °C.</p>
+  <table><thead><tr><th>Parâmetro</th><th>Valor recomendado</th><th>Porquê</th></tr></thead><tbody>
+    <tr><td>Tolerância do Better Thermostat (todas as divisões)</td><td>0,2 °C</td><td>As válvulas abrem a 20,8 °C, 0,2 °C antes da caldeira. Com 0,1 °C, sensores com resolução de 0,1 °C fariam as válvulas abrir e fechar a cada pequena variação, gastando pilhas e motores sem ganho real.</td></tr>
+    <tr><td>Tolerância a frio da caldeira</td><td>0,4 °C</td><td>A caldeira liga a 20,6 °C, só depois de as válvulas estarem abertas.</td></tr>
+    <tr><td>PumpOverrun Protection</td><td>Ligada</td><td>A caldeira desliga 0,1 °C antes do objetivo, com as válvulas ainda abertas; é esta opção que aproveita o calor residual.</td></tr>
+    <tr><td>Tolerância a quente da caldeira</td><td>0 °C</td><td>Se fosse maior, a caldeira continuaria ligada depois de as válvulas fecharem, a aquecer água sem circulação.</td></tr>
+    <tr><td>Ciclo mínimo</td><td>5 min</td><td>Em divisões que aquecem devagar, cada ciclo já é longo. Um valor maior só causaria sobreaquecimento.</td></tr>
+  </tbody></table>
+  <h2>Ciclo resultante (objetivo de 21 °C)</h2>
+  <ol>
+    <li>A <b>20,8 °C</b>, as válvulas abrem e os radiadores aproveitam o calor que ainda está nos tubos.</li>
+    <li>A <b>20,6 °C</b>, a caldeira liga, já com as válvulas abertas.</li>
+    <li>A <b>20,9 °C</b>, a caldeira desliga, com as válvulas ainda abertas.</li>
+    <li>Até aos <b>21,0 °C</b>, a água quente que ficou nos tubos e radiadores continua a aquecer as divisões. Esta é a parte da poupança.</li>
+    <li>A <b>21,0 °C</b>, as válvulas fecham.</li>
+  </ol>
+  <p>A poupança é moderada: a caldeira não aquece sem circulação e o calor que fica nos radiadores depois de desligar é aproveitado. Sem contador de gás, a integração não a mede nem a garante.</p>
+  <div class="note tip"><div class="note-t">Regra geral</div><div>A tolerância a frio da caldeira deve ser sempre superior à tolerância do Better Thermostat, idealmente com pelo menos 0,2 °C de diferença. Se forem iguais, a caldeira pode ligar sem nenhuma válvula aberta, porque o Better Thermostat decide com uma leitura filtrada e a caldeira com a leitura do sensor. A tolerância do Better Thermostat é alterada na configuração de cada Better Thermostat; a da caldeira em <b>Configurar &gt; Caldeira</b>.</div></div>
+  <h2>Temperatura da água da caldeira</h2>
+  <p>Numa caldeira de condensação, comece com <b>55 °C</b> de temperatura de ida para os radiadores; 50 °C com tempo ameno e 60 °C nos dias mais frios se alguma divisão não atingir o conforto. Evite 70–80 °C: a caldeira deixa de condensar e a temperatura oscila mais.</p>
 </section>
 
 <section class="newpage">
@@ -389,7 +416,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.1</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.12</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

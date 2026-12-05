@@ -283,7 +283,27 @@ O HACS mostra uma atualização quando é publicada uma nova versão (*release*)
 | Uma divisão pára sem motivo | Ver *janela aberta* (motivo `temperature`): desliga *Detetar janela pela queda de temperatura* se acontecer com correntes de ar |
 | Divisão em temperatura eco no modo Conforto | *Problema no sensor* ligado: o sensor da divisão não envia dados (bateria, alcance) |
 
-## Recomendação: temperatura da água da caldeira
+## Recomendações
+
+### Tolerâncias e calor residual
+
+Cenário recomendado com um Better Thermostat por divisão, termóstato da caldeira criado pela integração e Multizone ligado.
+Garante que as válvulas abrem antes de a caldeira ligar e aproveita o calor residual depois de desligar. Exemplo com objetivo de 21 °C:
+
+| Parâmetro | Valor | Porquê |
+|---|---|---|
+| Tolerância do Better Thermostat (todas as divisões) | **0,2 °C** | As válvulas abrem a 20,8 °C, antes da caldeira. Com 0,1 °C abririam e fechariam a cada pequena variação |
+| Tolerância a frio da caldeira | **0,4 °C** (predefinição) | A caldeira liga a 20,6 °C, já com as válvulas abertas |
+| PumpOverrun Protection | **Ligada** | A caldeira desliga a 20,9 °C com as válvulas abertas: aproveita o calor residual |
+| Tolerância a quente da caldeira | **0 °C** | Valores maiores mantêm a caldeira ligada sem circulação |
+| Ciclo mínimo | **5 min** | Divisões lentas já fazem ciclos longos; mais só causa sobreaquecimento |
+
+Ciclo resultante: válvulas abrem a 20,8 °C → caldeira liga a 20,6 °C → caldeira desliga a 20,9 °C → a água quente que ficou
+nos radiadores aquece até 21,0 °C → válvulas fecham. A tolerância a frio da caldeira deve ser sempre superior à do Better
+Thermostat (idealmente +0,2 °C); se forem iguais, a caldeira pode ligar sem nenhuma válvula aberta. A poupança é moderada e
+não é medida sem contador de gás.
+
+### Temperatura da água da caldeira
 
 Numa caldeira de condensação, começa com **55 °C** de temperatura de ida para os radiadores; 50 °C com tempo ameno,
 60 °C nos dias mais frios se alguma divisão não chegar ao conforto. Evita 70–80 °C (sem condensação, mais oscilação).

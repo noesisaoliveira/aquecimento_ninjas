@@ -283,6 +283,31 @@ HACS shows an update when a new **GitHub release** is published. See [CHANGELOG.
 | A room stops for no reason | Check *window open* (reason `temperature`): turn off *Window detection by temperature drop* if draughts trigger it |
 | Room at eco temperature in Comfort mode | *Sensor problem* is on: the room sensor is not reporting (battery, range) |
 
+## Recommendations
+
+### Tolerances and residual heat
+
+Recommended scenario with one Better Thermostat per room, an integration-created boiler thermostat and Multizone on.
+It makes sure valves open before the boiler fires and uses residual heat after it stops. Example with a 21 °C target:
+
+| Setting | Value | Why |
+|---|---|---|
+| Better Thermostat tolerance (every room) | **0.2 °C** | Valves open at 20.8 °C, before the boiler. With 0.1 °C they would open and close on every small change |
+| Boiler cold tolerance | **0.4 °C** (default) | The boiler fires at 20.6 °C with valves already open |
+| PumpOverrun Protection | **On** | The boiler stops at 20.9 °C with valves open: residual heat is used |
+| Boiler hot tolerance | **0 °C** | Higher values keep the boiler running with no circulation |
+| Minimum cycle | **5 min** | Slow rooms already produce long cycles; more only causes overshoot |
+
+Resulting cycle: valves open at 20.8 °C → boiler fires at 20.6 °C → boiler stops at 20.9 °C → hot water left in the
+radiators heats up to 21.0 °C → valves close. The boiler cold tolerance must always be higher than the Better Thermostat
+tolerance (ideally +0.2 °C); if they are equal, the boiler can fire with no valve open. The saving is moderate and is not
+measured without a gas meter.
+
+### Boiler water temperature
+
+On a condensing boiler, start with a **55 °C** radiator flow temperature; 50 °C in mild weather,
+60 °C on the coldest days if a room does not reach comfort. Avoid 70–80 °C (no condensing, more swing).
+
 
 ## License
 
