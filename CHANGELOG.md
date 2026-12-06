@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.2 - 2026-12-07
+
+- Calibration: the temperature-drop open-window detection is ignored during a calibration (only window contact sensors can abort it), and an aborted run now records which room and pause cause stopped it, shown in the history.
+
 ## 2.2.1 - 2026-12-07
 
 - ThermoSync calibration card: each run in the history can now be expanded to show its full results (gain, loss, time constant, error, confidence and samples per room, plus durations and outdoor temperature).

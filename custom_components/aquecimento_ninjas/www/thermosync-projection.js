@@ -524,7 +524,7 @@ class ThermoSyncCalibrationCard extends HTMLElement {
         const table = roomRows
           ? `<div class="table-wrap"><table><thead><tr><th>${safe(t.room)}</th><th>${safe(t.gainHead)}</th><th>${safe(t.lossHead)}</th><th>${safe(t.tauHead)}</th><th>${safe(t.fitHead)}</th><th>${safe(t.confidence)}</th><th>${safe(t.samples)}</th></tr></thead><tbody>${roomRows}</tbody></table></div>`
           : "";
-        const reason = run.reason ? ` · ${safe(t.reasons[run.reason] || run.reason)}` : "";
+        const reason = run.reason ? ` · ${safe(t.reasons[run.reason] || run.reason)}${run.detail ? ` – ${safe(run.detail)}` : ""}` : "";
         const meta = `<div class="run-meta muted">${safe(t.finished)} ${safe(date(run.finished_at))} · ${safe(t.heatingTime)} ${safe(this._duration(run.heating_minutes))} · ${safe(t.coolingTime)} ${safe(this._duration(run.cooling_minutes))} · ${safe(t.outdoor)} ${number(run.outdoor_start_c, 1)} °C</div>`;
         const open = this._openRuns?.has(run.started_at) ? " open" : "";
         return `<details class="run" data-run="${safe(run.started_at)}"${open}><summary class="run-head"><span>${safe(date(run.started_at))}</span><span class="badge ${safe(run.status)}">${safe(t.status[run.status] || run.status)}${reason}</span></summary>${meta}${table}</details>`;

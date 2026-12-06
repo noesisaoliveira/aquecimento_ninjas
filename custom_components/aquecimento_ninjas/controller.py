@@ -1599,6 +1599,7 @@ class HeatingController:
             or rt.paused
             or not self.temperature_window_detection
             or not self.master_on
+            or self.calibration_active
         ):
             return
         state = self.hass.states.get(room.climate)

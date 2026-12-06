@@ -271,8 +271,10 @@ class CalibrationManager:
         self._busy = True
         try:
             for room in self.rooms:
-                if self.controller.runtime[room.id].paused:
-                    await self._async_end("aborted", "window", {})
+                runtime = self.controller.runtime[room.id]
+                if runtime.paused:
+                    detail = f"{room.name} ({runtime.pause_reason})"
+                    await self._async_end("aborted", "window", {}, detail)
                     return
                 if self.controller.room_temperature(room) is None:
                     await self._async_end("aborted", "sensor", {})
@@ -343,7 +345,11 @@ class CalibrationManager:
         )
 
     async def _async_end(
-        self, status: str, reason: str | None, results: dict[str, Any]
+        self,
+        status: str,
+        reason: str | None,
+        results: dict[str, Any],
+        detail: str | None = None,
     ) -> None:
         run = self.active
         if run is None:
@@ -361,6 +367,7 @@ class CalibrationManager:
                 "finished_at": now.isoformat(),
                 "status": status,
                 "reason": reason,
+                "detail": detail,
                 "outdoor_start_c": run["outdoor_start_c"],
                 "heating_minutes": round(
                     ((cooling_started or now) - run["heating_started_at"]).total_seconds() / 60
