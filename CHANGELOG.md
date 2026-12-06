@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0 – 2026-12-07
+
+- Add ThermoSync calibration: a step-response test (heating step followed by free cooling, adaptive duration, all rooms at once, manual start) that identifies heat gain and heat loss with controlled excitation. Includes a dashboard card with requirements, countdown and history, `start_calibration`/`cancel_calibration` services and a calibration sensor.
+- Calibrations complement the 7-day history through a confidence-weighted average (60-day half-life). Scientific basis documented in the manuals.
+
 ## 2.1.18 – 2026-12-06
 
 - Add *Enable ThermoSync notifications* to the ThermoSync options to turn the mobile notifications on or off without removing the notification service. On by default.
