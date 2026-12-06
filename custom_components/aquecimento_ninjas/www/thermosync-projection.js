@@ -389,6 +389,9 @@ const CALIBRATION_TEXT = {
       unload: "integração recarregada", insufficient_response: "resposta insuficiente",
     },
     gain: "ganho", loss: "perda", tau: "τ", fit: "erro", rejectedRoom: "rejeitada",
+    room: "Divisão", confidence: "Confiança", samples: "Amostras (aq./arr.)", finished: "Terminou",
+    outdoor: "Exterior no início", heatingTime: "Aquecimento", coolingTime: "Arrefecimento",
+    gainHead: "Ganho (°C/h)", lossHead: "Perda (h⁻¹)", tauHead: "τ (h)", fitHead: "Erro (°C/h)",
   },
   en: {
     title: "ThermoSync calibration",
@@ -425,6 +428,9 @@ const CALIBRATION_TEXT = {
       unload: "integration reloaded", insufficient_response: "insufficient response",
     },
     gain: "gain", loss: "loss", tau: "τ", fit: "error", rejectedRoom: "rejected",
+    room: "Room", confidence: "Confidence", samples: "Samples (heat/cool)", finished: "Finished",
+    outdoor: "Outdoor at start", heatingTime: "Heating", coolingTime: "Cooling",
+    gainHead: "Gain (°C/h)", lossHead: "Loss (h⁻¹)", tauHead: "τ (h)", fitHead: "Error (°C/h)",
   },
 };
 
@@ -512,11 +518,16 @@ class ThermoSyncCalibrationCard extends HTMLElement {
     const runs = Array.isArray(attributes.runs) ? attributes.runs : [];
     const history = runs.length
       ? runs.map((run) => {
-        const rooms = Object.values(run.rooms || {}).map((room) => room.accepted
-          ? `<span><strong>${safe(room.name)}</strong> ${safe(t.gain)} ${number(room.heat_gain_c_per_hour)} °C/h · ${safe(t.loss)} ${number(room.heat_loss_per_hour, 3)} h⁻¹ · ${safe(t.tau)} ${number(room.time_constant_h, 1)} h · ${safe(t.fit)} ${number(room.rmse_c_per_hour)} °C/h · ${Math.round(Number(room.confidence) * 100)}%</span>`
-          : `<span><strong>${safe(room.name)}</strong> ${safe(t.rejectedRoom)}</span>`).join("");
+        const roomRows = Object.values(run.rooms || {}).map((room) => room.accepted
+          ? `<tr><td>${safe(room.name)}</td><td>${number(room.heat_gain_c_per_hour)}</td><td>${number(room.heat_loss_per_hour, 3)}</td><td>${number(room.time_constant_h, 1)}</td><td>${number(room.rmse_c_per_hour)}</td><td>${Math.round(Number(room.confidence) * 100)}%</td><td>${safe(room.heating_sample_count)} / ${safe(room.cooling_sample_count)}</td></tr>`
+          : `<tr><td>${safe(room.name)}</td><td colspan="6" class="muted">${safe(t.rejectedRoom)} · ${safe(room.sample_count)} ${safe(t.samples.split(" ")[0].toLowerCase())}</td></tr>`).join("");
+        const table = roomRows
+          ? `<div class="table-wrap"><table><thead><tr><th>${safe(t.room)}</th><th>${safe(t.gainHead)}</th><th>${safe(t.lossHead)}</th><th>${safe(t.tauHead)}</th><th>${safe(t.fitHead)}</th><th>${safe(t.confidence)}</th><th>${safe(t.samples)}</th></tr></thead><tbody>${roomRows}</tbody></table></div>`
+          : "";
         const reason = run.reason ? ` · ${safe(t.reasons[run.reason] || run.reason)}` : "";
-        return `<div class="run"><div class="run-head"><span>${safe(date(run.started_at))}</span><span class="badge ${safe(run.status)}">${safe(t.status[run.status] || run.status)}${reason}</span></div>${rooms ? `<div class="run-rooms">${rooms}</div>` : ""}</div>`;
+        const meta = `<div class="run-meta muted">${safe(t.finished)} ${safe(date(run.finished_at))} · ${safe(t.heatingTime)} ${safe(this._duration(run.heating_minutes))} · ${safe(t.coolingTime)} ${safe(this._duration(run.cooling_minutes))} · ${safe(t.outdoor)} ${number(run.outdoor_start_c, 1)} °C</div>`;
+        const open = this._openRuns?.has(run.started_at) ? " open" : "";
+        return `<details class="run" data-run="${safe(run.started_at)}"${open}><summary class="run-head"><span>${safe(date(run.started_at))}</span><span class="badge ${safe(run.status)}">${safe(t.status[run.status] || run.status)}${reason}</span></summary>${meta}${table}</details>`;
       }).join("")
       : `<p class="muted">${safe(t.noRuns)}</p>`;
     const live = running
@@ -566,12 +577,20 @@ class ThermoSyncCalibrationCard extends HTMLElement {
         .room{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;border-top:1px solid var(--divider-color);padding-top:6px}
         .history{margin-top:16px;border-top:1px solid var(--divider-color);padding-top:12px}
         .run{padding:8px 0;border-bottom:1px solid var(--divider-color)}
-        .run-head{display:flex;justify-content:space-between;gap:10px;font-size:13px}
-        .run-rooms{display:grid;gap:3px;margin-top:5px;color:var(--secondary-text-color);font-size:12px}
-        .run-rooms strong{color:var(--primary-text-color);font-weight:500}
+        .run-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;cursor:pointer}
+        .run-meta{margin:8px 0}
+        .table-wrap{overflow-x:auto}
+        table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+        th,td{padding:4px 8px;text-align:right;white-space:nowrap} th:first-child,td:first-child{text-align:left}
+        th{color:var(--secondary-text-color);font-weight:500;border-bottom:1px solid var(--divider-color)}
         .badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;color:var(--text-primary-color,#fff);background:var(--secondary-text-color)}
         .badge.success{background:var(--success-color,#4b9b74)} .badge.aborted{background:var(--warning-color,#d39a3c)} .badge.rejected{background:var(--error-color,#c0392b)}
       </style>`;
+    this.shadowRoot.querySelectorAll("details.run").forEach((element) => element.addEventListener("toggle", () => {
+      this._openRuns = this._openRuns || new Set();
+      if (element.open) this._openRuns.add(element.dataset.run);
+      else this._openRuns.delete(element.dataset.run);
+    }));
     this.shadowRoot.querySelector(".start")?.addEventListener("click", () => this._call("start_calibration", t.confirm));
     this.shadowRoot.querySelector(".cancel")?.addEventListener("click", () => this._call("cancel_calibration", t.confirmCancel));
     this._tickCountdown();

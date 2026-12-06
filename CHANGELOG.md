@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1 - 2026-12-07
+
+- ThermoSync calibration card: each run in the history can now be expanded to show its full results (gain, loss, time constant, error, confidence and samples per room, plus durations and outdoor temperature).
+
 ## 2.2.0 – 2026-12-07
 
 - Add ThermoSync calibration: a step-response test (heating step followed by free cooling, adaptive duration, all rooms at once, manual start) that identifies heat gain and heat loss with controlled excitation. Includes a dashboard card with requirements, countdown and history, `start_calibration`/`cancel_calibration` services and a calibration sensor.
