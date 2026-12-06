@@ -144,7 +144,7 @@ Configura em **Definições → Dispositivos e serviços → Aquecimento Ninjas 
 
 1. Ativa as recomendações.
 2. Seleciona uma entidade meteorológica com previsão horária e as divisões a analisar.
-3. Opcionalmente, seleciona um sensor exterior e um serviço `notify.mobile_app_*`.
+3. Opcionalmente, seleciona um sensor exterior e um serviço `notify.mobile_app_*`; *Ativar notificações ThermoSync* liga ou desliga os avisos.
 4. Mantém selecionado um helper Schedule semanal com blocos futuros. O ThermoSync lê esses blocos mesmo com o controlo **Schedule** desligado; esse controlo separado pode ativar automações que alteram o modo ou ligam/desligam o aquecimento.
 5. Confirma que o Recorder conserva histórico das temperaturas das divisões e do exterior, estado da caldeira e sensores de janela. Abre o painel ThermoSync na barra lateral. Atualiza a cada 30 minutos e 30 segundos após alterações relevantes.
 

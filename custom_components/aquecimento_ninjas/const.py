@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "aquecimento_ninjas"
-VERSION = "2.1.17"
+VERSION = "2.1.18"
 DOCS_URL = "https://github.com/noesisaoliveira/aquecimento_ninjas"
 
 PLATFORMS: list[Platform] = [
@@ -89,6 +89,7 @@ CONF_THERMOSYNC_WEATHER = "thermosync_weather"
 CONF_THERMOSYNC_OUTDOOR_SENSOR = "thermosync_outdoor_sensor"
 CONF_THERMOSYNC_ROOMS = "thermosync_rooms"
 CONF_THERMOSYNC_NOTIFY = "thermosync_notify"
+CONF_THERMOSYNC_NOTIFY_ENABLED = "thermosync_notify_enabled"
 
 STYLE_AUTO = "auto"
 STYLE_ENHANCED = "enhanced"

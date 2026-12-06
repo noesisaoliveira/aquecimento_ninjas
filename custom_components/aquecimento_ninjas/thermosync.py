@@ -25,6 +25,7 @@ from .const import (
     CONF_SCHEDULE_ENTITY,
     CONF_THERMOSYNC_ENABLED,
     CONF_THERMOSYNC_NOTIFY,
+    CONF_THERMOSYNC_NOTIFY_ENABLED,
     CONF_THERMOSYNC_OUTDOOR_SENSOR,
     CONF_THERMOSYNC_ROOMS,
     CONF_THERMOSYNC_WEATHER,
@@ -497,7 +498,11 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._notification_unsub is not None:
             self._notification_unsub()
             self._notification_unsub = None
-        if recommendation is None or not self.config.get(CONF_THERMOSYNC_NOTIFY):
+        if (
+            recommendation is None
+            or not self.config.get(CONF_THERMOSYNC_NOTIFY)
+            or not self.config.get(CONF_THERMOSYNC_NOTIFY_ENABLED, True)
+        ):
             return
         period_key = recommendation["comfort_at"].isoformat()
         if period_key in self._sent_periods or period_key in self._sending_periods:

@@ -144,7 +144,7 @@ Configure it under **Settings → Devices & services → Aquecimento Ninjas → 
 
 1. Enable recommendations.
 2. Select a weather entity with hourly forecasts and the rooms to analyze.
-3. Optionally select an outdoor temperature sensor and a `notify.mobile_app_*` service.
+3. Optionally select an outdoor temperature sensor and a `notify.mobile_app_*` service; *Enable ThermoSync notifications* turns the alerts on or off.
 4. Keep a weekly Schedule helper with future blocks selected. ThermoSync reads those blocks even when the **Schedule** control is off; that separate control can enable automations that change the mode or turn heating on/off.
 5. Ensure Recorder retains room and outdoor temperatures, boiler state and window-sensor history. Open ThermoSync from the sidebar. It refreshes every 30 minutes and 30 seconds after relevant state changes.
 

@@ -293,12 +293,14 @@
           "thermosync_weather": "Hourly weather forecast",
           "thermosync_outdoor_sensor": "Outdoor temperature sensor (optional)",
           "thermosync_rooms": "Rooms to include",
+          "thermosync_notify_enabled": "Enable ThermoSync notifications",
           "thermosync_notify": "Mobile notification service"
         },
         "data_description": {
           "thermosync_weather": "Select a weather entity that provides hourly forecasts.",
           "thermosync_outdoor_sensor": "Used for the seven-day outdoor temperature history. If omitted, ThermoSync reads temperature history from the weather entity when available.",
           "thermosync_rooms": "Choose configured rooms whose comfort targets should be considered.",
+          "thermosync_notify_enabled": "Sends one mobile notification per comfort period when heating should start. Turn off to keep the recommendations without notifications.",
           "thermosync_notify": "Optional. Select a registered notify.mobile_app_* service for daily recommendations."
         }
       }

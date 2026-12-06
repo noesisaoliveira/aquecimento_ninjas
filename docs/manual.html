@@ -119,7 +119,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.1.17</div>
+    <div class="cover-stamp">User Manual · Integration 2.1.18</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -337,7 +337,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <li>Enable <b>ThermoSync recommendations</b>.</li>
     <li>Select a Home Assistant weather entity that provides hourly forecasts, then select the configured rooms to include.</li>
     <li>Optionally select an outdoor temperature sensor. If omitted, ThermoSync uses the weather entity's current and recorded temperature when available.</li>
-    <li>Optionally select a registered <code>notify.mobile_app_*</code> service. Submit the options, then open <b>ThermoSync</b> from the sidebar (or <code>/thermosync</code>).</li>
+    <li>Optionally select a registered <code>notify.mobile_app_*</code> service and keep <b>Enable ThermoSync notifications</b> on (turn it off to keep recommendations without notifications). Submit the options, then open <b>ThermoSync</b> from the sidebar (or <code>/thermosync</code>).</li>
   </ol>
   <p>The existing weekly Schedule helper supplies comfort-period start times, even while its control toggle is off. Home Assistant Recorder must retain usable history for room temperature, outdoor temperature (or weather temperature), boiler state and any window sensors. ThermoSync refreshes every 30 minutes and after relevant state changes, with a 30-second debounce.</p>
   <h2>Scientific framing</h2>
@@ -544,7 +544,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.17</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.18</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

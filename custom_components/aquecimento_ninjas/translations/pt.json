@@ -351,12 +351,14 @@
           "thermosync_weather": "Previsão meteorológica horária",
           "thermosync_outdoor_sensor": "Sensor de temperatura exterior (opcional)",
           "thermosync_rooms": "Divisões a incluir",
+          "thermosync_notify_enabled": "Ativar notificações ThermoSync",
           "thermosync_notify": "Serviço de notificação móvel"
         },
         "data_description": {
           "thermosync_weather": "Seleciona uma entidade meteorológica com previsão horária.",
           "thermosync_outdoor_sensor": "Usado no histórico exterior de sete dias. Se ficar vazio, o ThermoSync usa o histórico da temperatura da entidade meteorológica, quando disponível.",
           "thermosync_rooms": "Escolhe as divisões configuradas cujos objetivos de conforto serão considerados.",
+          "thermosync_notify_enabled": "Envia uma notificação móvel por período de conforto quando é hora de ligar o aquecimento. Desliga para manter as recomendações sem notificações.",
           "thermosync_notify": "Opcional. Seleciona um serviço notify.mobile_app_* registado para receber recomendações diárias."
         }
       }

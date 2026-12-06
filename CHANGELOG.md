@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.18 – 2026-12-06
+
+- Add *Enable ThermoSync notifications* to the ThermoSync options to turn the mobile notifications on or off without removing the notification service. On by default.
+
 ## 2.1.17 – 2026-12-06
 
 - Fix ThermoSync mobile notifications never being sent. The start time is recalculated every refresh and drifted a few minutes ahead, so the timer kept being postponed; once the start passed, the period was dropped for the next day. A period now stays current until its comfort time, and the notification is sent when the start is 10 minutes away or less ("start now" if it has already passed).

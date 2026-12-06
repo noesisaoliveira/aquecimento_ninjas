@@ -77,6 +77,7 @@ from .const import (
     CONF_SLOW_SENSORS,
     CONF_THERMOSYNC_ENABLED,
     CONF_THERMOSYNC_NOTIFY,
+    CONF_THERMOSYNC_NOTIFY_ENABLED,
     CONF_THERMOSYNC_OUTDOOR_SENSOR,
     CONF_THERMOSYNC_ROOMS,
     CONF_THERMOSYNC_WEATHER,
@@ -463,6 +464,10 @@ def _thermosync_schema(
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
+            vol.Required(
+                CONF_THERMOSYNC_NOTIFY_ENABLED,
+                default=defaults.get(CONF_THERMOSYNC_NOTIFY_ENABLED, True),
+            ): bool,
             vol.Optional(
                 CONF_THERMOSYNC_NOTIFY,
                 description=_suggested(defaults, CONF_THERMOSYNC_NOTIFY),
