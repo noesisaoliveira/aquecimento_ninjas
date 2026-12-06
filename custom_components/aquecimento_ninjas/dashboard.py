@@ -39,6 +39,7 @@ from .const import (
     DOMAIN,
     STYLE_AUTO,
     STYLE_STANDARD,
+    VERSION,
 )
 from .controller import HeatingController, Room
 
@@ -312,9 +313,21 @@ async def _register_module_card(
         raise RuntimeError("Lovelace resources are unavailable")
     if hasattr(resources, "async_get_info"):
         await resources.async_get_info()
-    urls = {str(item.get("url", "")) for item in resources.async_items()}
-    if url not in urls:
-        await resources.async_create_item({"res_type": "module", "url": url})
+    # The version query makes browsers fetch the new module after an update.
+    versioned = f"{url}?v={VERSION}"
+    existing = [
+        item
+        for item in resources.async_items()
+        if str(item.get("url", "")).split("?")[0] == url
+    ]
+    if not existing:
+        await resources.async_create_item({"res_type": "module", "url": versioned})
+        return
+    for item in existing:
+        if item.get("url") != versioned and item.get("id"):
+            await resources.async_update_item(
+                item["id"], {"res_type": "module", "url": versioned}
+            )
 
 
 async def _register_schedule_card(hass: HomeAssistant) -> None:

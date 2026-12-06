@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.3 - 2026-12-07
+
+- Fix the ThermoSync calibration card showing "Custom element doesn't exist" after an update: the Lovelace module resources (ThermoSync, schedule editor, Beta Labs) are now registered with a version query (?v=VERSION) and existing resources are updated, so browsers no longer keep the old cached card code.
+
 ## 2.2.2 - 2026-12-07
 
 - Calibration: the temperature-drop open-window detection is ignored during a calibration (only window contact sensors can abort it), and an aborted run now records which room and pause cause stopped it, shown in the history.
