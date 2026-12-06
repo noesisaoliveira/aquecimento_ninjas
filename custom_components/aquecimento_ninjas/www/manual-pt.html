@@ -113,7 +113,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.1.16</div>
+    <div class="cover-stamp">Manual · Integração 2.1.17</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -436,7 +436,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <li>Para cada divisão selecionada e para cada início de bloco futuro do Schedule (até 7 dias), calcula-se <code>Tpassiva(tc)</code>.</li>
     <li>Se <code>Tpassiva(tc) &lt; T*</code>, procura-se o início mais tardio dessa divisão. A recomendação do bloco é o início mais cedo entre as divisões: a divisão mais exigente determina a hora e é a divisão de referência do relatório.</li>
     <li>Se todas as divisões selecionadas tiverem modelo válido e <code>Tpassiva(tc) ≥ T*</code>, o relatório indica que não é aconselhável aquecer nesse bloco e apresenta a temperatura projetada para <code>tc</code>.</li>
-    <li>Se o início recomendado já tiver passado, ou o bloco já tiver sido notificado, avança-se para o bloco seguinte.</li>
+    <li>O bloco mantém-se como próximo período até à hora de conforto, mesmo depois de passar o início recomendado (o relatório indica então para ligar já). Avança-se para o bloco seguinte depois de notificado. A notificação é enviada quando faltam 10 minutos ou menos para o início; como o início é recalculado a cada atualização e pode variar alguns minutos, esta antecipação garante que o aviso não é adiado indefinidamente.</li>
     <li>Se faltar um modelo válido, uma leitura atual, a previsão ou um bloco futuro, o estado é de dados insuficientes e não há recomendação.</li>
   </ul>
   <h2>Confiança e limites</h2>
@@ -534,7 +534,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.16</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.17</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

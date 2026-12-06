@@ -45,6 +45,8 @@ from .thermosync_model import (
 _LOGGER = logging.getLogger(__name__)
 _HISTORY_DAYS = 7
 _FORECAST_DAYS = 7
+# Recalculated start times drift by a few minutes, so notify within this lead.
+_NOTIFY_LEAD = timedelta(minutes=10)
 
 
 class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -58,7 +60,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._sent_periods: set[str] = set()
         self._notification_unsub = None
-        self._pending_notification: dict[str, Any] | None = None
+        self._sending_periods: set[str] = set()
         self._state_unsubs: list[CALLBACK_TYPE] = []
         self._debounce_unsub: CALLBACK_TYPE | None = None
         super().__init__(
@@ -90,7 +92,6 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._notification_unsub is not None:
             self._notification_unsub()
             self._notification_unsub = None
-        self._pending_notification = None
         await self.async_shutdown()
 
     def async_start(self) -> None:
@@ -247,6 +248,23 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         comfort_at=comfort_at,
                         outdoor_forecast=forecast,
                     )
+                    if (
+                        recommended_at is None
+                        and predict_temperature(
+                            model,
+                            indoor_c=current,
+                            at=now,
+                            heat_start=now,
+                            until=comfort_at,
+                            outdoor_forecast=forecast,
+                        )
+                        is not None
+                        and min(forecast, key=lambda point: abs(point[0] - comfort_at))[1]
+                        + model.heat_gain_c_per_hour / model.heat_loss_per_hour
+                        >= target
+                    ):
+                        # Reachable with heating but too late for the target: start now.
+                        recommended_at = now
                     if recommended_at is not None:
                         recommendations.append(
                             {
@@ -298,10 +316,8 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if item["comfort_at"] == comfort_at
                 ]
                 if candidates:
-                    candidate = min(candidates, key=lambda item: item["start_at"])
-                    if candidate["start_at"] > now:
-                        next_recommendation = candidate
-                        break
+                    next_recommendation = min(candidates, key=lambda item: item["start_at"])
+                    break
                 elif (
                     len(period_projections) == len(rooms)
                     and all(
@@ -481,62 +497,59 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._notification_unsub is not None:
             self._notification_unsub()
             self._notification_unsub = None
-        self._pending_notification = None
         if recommendation is None or not self.config.get(CONF_THERMOSYNC_NOTIFY):
             return
-        start_at = recommendation["start_at"]
-        if start_at <= dt_util.utcnow():
+        period_key = recommendation["comfort_at"].isoformat()
+        if period_key in self._sent_periods or period_key in self._sending_periods:
             return
-        self._pending_notification = recommendation
+        notify_at = recommendation["start_at"] - _NOTIFY_LEAD
+        if notify_at <= dt_util.utcnow():
+            self._sending_periods.add(period_key)
+            self.hass.async_create_task(self._async_send_notification(recommendation))
+            return
         self._notification_unsub = async_track_point_in_utc_time(
-            self.hass, self._async_send_notification, start_at
+            self.hass, self._async_notification_due, notify_at
         )
 
-    async def _async_send_notification(self, _now: datetime) -> None:
+    async def _async_notification_due(self, _now: datetime) -> None:
         self._notification_unsub = None
-        pending = self._pending_notification
-        self._pending_notification = None
-        if pending is None:
-            return
         await self.async_refresh()
-        data = self.data or {}
-        period_key = pending["comfort_at"].isoformat()
-        recommendation = next(
-            (
-                item
-                for item in data.get("recommendations", [])
-                if item["comfort_at"].isoformat() == period_key
-            ),
-            None,
-        )
+
+    async def _async_send_notification(self, recommendation: dict[str, Any]) -> None:
+        period_key = recommendation["comfort_at"].isoformat()
+        try:
+            await self._async_deliver_notification(recommendation, period_key)
+        finally:
+            self._sending_periods.discard(period_key)
+
+    async def _async_deliver_notification(
+        self, recommendation: dict[str, Any], period_key: str
+    ) -> None:
         service = self.config.get(CONF_THERMOSYNC_NOTIFY, "")
-        if recommendation is None or not service:
-            return
-
         now = dt_util.utcnow()
+        if not service or recommendation["comfort_at"] <= now:
+            return
         start_at = recommendation["start_at"]
-        if start_at > now + timedelta(minutes=5):
-            self._schedule_notification(recommendation)
-            return
-        if start_at < now - timedelta(minutes=5):
-            return
-
-        if period_key in self._sent_periods:
-            return
+        start_now = start_at <= now + timedelta(minutes=1)
         local_start = dt_util.as_local(start_at).strftime("%H:%M")
         local_comfort = dt_util.as_local(recommendation["comfort_at"]).strftime("%H:%M")
+        room = recommendation["room_name"]
         if self.controller.lang == "pt":
             title = "ThermoSync: hora de iniciar"
             message = (
-                f"Liga o aquecimento às {local_start} para o período de conforto das "
-                f"{local_comfort}. Divisão de referência: {recommendation['room_name']}."
-            )
+                f"Liga já o aquecimento para o período de conforto das {local_comfort}."
+                if start_now
+                else f"Liga o aquecimento às {local_start} para o período de conforto das "
+                f"{local_comfort}."
+            ) + f" Divisão de referência: {room}."
         else:
             title = "ThermoSync: heating start time"
             message = (
-                f"Start heating at {local_start} for the comfort period at {local_comfort}. "
-                f"Limiting room: {recommendation['room_name']}."
-            )
+                f"Start heating now for the comfort period at {local_comfort}."
+                if start_now
+                else f"Start heating at {local_start} for the comfort period at "
+                f"{local_comfort}."
+            ) + f" Limiting room: {room}."
         try:
             await self.hass.services.async_call(
                 "notify",
@@ -558,7 +571,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._notification_store.async_save(
             {"sent_periods": sorted(self._sent_periods)}
         )
-        await self.async_refresh()
+        await self.async_request_refresh()
 
     async def _async_schedule_periods(
         self, now: datetime

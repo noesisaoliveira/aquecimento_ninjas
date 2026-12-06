@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.17 – 2026-12-06
+
+- Fix ThermoSync mobile notifications never being sent. The start time is recalculated every refresh and drifted a few minutes ahead, so the timer kept being postponed; once the start passed, the period was dropped for the next day. A period now stays current until its comfort time, and the notification is sent when the start is 10 minutes away or less ("start now" if it has already passed).
+- When the target is reachable with heating but no longer by the comfort time, recommend starting now instead of dropping the period.
+
 ## 2.1.16 – 2026-12-05
 
 - Replace the archived ApexCharts room-temperature chart with Home Assistant's built-in history graph. The chart now appears for every Enhanced dashboard, not only when ApexCharts was installed; ApexCharts is no longer used or detected.

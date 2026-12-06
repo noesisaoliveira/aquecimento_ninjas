@@ -119,7 +119,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.1.16</div>
+    <div class="cover-stamp">User Manual · Integration 2.1.17</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -446,7 +446,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <li>For every selected room and every future Schedule block start (up to 7 days), <code>Tpassive(tc)</code> is calculated.</li>
     <li>If <code>Tpassive(tc) &lt; T*</code>, the latest start for that room is searched. The block recommendation is the earliest start across rooms: the most demanding room sets the time and is the report's reference room.</li>
     <li>If every selected room has a valid model and <code>Tpassive(tc) ≥ T*</code>, the report advises against heating for that block and shows the projected temperature at <code>tc</code>.</li>
-    <li>If the recommended start has already passed, or the block has already been notified, the next block is used.</li>
+    <li>A block stays the next period until its comfort time, even after the recommended start has passed (the report then says to start now). The next block is used once it has been notified. The notification is sent when the start is 10 minutes away or less; because the start is recalculated on every refresh and can shift by a few minutes, this lead time keeps the alert from being postponed indefinitely.</li>
     <li>If a valid model, a current reading, the forecast or a future block is missing, the status is insufficient data and no recommendation is made.</li>
   </ul>
   <h2>Confidence and limits</h2>
@@ -544,7 +544,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.16</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.17</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";
