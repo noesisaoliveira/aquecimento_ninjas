@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from math import exp, isfinite, sqrt
+from math import exp, isfinite, prod, sqrt
 from statistics import median
 
 _FIT_INTERVAL = timedelta(minutes=5)
@@ -81,6 +81,7 @@ class ThermalModel:
     heating_sample_count: int
     cooling_sample_count: int
     confidence: float
+    calibration_count: int = 0
 
 
 def fit_thermal_model(
@@ -315,6 +316,156 @@ def latest_start_time(
         else:
             upper = middle - 1
     return best
+
+
+@dataclass(frozen=True)
+class CalibrationLimits:
+    """Adaptive thresholds of the step-response test."""
+
+    transient: timedelta = timedelta(minutes=15)
+    heating_min: timedelta = timedelta(minutes=45)
+    heating_max: timedelta = timedelta(hours=3)
+    heating_rise_c: float = 1.0
+    cooling_min: timedelta = timedelta(hours=1)
+    cooling_max: timedelta = timedelta(hours=4)
+    cooling_drop_c: float = 0.5
+    cap_above_target_c: float = 2.0
+    absolute_cap_c: float = 26.0
+
+
+DEFAULT_CALIBRATION_LIMITS = CalibrationLimits()
+
+
+def calibration_temperature_cap(
+    target_c: float, start_c: float, limits: CalibrationLimits = DEFAULT_CALIBRATION_LIMITS
+) -> float:
+    """Highest room temperature allowed during the heating step."""
+    reachable = max(target_c + limits.cap_above_target_c, start_c + limits.heating_rise_c + 0.5)
+    return min(reachable, limits.absolute_cap_c)
+
+
+def heating_phase_done(
+    elapsed: timedelta,
+    rises_c: Sequence[float],
+    capped: bool,
+    limits: CalibrationLimits = DEFAULT_CALIBRATION_LIMITS,
+) -> bool:
+    """End the heating step once every room rose enough, one hit its cap, or time ran out."""
+    if capped or elapsed >= limits.heating_max:
+        return True
+    return (
+        elapsed >= limits.heating_min
+        and bool(rises_c)
+        and min(rises_c) >= limits.heating_rise_c
+    )
+
+
+def cooling_phase_done(
+    elapsed: timedelta,
+    drops_c: Sequence[float],
+    limits: CalibrationLimits = DEFAULT_CALIBRATION_LIMITS,
+) -> bool:
+    """End the free-cooling step once every room dropped enough or time ran out."""
+    if elapsed >= limits.cooling_max:
+        return True
+    return (
+        elapsed >= limits.cooling_min
+        and bool(drops_c)
+        and min(drops_c) >= limits.cooling_drop_c
+    )
+
+
+def estimate_calibration_steps(
+    rooms: Sequence[tuple[ThermalModel | None, float, float]],
+    limits: CalibrationLimits = DEFAULT_CALIBRATION_LIMITS,
+) -> tuple[timedelta, timedelta]:
+    """Estimate (heating, cooling) from (model, indoor, outdoor) per room; unknown rooms take the maximum."""
+    longest = (limits.heating_max, limits.cooling_max)
+    if not rooms:
+        return longest
+    heating = limits.heating_min
+    cooling = limits.cooling_min
+    for model, indoor_c, outdoor_c in rooms:
+        if model is None:
+            return longest
+        heat_rate = model.heat_gain_c_per_hour + model.heat_loss_per_hour * (
+            outdoor_c - indoor_c
+        )
+        cool_rate = model.heat_loss_per_hour * (
+            indoor_c + limits.heating_rise_c - outdoor_c
+        )
+        if heat_rate <= 0 or cool_rate <= 0:
+            return longest
+        heating = max(
+            heating, limits.transient + timedelta(hours=limits.heating_rise_c / heat_rate)
+        )
+        cooling = max(
+            cooling, limits.transient + timedelta(hours=limits.cooling_drop_c / cool_rate)
+        )
+    return min(heating, limits.heating_max), min(cooling, limits.cooling_max)
+
+
+def estimate_calibration_duration(
+    rooms: Sequence[tuple[ThermalModel | None, float, float]],
+    limits: CalibrationLimits = DEFAULT_CALIBRATION_LIMITS,
+) -> timedelta:
+    """Total estimated duration of the step-response test."""
+    heating, cooling = estimate_calibration_steps(rooms, limits)
+    return heating + cooling
+
+
+def step_response_samples(
+    samples: Sequence[ThermalSample],
+    heating_started: datetime,
+    cooling_started: datetime,
+    limits: CalibrationLimits = DEFAULT_CALIBRATION_LIMITS,
+) -> list[ThermalSample]:
+    """Drop the transport-delay transient at the start of each step."""
+    return [
+        sample
+        for sample in samples
+        if sample.at
+        >= (heating_started if sample.heating_on else cooling_started) + limits.transient
+    ]
+
+
+def combine_models(
+    history: ThermalModel | None,
+    calibrations: Sequence[tuple[ThermalModel, float]],
+    *,
+    half_life_days: float = 60.0,
+) -> ThermalModel | None:
+    """Blend the history fit with calibrations given as (model, age in days).
+
+    Parameters are averaged with weights equal to each source's confidence, halved
+    for every ``half_life_days`` of calibration age. Confidence combines as
+    1 - Π(1 - wᵢ), so agreeing independent sources raise it.
+    """
+    sources: list[tuple[ThermalModel, float]] = []
+    if history is not None and history.confidence > 0:
+        sources.append((history, history.confidence))
+    for model, age_days in calibrations:
+        weight = model.confidence * 0.5 ** (max(age_days, 0.0) / half_life_days)
+        if weight > 0:
+            sources.append((model, weight))
+    used = len(sources) - (1 if history is not None and history.confidence > 0 else 0)
+    if used == 0:
+        return history
+    total = sum(weight for _, weight in sources)
+
+    def weighted(attribute: str) -> float:
+        return sum(getattr(model, attribute) * weight for model, weight in sources) / total
+
+    return ThermalModel(
+        heat_gain_c_per_hour=weighted("heat_gain_c_per_hour"),
+        heat_loss_per_hour=weighted("heat_loss_per_hour"),
+        rmse_c_per_hour=weighted("rmse_c_per_hour"),
+        sample_count=sum(model.sample_count for model, _ in sources),
+        heating_sample_count=sum(model.heating_sample_count for model, _ in sources),
+        cooling_sample_count=sum(model.cooling_sample_count for model, _ in sources),
+        confidence=min(1.0, 1 - prod(1 - min(weight, 0.95) for _, weight in sources)),
+        calibration_count=used,
+    )
 
 
 def _validated_forecast(

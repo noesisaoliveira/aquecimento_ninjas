@@ -20,3 +20,7 @@ start_boost:
           unit_of_measurement: °C
 
 stop_boost:
+
+start_calibration:
+
+cancel_calibration:

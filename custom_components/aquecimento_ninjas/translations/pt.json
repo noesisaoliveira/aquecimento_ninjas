@@ -455,6 +455,10 @@
       "boiler_average_cycle": { "name": "Duração média do ciclo" },
       "boost_end": { "name": "Fim do boost" },
       "thermosync_next_start": { "name": "Hora recomendada de início ThermoSync" },
+      "thermosync_calibration": {
+        "name": "Calibração ThermoSync",
+        "state": { "idle": "Inativa", "heating": "Degrau de aquecimento", "cooling": "Arrefecimento livre" }
+      },
       "last_command": { "name": "{room} último comando" }
     },
     "climate": {
@@ -477,12 +481,26 @@
     "stop_boost": {
       "name": "Parar boost",
       "description": "Termina o boost e repõe o estado anterior."
+    },
+    "start_calibration": {
+      "name": "Iniciar calibração ThermoSync",
+      "description": "Executa um ensaio de resposta ao degrau: aquece todas as divisões do ThermoSync com a caldeira ligada e todas as válvulas abertas, deixa-as arrefecer livremente e guarda os parâmetros térmicos ajustados. As regras de aquecimento ficam suspensas até terminar."
+    },
+    "cancel_calibration": {
+      "name": "Cancelar calibração ThermoSync",
+      "description": "Para a calibração em curso e repõe as regras normais de aquecimento."
     }
   },
   "exceptions": {
     "boost_no_rooms": { "message": "Seleciona pelo menos uma divisão para o boost." },
     "emergency_no_pin": { "message": "Define primeiro um PIN de emergência (Configurar > Caldeira)." },
     "emergency_wrong_pin": { "message": "PIN errado." },
-    "emergency_locked": { "message": "Demasiados PINs errados. Tenta novamente dentro de alguns minutos." }
+    "emergency_locked": { "message": "Demasiados PINs errados. Tenta novamente dentro de alguns minutos." },
+    "calibration_running": { "message": "Há uma calibração ThermoSync em curso. Aguarda o fim ou cancela-a." },
+    "calibration_busy": { "message": "Para o boost ou o aquecimento de emergência antes de iniciar uma calibração." },
+    "calibration_no_rooms": { "message": "Seleciona divisões ThermoSync antes de iniciar uma calibração." },
+    "calibration_no_outdoor": { "message": "A calibração precisa de uma temperatura exterior (sensor ou entidade meteorológica)." },
+    "calibration_no_sensor": { "message": "{room} não tem uma leitura de temperatura válida." },
+    "calibration_window": { "message": "{room} está em pausa por janela aberta." }
   }
 }

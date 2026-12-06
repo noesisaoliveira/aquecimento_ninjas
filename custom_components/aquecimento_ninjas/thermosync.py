@@ -34,6 +34,7 @@ from .const import (
 from .controller import HeatingController, Room
 from .thermosync_model import (
     ThermalSample,
+    combine_models,
     fit_thermal_model,
     heating_needed,
     latest_start_time,
@@ -208,6 +209,8 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         room_results: dict[str, dict[str, Any]] = {}
         for room in rooms:
             model = fit_thermal_model(samples.get(room.id, []))
+            if calibration := getattr(self.controller, "calibration", None):
+                model = combine_models(model, calibration.calibration_models(room.id))
             current = _temperature_celsius(self.hass, self.hass.states.get(room.sensor))
             comfort_helper = self.controller.comfort.get(room.id)
             target = (
@@ -435,6 +438,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "heat_loss_per_hour": model.heat_loss_per_hour if model else None,
                     "fit_error_c_per_hour": model.rmse_c_per_hour if model else None,
                     "confidence": model.confidence if model else None,
+                    "calibration_count": model.calibration_count if model else 0,
                     "projected_without_heating_c": (
                         room_projection["projected_without_heating_c"]
                         if room_projection
@@ -502,6 +506,7 @@ class ThermoSyncCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             recommendation is None
             or not self.config.get(CONF_THERMOSYNC_NOTIFY)
             or not self.config.get(CONF_THERMOSYNC_NOTIFY_ENABLED, True)
+            or self.controller.calibration_active
         ):
             return
         period_key = recommendation["comfort_at"].isoformat()

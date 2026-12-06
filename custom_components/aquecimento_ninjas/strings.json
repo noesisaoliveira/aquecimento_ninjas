@@ -396,6 +396,10 @@
       "boiler_average_cycle": { "name": "Boiler average cycle" },
       "boost_end": { "name": "Boost ends" },
       "thermosync_next_start": { "name": "ThermoSync recommended start" },
+      "thermosync_calibration": {
+        "name": "ThermoSync calibration",
+        "state": { "idle": "Idle", "heating": "Heating step", "cooling": "Free cooling" }
+      },
       "last_command": { "name": "{room} last command" }
     },
     "climate": {
@@ -418,12 +422,26 @@
     "stop_boost": {
       "name": "Stop boost",
       "description": "Ends the boost and restores the previous state."
+    },
+    "start_calibration": {
+      "name": "Start ThermoSync calibration",
+      "description": "Runs a step-response test: heats every ThermoSync room with the boiler on and all valves open, then lets them cool freely, and stores the fitted thermal parameters. Heating rules are suspended until it ends."
+    },
+    "cancel_calibration": {
+      "name": "Cancel ThermoSync calibration",
+      "description": "Stops the running calibration and restores the normal heating rules."
     }
   },
   "exceptions": {
     "boost_no_rooms": { "message": "Select at least one room for the boost." },
     "emergency_no_pin": { "message": "Set an emergency PIN first (Settings > Boiler)." },
     "emergency_wrong_pin": { "message": "Wrong PIN." },
-    "emergency_locked": { "message": "Too many wrong PINs. Try again in a few minutes." }
+    "emergency_locked": { "message": "Too many wrong PINs. Try again in a few minutes." },
+    "calibration_running": { "message": "A ThermoSync calibration is running. Wait for it to finish or cancel it." },
+    "calibration_busy": { "message": "Stop the boost or emergency heating before starting a calibration." },
+    "calibration_no_rooms": { "message": "Select ThermoSync rooms before starting a calibration." },
+    "calibration_no_outdoor": { "message": "An outdoor temperature (sensor or weather entity) is required for calibration." },
+    "calibration_no_sensor": { "message": "{room} has no valid temperature reading." },
+    "calibration_window": { "message": "{room} is paused by an open window." }
   }
 }

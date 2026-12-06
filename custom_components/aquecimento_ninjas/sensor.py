@@ -21,6 +21,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.util import dt as dt_util
 
 from . import AquecimentoConfigEntry
+from .calibration import CalibrationManager
 from .controller import HeatingController, Room
 from .entity import AquecimentoEntity
 from .thermosync import ThermoSyncCoordinator
@@ -74,6 +75,8 @@ async def async_setup_entry(
     )
     if coordinator := getattr(c, "thermosync_coordinator", None):
         async_add_entities([ThermoSyncNextStartSensor(c, coordinator)])
+    if calibration := getattr(c, "calibration", None):
+        async_add_entities([ThermoSyncCalibrationSensor(c, calibration)])
 
 
 def _room_has_humidity_source(controller: HeatingController, room: Room) -> bool:
@@ -393,6 +396,45 @@ class BoostEndSensor(AquecimentoEntity, SensorEntity):
                 self.hass, self.controller.signal_boost, self.async_write_ha_state
             )
         )
+
+
+class ThermoSyncCalibrationSensor(AquecimentoEntity, SensorEntity):
+    """Phase, countdown and history of the ThermoSync step-response test."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["idle", "heating", "cooling"]
+    _attr_icon = "mdi:chart-bell-curve-cumulative"
+
+    def __init__(
+        self, controller: HeatingController, calibration: CalibrationManager
+    ) -> None:
+        super().__init__(controller, "thermosync_calibration")
+        self._calibration = calibration
+
+    @property
+    def native_value(self) -> str:
+        return self._calibration.state()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._calibration.attributes()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, self._calibration.signal, self.async_write_ha_state
+            )
+        )
+        self.async_on_remove(
+            async_track_time_interval(
+                self.hass, self._write_periodic_state, timedelta(minutes=5)
+            )
+        )
+
+    @callback
+    def _write_periodic_state(self, _now: Any) -> None:
+        self.async_write_ha_state()
 
 
 class ThermoSyncNextStartSensor(

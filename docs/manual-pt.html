@@ -113,7 +113,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">INTEGRAÇÃO HOME ASSISTANT</div>
     <h1 class="cover-title">Aquecimento<br>inteligente</h1>
     <div class="cover-sub">Manual de utilização · Controlo de radiadores divisão a divisão, coordenação da caldeira, horários e diagnósticos.</div>
-    <div class="cover-stamp">Manual · Integração 2.1.18</div>
+    <div class="cover-stamp">Manual · Integração 2.2.0</div>
     <nav class="language-switch" aria-label="Idioma do manual">
       <a class="language-button" href="manual-pt.html" data-language="pt" aria-current="page">Português</a>
       <a class="language-button" href="manual.html" data-language="en">English</a>
@@ -340,6 +340,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Hora de início</td><td><i>Optimum start</i> (arranque ótimo) de sistemas de gestão de edifícios (BMS/HVAC), resolvido por pesquisa binária</td><td>Grelha de 5 minutos</td></tr>
     <tr><td>Previsão exterior</td><td>Interpolação linear</td><td>Pontos horários de <code>weather.get_forecasts</code></td></tr>
     <tr><td>Confiança</td><td>Heurística própria; não é uma métrica estatística padrão</td><td><code>cobertura × √condicionamento × exp(−RMSE/0,5)</code></td></tr>
+    <tr><td>Calibração</td><td>Ensaio de resposta ao degrau (<i>step-response test</i>): identificação com excitação controlada</td><td>Início manual; duração adaptativa; todas as divisões em simultâneo</td></tr>
   </tbody></table>
   <svg viewBox="0 0 780 240" class="diagram" role="img" aria-label="Circuito térmico equivalente 1R1C de uma divisão">
     <defs><marker id="ts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
@@ -444,6 +445,38 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p><code>cobertura = min(1, Non / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>condicionamento = min(1, D / (Sxx Suu))</code>.</p>
   <p>Aqui, <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> e <code>Suu = ΣHᵢ²</code>. A confiança resulta de <code>cobertura × sqrt(condicionamento) × exp(−RMSE / 0,5)</code>.</p>
   <p>Este valor entre 0 e 1 é um indicador de qualidade, não uma probabilidade nem uma garantia. Modelos abaixo de 5% de confiança são recusados para evitar recomendações baseadas em ajustes instáveis. São necessários previsão utilizável, bloco futuro no Schedule, leituras atuais das divisões, amostras suficientes com aquecimento ligado e desligado e um modelo válido. Quando há dados, o relatório mostra o período de conforto, a hora recomendada, a temperatura projetada, as fontes e cobertura dos dados e as métricas do modelo por divisão. Pode enviar no máximo uma notificação opcional por período de conforto; os períodos notificados são guardados após reinícios. Não controla o aquecimento nem mede ou garante poupança de gás.</p>
+  <h2>Calibração: ensaio de resposta ao degrau (<i>step-response test</i>)</h2>
+  <p><b>Porque é necessária.</b> O histórico passivo tem um problema de identificabilidade: a caldeira liga precisamente quando a casa arrefece, por isso o estado <code>H</code> e a diferença <code>Texterior − Tinterior</code> variam em conjunto. As duas colunas da regressão ficam correlacionadas, o condicionamento <code>D / (Sxx Suu)</code> baixa e α e β ficam mal determinados, o que se traduz em confiança baixa.</p>
+  <p><b>Base científica.</b> A calibração resolve o problema com <b>excitação controlada</b>, o princípio central da identificação de sistemas: em vez de observar a operação normal, aplica-se uma entrada conhecida e regista-se a resposta. O ThermoSync aplica um <b>degrau de aquecimento</b> (<code>H = 1</code>, todas as válvulas abertas) seguido de <b>arrefecimento livre</b> (<code>H = 0</code>). Para um sistema de 1.ª ordem, esta entrada é persistentemente excitante e separa os dois efeitos: durante o degrau a subida é dominada por α; durante o arrefecimento só atua a perda β. Trata-se do ensaio clássico de resposta ao degrau usado para identificar a constante de tempo <code>τ = 1/β</code> e o ganho estático de sistemas térmicos, aqui com o mesmo estimador de mínimos quadrados do histórico, o que garante resultados diretamente comparáveis.</p>
+  <table><thead><tr><th>Etapa</th><th>O que acontece</th><th>Fim adaptativo</th></tr></thead><tbody>
+    <tr><td>Preparação</td><td>Verifica sensores, janelas e temperatura exterior; estima a duração com o modelo atual de cada divisão.</td><td>—</td></tr>
+    <tr><td>1. Degrau de aquecimento</td><td>Caldeira ligada; Better Thermostat das divisões do ThermoSync a 28 °C para manter as válvulas totalmente abertas; as restantes divisões ficam desligadas. Horário, modos, Boost e sincronização de objetivos ficam suspensos.</td><td>Pelo menos 45 min e todas as divisões subiram 1,0 °C desde o mínimo; ou uma divisão atingiu o limite de segurança; ou 3 h.</td></tr>
+    <tr><td>2. Arrefecimento livre</td><td>Caldeira e divisões desligadas.</td><td>Pelo menos 1 h e todas as divisões desceram 0,5 °C desde o pico; ou 4 h.</td></tr>
+    <tr><td>3. Análise</td><td>Exclui os primeiros 15 min de cada fase, aplica a mediana de 5 min e ajusta α e β por divisão. Um resultado é aceite se o ajuste for válido e a confiança for pelo menos 5%.</td><td>—</td></tr>
+    <tr><td>4. Reposição</td><td>O interruptor geral volta ao estado anterior e as regras normais e o horário são reaplicados.</td><td>—</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 780 262" class="diagram" role="img" aria-label="Resposta da temperatura ao ensaio de resposta ao degrau">
+    <rect x="70" y="30" width="50" height="180" fill="#8a97a8" opacity=".18"/><rect x="400" y="30" width="50" height="180" fill="#8a97a8" opacity=".18"/>
+    <line x1="70" y1="30" x2="70" y2="210" stroke="#0f2a44" stroke-width="1.5"/><line x1="70" y1="210" x2="735" y2="210" stroke="#0f2a44" stroke-width="1.5"/>
+    <line x1="400" y1="30" x2="400" y2="210" stroke="#0f2a44" stroke-width="1" stroke-dasharray="6 4"/>
+    <text x="235" y="24" class="d-title" text-anchor="middle">1 · Degrau de aquecimento (H = 1)</text><text x="565" y="24" class="d-title" text-anchor="middle">2 · Arrefecimento livre (H = 0)</text>
+    <path d="M70,172 C90,176 110,174 130,162 C200,122 300,94 400,82 C415,78 430,76 445,78 C540,97 640,127 730,142" fill="none" stroke="#1aa38c" stroke-width="3"/>
+    <line x1="382" y1="175" x2="382" y2="84" stroke="#f26b21" stroke-width="1.5" marker-end="url(#ts-arrow)"/><text x="376" y="132" class="d-sub" text-anchor="end">subida ≥ 1,0 °C</text>
+    <line x1="712" y1="78" x2="712" y2="136" stroke="#1f6feb" stroke-width="1.5" marker-end="url(#ts-arrow)"/><text x="706" y="110" class="d-sub" text-anchor="end">descida ≥ 0,5 °C</text>
+    <text x="95" y="200" class="d-sub" text-anchor="middle">15 min</text><text x="425" y="200" class="d-sub" text-anchor="middle">15 min</text>
+    <text x="70" y="228" class="d-sub">início</text><text x="400" y="228" class="d-sub" text-anchor="middle">fim adaptativo do degrau</text><text x="730" y="228" class="d-sub" text-anchor="end">fim adaptativo</text>
+    <rect x="80" y="243" width="26" height="12" fill="#8a97a8" opacity=".18"/><text x="112" y="254" class="d-sub">Transitório excluído do ajuste</text>
+    <line x1="330" y1="250" x2="360" y2="250" stroke="#1aa38c" stroke-width="3"/><text x="366" y="254" class="d-sub">Temperatura da divisão</text>
+  </svg>
+  <p class="caption">Figura 10 - Ensaio ilustrativo: a divisão aquece até subir 1,0 °C, continua a subir brevemente com o calor residual dos radiadores e depois arrefece livremente até descer 0,5 °C. As zonas sombreadas são excluídas do ajuste.</p>
+  <p><b>Duração adaptativa.</b> Antes de começar, cada fase é estimada com o modelo atual de cada divisão: <code>t₁ ≈ 15 min + 1,0 / (α + β (Texterior − Tinterior))</code> e <code>t₂ ≈ 15 min + 0,5 / (β (Tinterior + 1,0 − Texterior))</code>, usando a divisão mais lenta e os limites [45 min, 3 h] e [1 h, 4 h]. Sem modelo, assume-se o máximo de 7 h. Os limiares de 1,0 °C e 0,5 °C correspondem a 10 e 5 vezes a resolução habitual dos sensores (0,1 °C), o que garante uma relação sinal-ruído adequada na derivada por diferenças finitas. A fase termina logo que os critérios são cumpridos, por isso o ensaio dura só o necessário.</p>
+  <p><b>Exclusão do transitório.</b> Os radiadores demoram a aquecer depois de a caldeira ligar e continuam a libertar calor depois de desligar (atraso de transporte e capacidade térmica dos radiadores). Como o modelo 1R1C assume uma entrada de calor instantânea, os primeiros 15 minutos de cada fase são excluídos do ajuste.</p>
+  <p><b>Segurança.</b> O degrau termina se uma divisão atingir <code>min(max(T* + 2 °C, Tinício + 1,5 °C), 26 °C)</code>. O ensaio é cancelado e as regras normais são repostas se uma janela abrir, um sensor deixar de reportar, o aquecimento geral for desligado (pelo utilizador ou pela duração máxima) ou o aquecimento de emergência for iniciado. Não é possível iniciar com Boost ou emergência ativos. Se o Home Assistant reiniciar a meio, o ensaio é registado como cancelado e o aquecimento é reposto no arranque. Durante o ensaio não são enviadas notificações ThermoSync.</p>
+  <p><b>Combinação com o histórico.</b> As calibrações aceites (até 50 guardadas) complementam o ajuste do histórico de 7 dias por média ponderada dos parâmetros:</p>
+  <p><code>α = Σ wᵢ αᵢ / Σ wᵢ</code> (igual para β e RMSE), com <code>w_histórico = c_histórico</code> e <code>w_calibração = c_calibração · 0,5^(idade / 60 dias)</code>.</p>
+  <p><code>confiança combinada = 1 − Π (1 − min(wᵢ, 0,95))</code>.</p>
+  <p>A ponderação pela confiança aproxima a média ponderada pela precisão (inverso da variância), usando a confiança como indicador da precisão de cada estimativa. A meia-vida de 60 dias reduz o peso de ensaios antigos, porque a resposta térmica muda com a estação (humidade das paredes, ventilação, temperatura exterior). A confiança combinada cresce quando fontes independentes concordam; é uma heurística e não uma probabilidade. O relatório indica quantas calibrações foram usadas em cada divisão.</p>
+  <p><b>Cartão de calibração.</b> No painel ThermoSync, o cartão mostra os requisitos (janelas e portas fechadas, divisões sem pessoas nem outras fontes de calor, de preferência à noite), a duração estimada e máxima e o botão <b>Iniciar calibração</b>, que pede confirmação. Durante o ensaio mostra a fase, uma contagem decrescente até ao fim estimado, a hora limite, a variação de cada divisão e o limite de segurança, e o botão <b>Cancelar</b>. No fim mostra, por divisão, o ganho, a perda, a constante de tempo, o erro e a confiança, o histórico dos ensaios e o número de calibrações bem-sucedidas. Podem fazer-se várias calibrações ao longo do tempo; cada uma aumenta a informação disponível.</p>
   <h2>Limitações e extensões possíveis</h2>
   <ul>
     <li><b>Uma única constante de tempo.</b> O modelo 1R1C não separa o ar da massa térmica das paredes e pavimentos. Depois de longos períodos sem aquecimento, a resposta real pode ser mais lenta do que a projetada. Os modelos 2R2C/3R3C captam esse efeito, mas exigem mais parâmetros e dados.</li>
@@ -452,8 +485,9 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <li><b>Aquecimento contínuo na projeção.</b> A projeção assume aquecimento ligado desde <code>s</code> até <code>tc</code> e não simula o termóstato a desligar ao atingir o objetivo.</li>
     <li><b>Parâmetros estáticos em janela deslizante.</b> α e β são reestimados a cada atualização com os últimos 7 dias; não há estimação recursiva. Alternativas na literatura: mínimos quadrados recursivos, filtro de Kalman e controlo preditivo (MPC).</li>
     <li><b>Confiança heurística.</b> O indicador de confiança não é um intervalo de confiança nem uma probabilidade.</li>
+    <li><b>Calibração e massa térmica.</b> Um ensaio de poucas horas caracteriza sobretudo o ar e as superfícies próximas; por isso as calibrações complementam o histórico em vez de o substituírem.</li>
   </ul>
-  <p>Termos de pesquisa: <i>RC thermal model building</i>, <i>lumped capacitance</i>, <i>grey-box system identification</i>, <i>optimum start HVAC</i>.</p>
+  <p>Termos de pesquisa: <i>RC thermal model building</i>, <i>lumped capacitance</i>, <i>grey-box system identification</i>, <i>optimum start HVAC</i>, <i>step-response test</i>, <i>persistent excitation</i>.</p>
 </section>
 
 <section class="newpage">
@@ -528,13 +562,15 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td><code>aquecimento_ninjas.start_boost</code></td><td>Inicia o Boost nas divisões selecionadas na integração.</td><td><code>hours</code> e <code>temperature</code> são opcionais; se forem omitidos, usam-se os valores configurados.</td></tr>
     <tr><td><code>aquecimento_ninjas.stop_boost</code></td><td>Termina o Boost e restaura o estado guardado.</td><td>Nenhum.</td></tr>
     <tr><td><code>aquecimento_ninjas.create_dashboard</code></td><td>Recria o painel Aquecimento.</td><td>Substitui alterações manuais às vistas geradas.</td></tr>
+    <tr><td><code>aquecimento_ninjas.start_calibration</code></td><td>Inicia a calibração ThermoSync (ensaio de resposta ao degrau).</td><td>Nenhum. Liga a caldeira e suspende as regras normais até terminar.</td></tr>
+    <tr><td><code>aquecimento_ninjas.cancel_calibration</code></td><td>Cancela a calibração em curso e repõe as regras normais.</td><td>Nenhum.</td></tr>
   </tbody></table>
   <p>Para transferir um pacote de diagnóstico, abra <b>Definições &gt; Dispositivos e serviços &gt; Aquecimento Ninjas &gt; menu &gt; Transferir diagnósticos</b>. Reveja o pacote antes de o partilhar; pode incluir detalhes das entidades e dispositivos configurados.</p>
   <div class="note warn"><div class="note-t">Mantenha as credenciais privadas</div><div>Nunca publique cópias de segurança do Home Assistant, tokens de acesso, credenciais de notificações, chaves da rede Zigbee ou exportações de configuração/diagnóstico sem as rever.</div></div>
   <div class="note tip"><div class="note-t">Comunicação de problemas</div><div>Ao comunicar um problema, indique as versões da integração e do Home Assistant, a funcionalidade afetada e um diagnóstico revisto. Não inclua palavras-passe, tokens nem detalhes privados da rede.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.1.18</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Controlo de aquecimento divisão a divisão<br>Integração Home Assistant 2.2.0</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

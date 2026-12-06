@@ -32,6 +32,7 @@ from .const import (
     VERSION,
 )
 from .controller import HeatingController
+from .calibration import CalibrationManager
 from .thermosync import ThermoSyncCoordinator
 from .dashboard import (
     async_remove_beta_dashboard,
@@ -51,6 +52,8 @@ type AquecimentoConfigEntry = ConfigEntry[HeatingController]
 SERVICE_CREATE_DASHBOARD = "create_dashboard"
 SERVICE_START_BOOST = "start_boost"
 SERVICE_STOP_BOOST = "stop_boost"
+SERVICE_START_CALIBRATION = "start_calibration"
+SERVICE_CANCEL_CALIBRATION = "cancel_calibration"
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
@@ -104,6 +107,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) 
     if controller.config.get(CONF_THERMOSYNC_ENABLED, False):
         controller.thermosync_coordinator = ThermoSyncCoordinator(hass, controller)
         await controller.thermosync_coordinator.async_load_notification_state()
+        controller.calibration = CalibrationManager(hass, controller)
+        await controller.calibration.async_load()
     if not hass.data.get(f"{DOMAIN}_schedule_ws_registered"):
         websocket_api.async_register_command(hass, websocket_get_schedule)
         websocket_api.async_register_command(hass, websocket_select_schedule)
@@ -219,6 +224,8 @@ async def websocket_select_schedule(hass: HomeAssistant, connection, msg: dict) 
 
 async def async_unload_entry(hass: HomeAssistant, entry: AquecimentoConfigEntry) -> bool:
     """Unload a config entry."""
+    if calibration := getattr(entry.runtime_data, "calibration", None):
+        await calibration.async_stop()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         entry.runtime_data.async_stop()
@@ -287,6 +294,18 @@ def _async_register_services(hass: HomeAssistant) -> None:
         for entry in _loaded():
             await entry.runtime_data.async_stop_boost()
 
+    async def _start_calibration(call: ServiceCall) -> None:
+        for entry in _loaded():
+            if calibration := getattr(entry.runtime_data, "calibration", None):
+                await calibration.async_start()
+
+    async def _cancel_calibration(call: ServiceCall) -> None:
+        for entry in _loaded():
+            if calibration := getattr(entry.runtime_data, "calibration", None):
+                await calibration.async_cancel()
+
     hass.services.async_register(DOMAIN, SERVICE_CREATE_DASHBOARD, _create_dashboard)
     hass.services.async_register(DOMAIN, SERVICE_START_BOOST, _start_boost)
     hass.services.async_register(DOMAIN, SERVICE_STOP_BOOST, _stop_boost)
+    hass.services.async_register(DOMAIN, SERVICE_START_CALIBRATION, _start_calibration)
+    hass.services.async_register(DOMAIN, SERVICE_CANCEL_CALIBRATION, _cancel_calibration)

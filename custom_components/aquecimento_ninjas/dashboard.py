@@ -20,6 +20,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 
 from .const import (
     CONF_DASHBOARD_STYLE,
@@ -547,8 +548,48 @@ async def async_setup_thermosync_dashboard(hass: HomeAssistant, entry: Any) -> N
             await storage.async_save(_build_thermosync_dashboard(hass, controller))
         elif _rename_thermosync_heading(existing):
             await storage.async_save(existing)
+        await _async_add_calibration_card_once(hass, controller, storage, existing)
     except Exception:  # noqa: BLE001 - internal Lovelace API may change
         _LOGGER.exception("Could not create the ThermoSync dashboard")
+
+
+def _calibration_card(hass: HomeAssistant, controller: HeatingController) -> dict[str, Any] | None:
+    entity = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{controller.entry.entry_id}_thermosync_calibration"
+    )
+    if entity is None:
+        return None
+    return {"type": "custom:aquecimento-ninjas-thermosync-calibration", "entity": entity}
+
+
+async def _async_add_calibration_card_once(
+    hass: HomeAssistant, controller: HeatingController, storage: Any, existing: Any
+) -> None:
+    """Insert the calibration card into a dashboard saved before 2.2.0, only once."""
+    marker = Store(hass, 1, f"{DOMAIN}_{controller.entry.entry_id}_thermosync_dashboard")
+    stored = await marker.async_load()
+    if isinstance(stored, dict) and stored.get("calibration_card"):
+        return
+    card = _calibration_card(hass, controller)
+    if card is None:
+        return
+    views = existing.get("views") if isinstance(existing, dict) else None
+    cards = views[0].get("cards") if isinstance(views, list) and views and isinstance(views[0], dict) else None
+    if isinstance(cards, list) and not any(
+        isinstance(item, dict) and item.get("type") == card["type"] for item in cards
+    ):
+        index = next(
+            (
+                position + 1
+                for position, item in enumerate(cards)
+                if isinstance(item, dict)
+                and item.get("type") == "custom:aquecimento-ninjas-thermosync-projection"
+            ),
+            len(cards),
+        )
+        cards.insert(index, card)
+        await storage.async_save(existing)
+    await marker.async_save({"calibration_card": True})
 
 
 def _rename_thermosync_heading(config: Any) -> bool:
@@ -641,6 +682,8 @@ def _build_thermosync_dashboard(
                 "emptyMessage": labels["projection_empty"],
             }
         )
+    if calibration_card := _calibration_card(hass, controller):
+        cards.append(calibration_card)
     for room in controller.rooms:
         if room.id not in selected_rooms:
             continue

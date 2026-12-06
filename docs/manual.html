@@ -119,7 +119,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <div class="kicker">HOME ASSISTANT INTEGRATION</div>
     <h1 class="cover-title">Smart Heating<br>Control</h1>
     <div class="cover-sub">Room-by-room radiator control, boiler coordination, schedules and diagnostics.</div>
-    <div class="cover-stamp">User Manual · Integration 2.1.18</div>
+    <div class="cover-stamp">User Manual · Integration 2.2.0</div>
     <nav class="language-switch" aria-label="Manual language">
       <a class="language-button" href="manual-pt.html" data-language="pt">Português</a>
       <a class="language-button" href="manual.html" data-language="en" aria-current="page">English</a>
@@ -350,6 +350,7 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td>Start time</td><td>Optimum start, as found in building management systems (BMS/HVAC), solved by binary search</td><td>5-minute grid</td></tr>
     <tr><td>Outdoor forecast</td><td>Linear interpolation</td><td>Hourly points from <code>weather.get_forecasts</code></td></tr>
     <tr><td>Confidence</td><td>Custom heuristic; not a standard statistical measure</td><td><code>coverage × √conditioning × exp(−RMSE/0.5)</code></td></tr>
+    <tr><td>Calibration</td><td>Step-response test: system identification with controlled excitation</td><td>Manual start; adaptive duration; all rooms at once</td></tr>
   </tbody></table>
   <svg viewBox="0 0 780 240" class="diagram" role="img" aria-label="Equivalent 1R1C thermal circuit of a room">
     <defs><marker id="ts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a97a8"/></marker></defs>
@@ -454,6 +455,38 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
   <p><code>coverage = min(1, Nheat / 8, Noff / 8)</code>; <code>D = Sxx Suu − Sxu²</code>; <code>conditioning = min(1, D / (Sxx Suu))</code>.</p>
   <p>Here <code>Sxx = Σxᵢ²</code>, <code>Sxu = ΣxᵢHᵢ</code> and <code>Suu = ΣHᵢ²</code>. The resulting score is <code>confidence = coverage × sqrt(conditioning) × exp(−RMSE / 0.5)</code>.</p>
   <p>This bounded score is not a probability or a guarantee. Models below 5% confidence are rejected to prevent recommendations from unstable fits. A usable forecast, a future Schedule block, current room readings, sufficient heating and cooling samples and a valid model are all needed. When available, the report shows the comfort period, recommended start, projected temperature, data sources and coverage, and per-room model metrics. It can send at most one optional notification per comfort period; sent periods are remembered across restarts. It does not control heating or measure or guarantee gas savings.</p>
+  <h2>Calibration: step-response test</h2>
+  <p><b>Why it is needed.</b> Passive history has an identifiability problem: the boiler fires precisely when the house cools, so the state <code>H</code> and the difference <code>Tout − Tin</code> move together. The two regression columns are correlated, the conditioning <code>D / (Sxx Suu)</code> drops and α and β are poorly determined, which shows up as low confidence.</p>
+  <p><b>Scientific basis.</b> Calibration solves this with <b>controlled excitation</b>, the central principle of system identification: instead of observing normal operation, a known input is applied and the response is recorded. ThermoSync applies a <b>heating step</b> (<code>H = 1</code>, every valve open) followed by <b>free cooling</b> (<code>H = 0</code>). For a first-order system this input is persistently exciting and separates the two effects: during the step the rise is dominated by α; during cooling only the loss β acts. It is the classic step-response test used to identify the time constant <code>τ = 1/β</code> and static gain of thermal systems, here with the same least-squares estimator as the history, so results are directly comparable.</p>
+  <table><thead><tr><th>Stage</th><th>What happens</th><th>Adaptive end</th></tr></thead><tbody>
+    <tr><td>Preparation</td><td>Checks sensors, windows and outdoor temperature; estimates the duration from each room's current model.</td><td>—</td></tr>
+    <tr><td>1. Heating step</td><td>Boiler on; Better Thermostat of the ThermoSync rooms at 28 °C to keep the valves fully open; other rooms off. Schedule, modes, Boost and target sync are suspended.</td><td>At least 45 min and every room rose 1.0 °C from its minimum; or a room reached the safety cap; or 3 h.</td></tr>
+    <tr><td>2. Free cooling</td><td>Boiler and rooms off.</td><td>At least 1 h and every room dropped 0.5 °C from its peak; or 4 h.</td></tr>
+    <tr><td>3. Analysis</td><td>Drops the first 15 min of each step, applies the 5-minute median and fits α and β per room. A result is accepted if the fit is valid and confidence is at least 5%.</td><td>—</td></tr>
+    <tr><td>4. Restore</td><td>The master switch returns to its previous state and the normal rules and schedule are reapplied.</td><td>—</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 780 262" class="diagram" role="img" aria-label="Temperature response to the step-response test">
+    <rect x="70" y="30" width="50" height="180" fill="#8a97a8" opacity=".18"/><rect x="400" y="30" width="50" height="180" fill="#8a97a8" opacity=".18"/>
+    <line x1="70" y1="30" x2="70" y2="210" stroke="#0f2a44" stroke-width="1.5"/><line x1="70" y1="210" x2="735" y2="210" stroke="#0f2a44" stroke-width="1.5"/>
+    <line x1="400" y1="30" x2="400" y2="210" stroke="#0f2a44" stroke-width="1" stroke-dasharray="6 4"/>
+    <text x="235" y="24" class="d-title" text-anchor="middle">1 · Heating step (H = 1)</text><text x="565" y="24" class="d-title" text-anchor="middle">2 · Free cooling (H = 0)</text>
+    <path d="M70,172 C90,176 110,174 130,162 C200,122 300,94 400,82 C415,78 430,76 445,78 C540,97 640,127 730,142" fill="none" stroke="#1aa38c" stroke-width="3"/>
+    <line x1="382" y1="175" x2="382" y2="84" stroke="#f26b21" stroke-width="1.5" marker-end="url(#ts-arrow)"/><text x="376" y="132" class="d-sub" text-anchor="end">rise ≥ 1.0 °C</text>
+    <line x1="712" y1="78" x2="712" y2="136" stroke="#1f6feb" stroke-width="1.5" marker-end="url(#ts-arrow)"/><text x="706" y="110" class="d-sub" text-anchor="end">drop ≥ 0.5 °C</text>
+    <text x="95" y="200" class="d-sub" text-anchor="middle">15 min</text><text x="425" y="200" class="d-sub" text-anchor="middle">15 min</text>
+    <text x="70" y="228" class="d-sub">start</text><text x="400" y="228" class="d-sub" text-anchor="middle">adaptive end of the step</text><text x="730" y="228" class="d-sub" text-anchor="end">adaptive end</text>
+    <rect x="80" y="243" width="26" height="12" fill="#8a97a8" opacity=".18"/><text x="112" y="254" class="d-sub">Transient excluded from the fit</text>
+    <line x1="330" y1="250" x2="360" y2="250" stroke="#1aa38c" stroke-width="3"/><text x="366" y="254" class="d-sub">Room temperature</text>
+  </svg>
+  <p class="caption">Figure 10 - Illustrative test: the room heats until it rises 1.0 °C, keeps rising briefly on the radiators' residual heat, then cools freely until it drops 0.5 °C. Shaded areas are excluded from the fit.</p>
+  <p><b>Adaptive duration.</b> Before starting, each step is estimated from each room's current model: <code>t₁ ≈ 15 min + 1.0 / (α + β (Tout − Tin))</code> and <code>t₂ ≈ 15 min + 0.5 / (β (Tin + 1.0 − Tout))</code>, using the slowest room and the bounds [45 min, 3 h] and [1 h, 4 h]. Without a model the 7 h maximum is assumed. The 1.0 °C and 0.5 °C thresholds are 10 and 5 times the usual sensor resolution (0.1 °C), which gives an adequate signal-to-noise ratio for the finite-difference derivative. Each step ends as soon as its criteria are met, so the test lasts only as long as needed.</p>
+  <p><b>Transient exclusion.</b> Radiators take time to heat after the boiler fires and keep releasing heat after it stops (transport delay and radiator thermal capacity). Because the 1R1C model assumes an instantaneous heat input, the first 15 minutes of each step are excluded from the fit.</p>
+  <p><b>Safety.</b> The step ends if a room reaches <code>min(max(T* + 2 °C, Tstart + 1.5 °C), 26 °C)</code>. The test is cancelled and the normal rules restored if a window opens, a sensor stops reporting, master heating is turned off (by the user or the maximum runtime) or emergency heating starts. It cannot start while Boost or emergency is active. If Home Assistant restarts mid-test, the test is recorded as cancelled and heating is restored at startup. No ThermoSync notifications are sent during a test.</p>
+  <p><b>Combination with history.</b> Accepted calibrations (up to 50 stored) complement the 7-day history fit by a weighted average of the parameters:</p>
+  <p><code>α = Σ wᵢ αᵢ / Σ wᵢ</code> (same for β and RMSE), with <code>w_history = c_history</code> and <code>w_calibration = c_calibration · 0.5^(age / 60 days)</code>.</p>
+  <p><code>combined confidence = 1 − Π (1 − min(wᵢ, 0.95))</code>.</p>
+  <p>Confidence weighting approximates precision (inverse-variance) weighting, using confidence as a proxy for each estimate's precision. The 60-day half-life reduces the weight of older tests because the thermal response changes with the season (wall moisture, ventilation, outdoor temperature). Combined confidence grows when independent sources agree; it is a heuristic, not a probability. The report shows how many calibrations were used for each room.</p>
+  <p><b>Calibration card.</b> On the ThermoSync dashboard, the card shows the requirements (windows and doors closed, rooms unoccupied and without other heat sources, preferably at night), the estimated and maximum duration and the <b>Start calibration</b> button, which asks for confirmation. During a test it shows the step, a countdown to the estimated end, the latest end time, each room's change and safety cap, and a <b>Cancel</b> button. Afterwards it shows each room's gain, loss, time constant, error and confidence, the test history and the number of successful calibrations. Several calibrations can be run over time; each one adds information.</p>
   <h2>Limitations and possible extensions</h2>
   <ul>
     <li><b>Single time constant.</b> The 1R1C model does not separate room air from the thermal mass of walls and floors. After long unheated periods, the real response can be slower than projected. 2R2C/3R3C models capture this, at the cost of more parameters and data.</li>
@@ -462,8 +495,9 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <li><b>Continuous heating in the projection.</b> The projection assumes heating stays on from <code>s</code> to <code>tc</code> and does not simulate the thermostat switching off at the target.</li>
     <li><b>Static parameters over a sliding window.</b> α and β are re-estimated on every refresh from the last 7 days; there is no recursive estimation. Alternatives in the literature include recursive least squares, Kalman filtering and model predictive control (MPC).</li>
     <li><b>Heuristic confidence.</b> The confidence score is neither a confidence interval nor a probability.</li>
+    <li><b>Calibration and thermal mass.</b> A test of a few hours mostly characterises the air and nearby surfaces, which is why calibrations complement the history instead of replacing it.</li>
   </ul>
-  <p>Search terms: <i>RC thermal model building</i>, <i>lumped capacitance</i>, <i>grey-box system identification</i>, <i>optimum start HVAC</i>.</p>
+  <p>Search terms: <i>RC thermal model building</i>, <i>lumped capacitance</i>, <i>grey-box system identification</i>, <i>optimum start HVAC</i>, <i>step-response test</i>, <i>persistent excitation</i>.</p>
 </section>
 
 <section class="newpage">
@@ -538,13 +572,15 @@ tr { break-inside: avoid; } tbody tr:nth-child(even) td { background: #f7f9fc; }
     <tr><td><code>aquecimento_ninjas.start_boost</code></td><td>Start boost for the rooms selected in the integration.</td><td><code>hours</code> and <code>temperature</code> are optional; omitted values use the configured settings.</td></tr>
     <tr><td><code>aquecimento_ninjas.stop_boost</code></td><td>Stop boost and restore the saved state.</td><td>None.</td></tr>
     <tr><td><code>aquecimento_ninjas.create_dashboard</code></td><td>Recreate the Aquecimento dashboard.</td><td>Overwrites manual edits to generated dashboard views.</td></tr>
+    <tr><td><code>aquecimento_ninjas.start_calibration</code></td><td>Start the ThermoSync calibration (step-response test).</td><td>None. Fires the boiler and suspends the normal rules until it ends.</td></tr>
+    <tr><td><code>aquecimento_ninjas.cancel_calibration</code></td><td>Cancel the running calibration and restore the normal rules.</td><td>None.</td></tr>
   </tbody></table>
   <p>To download a diagnostic package, open <b>Settings &gt; Devices &amp; services &gt; Aquecimento Ninjas &gt; menu &gt; Download diagnostics</b>. Review the package before sharing it; it may contain details about the configured entities and devices.</p>
   <div class="note warn"><div class="note-t">Keep credentials private</div><div>Never publish Home Assistant backups, access tokens, notification credentials, Zigbee network keys or unreviewed diagnostic/configuration exports.</div></div>
   <div class="note tip"><div class="note-t">Issue reports</div><div>When reporting a problem, include the integration version, Home Assistant version, affected feature and a reviewed diagnostic export. Do not include passwords, tokens or private network details.</div></div>
 </section>
 
-<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.1.18</p></div>
+<div class="backcover"><div class="brand-mark big">◆</div><div class="brand">AQUECIMENTO NINJAS</div><p>Room-by-room heating control<br>Home Assistant integration 2.2.0</p></div>
 <script>
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme === "dark") document.documentElement.dataset.theme = "dark";

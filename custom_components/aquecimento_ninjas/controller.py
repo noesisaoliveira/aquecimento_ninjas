@@ -10,6 +10,7 @@ from functools import partial
 import hmac
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.climate import HVACAction, HVACMode
@@ -327,6 +328,9 @@ class HeatingController:
         self._emergency_timer: CALLBACK_TYPE | None = None
         self._pin_failures = 0
         self._pin_locked_until = 0.0
+
+        self.calibration_phase: str | None = None
+        self.calibration_cancel: Callable[[str], Awaitable[None]] | None = None
 
         self.stats = BoilerStats()
         self._lock = asyncio.Lock()
@@ -784,6 +788,8 @@ class HeatingController:
         """Target the rules want for a room right now, and the reason (for diagnostics)."""
         if self.emergency_active:
             return self.manual_target(), "emergency"
+        if self.calibration_active:
+            return None, "calibration"
         if self.runtime[room.id].paused:
             return None, "window"
         if not self.master_on:
@@ -803,7 +809,12 @@ class HeatingController:
     async def async_apply(self) -> None:
         """Send the right target temperature to every room thermostat."""
         async with self._lock:
-            if not self.master_on or self.boost_active or self.emergency_active:
+            if (
+                not self.master_on
+                or self.boost_active
+                or self.emergency_active
+                or self.calibration_active
+            ):
                 return
             if self.away_on:
                 if not self.config.get(CONF_ENABLE_AWAY_TARGET, True):
@@ -845,6 +856,10 @@ class HeatingController:
     async def async_master_changed(self, *, force: bool = False) -> None:
         """Master switch: heat or off for boiler and every room."""
         self._sync_runtime_limit()
+        if self.calibration_active:
+            if self.master is not None and not self.master.is_on:
+                self._cancel_calibration("heating_off")
+            return
         if not force and not self.config.get(CONF_ENABLE_MASTER, True):
             return
         heating_enabled = (
@@ -943,6 +958,8 @@ class HeatingController:
             return
         if (confirmed_room := self.room_by_climate(entity_id)) is not None:
             self._confirm_if_applied(confirmed_room)
+        if self.calibration_active:
+            return
         if self.emergency_active:
             if entity_id == self.boiler_climate_id and not self.creates_boiler:
                 target = _as_float(new.attributes.get("temperature"))
@@ -1035,6 +1052,10 @@ class HeatingController:
     ) -> None:
         """Heat only the selected rooms to a boost temperature for a while."""
         selected = [r for r in self.rooms if self.boost_selected(r)]
+        if self.calibration_active:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="calibration_running"
+            )
         if not selected:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="boost_no_rooms"
@@ -1150,6 +1171,8 @@ class HeatingController:
 
     async def async_start_emergency(self) -> None:
         """Heat now: boiler on regardless of sensors, valves open to the boiler target."""
+        if self.calibration_active and self.calibration_cancel is not None:
+            await self.calibration_cancel("emergency")
         hours = float(self.config.get(CONF_EMERGENCY_HOURS, DEFAULT_EMERGENCY_HOURS))
         if self.boost_active:
             await self.async_stop_boost(restore=False)
@@ -1245,6 +1268,65 @@ class HeatingController:
         self._emergency_timer = None
         self.hass.async_create_task(self.async_stop_emergency())
 
+    # ---------- ThermoSync step-response calibration ----------
+
+    @property
+    def calibration_active(self) -> bool:
+        return self.calibration_phase is not None
+
+    def _cancel_calibration(self, reason: str) -> None:
+        if self.calibration_cancel is not None:
+            self.hass.async_create_task(self.calibration_cancel(reason))
+
+    async def async_calibration_heat(self, setpoint: float, room_ids: set[str]) -> None:
+        """Heating step: boiler on and the monitored valves fully open, ignoring the normal rules."""
+        self.calibration_phase = "heating"
+        self._mark_own_change()
+        self._set_switch_silently(self.master, True)
+        for room in self.rooms:
+            if room.id in room_ids:
+                await self._set_climate(room.climate, HVACMode.HEAT, setpoint)
+            else:
+                await self._set_climate(room.climate, HVACMode.OFF, None)
+        await self._calibration_boiler(True, setpoint)
+
+    async def async_calibration_cool(self) -> None:
+        """Free-cooling step: boiler and rooms off."""
+        self.calibration_phase = "cooling"
+        self._mark_own_change()
+        await self._calibration_boiler(False, None)
+        for room in self.rooms:
+            await self._set_climate(room.climate, HVACMode.OFF, None)
+
+    async def _calibration_boiler(self, on: bool, setpoint: float | None) -> None:
+        if self.creates_boiler:
+            if self.boiler_entity is not None:
+                await self.boiler_entity.async_resync(skip_cycle=True)
+            return
+        if climate := self.boiler_climate_id:
+            await self._set_climate(
+                climate, HVACMode.HEAT if on else HVACMode.OFF, setpoint if on else None
+            )
+        if switch := self.boiler_switch_id:
+            await self._call("homeassistant", "turn_on" if on else "turn_off", switch)
+
+    async def async_calibration_finish(self, master_was_on: bool) -> None:
+        """End the test and give boiler and valves back to the normal rules."""
+        self.calibration_phase = None
+        self._mark_own_change()
+        self._set_switch_silently(self.master, master_was_on)
+        if not self.creates_boiler and (switch := self.boiler_switch_id):
+            await self._call("homeassistant", "turn_off", switch)
+        if self.master is not None:
+            await self.async_master_changed(force=True)
+        else:
+            await self._set_boiler_mode(HVACMode.HEAT)
+            self.request_apply()
+        if self._schedule_unsub is not None:
+            self._apply_schedule_state(
+                self.hass.states.get(self.config.get(CONF_SCHEDULE_ENTITY) or "")
+            )
+
     @staticmethod
     def _number(entity: HelperNumber | None, default: float) -> float:
         value = entity.native_value if entity else None
@@ -1298,7 +1380,11 @@ class HeatingController:
         self._apply_schedule_state(event.data["new_state"])
 
     def _apply_schedule_state(self, state: State | None) -> None:
-        if state is None or not self.config.get(CONF_SCHEDULE_ENABLED, True):
+        if (
+            state is None
+            or not self.config.get(CONF_SCHEDULE_ENABLED, True)
+            or self.calibration_active
+        ):
             return
         if self.config.get(CONF_SCHEDULE_ACTION) == SCHEDULE_ACTION_HEATING:
             if self.master is None or state.state not in (STATE_ON, STATE_OFF):
@@ -1563,7 +1649,7 @@ class HeatingController:
         rt.paused, rt.pause_reason, rt.paused_since = False, None, None
         async_dispatcher_send(self.hass, self.signal_diagnostics)
         self.notify_temperatures()
-        if not self.master_on:
+        if not self.master_on or self.calibration_active:
             return
         if self.boost_active:
             if self.boost_selected(room):

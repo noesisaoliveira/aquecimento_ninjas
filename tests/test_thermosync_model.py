@@ -29,6 +29,13 @@ predict_temperature = model_module.predict_temperature
 parse_forecast_datetime = model_module.parse_forecast_datetime
 parse_schedule_time = model_module.parse_schedule_time
 schedule_response_diagnostics = model_module.schedule_response_diagnostics
+CalibrationLimits = model_module.CalibrationLimits
+calibration_temperature_cap = model_module.calibration_temperature_cap
+heating_phase_done = model_module.heating_phase_done
+cooling_phase_done = model_module.cooling_phase_done
+estimate_calibration_duration = model_module.estimate_calibration_duration
+step_response_samples = model_module.step_response_samples
+combine_models = model_module.combine_models
 
 
 class ThermalModelTests(unittest.TestCase):
@@ -212,6 +219,104 @@ class ThermalModelTests(unittest.TestCase):
         self.assertIsNone(projected)
 
 
+class StepResponseCalibrationTests(unittest.TestCase):
+    def test_heating_phase_ends_adaptively(self) -> None:
+        limits = CalibrationLimits()
+        self.assertFalse(heating_phase_done(timedelta(minutes=30), [1.5, 1.2], False))
+        self.assertFalse(heating_phase_done(timedelta(minutes=50), [1.5, 0.6], False))
+        self.assertTrue(heating_phase_done(timedelta(minutes=50), [1.5, 1.0], False))
+        self.assertTrue(heating_phase_done(timedelta(minutes=5), [0.2], True))
+        self.assertTrue(heating_phase_done(limits.heating_max, [0.1], False))
+
+    def test_cooling_phase_ends_adaptively(self) -> None:
+        limits = CalibrationLimits()
+        self.assertFalse(cooling_phase_done(timedelta(minutes=50), [0.8], ))
+        self.assertFalse(cooling_phase_done(timedelta(minutes=70), [0.8, 0.3]))
+        self.assertTrue(cooling_phase_done(timedelta(minutes=70), [0.8, 0.5]))
+        self.assertTrue(cooling_phase_done(limits.cooling_max, [0.0]))
+
+    def test_temperature_cap_leaves_room_for_the_rise(self) -> None:
+        self.assertAlmostEqual(calibration_temperature_cap(21.0, 20.0), 23.0)
+        self.assertAlmostEqual(calibration_temperature_cap(21.0, 23.0), 24.5)
+        self.assertAlmostEqual(calibration_temperature_cap(21.0, 25.0), 26.0)
+
+    def test_duration_estimate_uses_each_room_model(self) -> None:
+        model = ThermalModel(
+            heat_gain_c_per_hour=2.0,
+            heat_loss_per_hour=0.08,
+            rmse_c_per_hour=0.1,
+            sample_count=100,
+            heating_sample_count=50,
+            cooling_sample_count=50,
+            confidence=0.6,
+        )
+        estimate = estimate_calibration_duration([(model, 20.0, 5.0)])
+        self.assertEqual(estimate, timedelta(minutes=90) + timedelta(hours=1))
+        self.assertEqual(
+            estimate_calibration_duration([(model, 20.0, 5.0), (None, 20.0, 5.0)]),
+            timedelta(hours=7),
+        )
+
+    def test_transient_is_excluded_from_each_step(self) -> None:
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        cooling = start + timedelta(hours=1)
+        samples = [
+            ThermalSample(start + timedelta(minutes=m), 20.0, 5.0, m < 60)
+            for m in range(120)
+        ]
+        kept = step_response_samples(samples, start, cooling)
+        self.assertEqual(kept[0].at, start + timedelta(minutes=15))
+        self.assertNotIn(cooling + timedelta(minutes=14), [s.at for s in kept])
+        self.assertIn(cooling + timedelta(minutes=15), [s.at for s in kept])
+        self.assertEqual(len(kept), 90)
+
+    def test_step_response_test_recovers_room_parameters(self) -> None:
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        cooling = start + timedelta(hours=2)
+        samples = _step_response_samples(start, cooling, cooling + timedelta(hours=3))
+
+        model = fit_thermal_model(step_response_samples(samples, start, cooling))
+
+        self.assertIsNotNone(model)
+        assert model is not None
+        self.assertAlmostEqual(model.heat_gain_c_per_hour, 2.0, delta=0.3)
+        self.assertAlmostEqual(model.heat_loss_per_hour, 0.08, delta=0.02)
+        self.assertGreater(model.confidence, 0.05)
+
+    def test_combination_weights_sources_by_confidence(self) -> None:
+        history = ThermalModel(1.0, 0.1, 0.4, 100, 40, 60, 0.3)
+        calibration = ThermalModel(2.0, 0.08, 0.2, 30, 10, 20, 0.6)
+
+        combined = combine_models(history, [(calibration, 0.0)])
+
+        assert combined is not None
+        self.assertAlmostEqual(combined.heat_gain_c_per_hour, 1.5 / 0.9)
+        self.assertAlmostEqual(combined.heat_loss_per_hour, (0.03 + 0.048) / 0.9)
+        self.assertAlmostEqual(combined.confidence, 1 - 0.7 * 0.4)
+        self.assertEqual(combined.calibration_count, 1)
+
+    def test_combination_without_calibrations_keeps_history(self) -> None:
+        history = ThermalModel(1.0, 0.1, 0.4, 100, 40, 60, 0.3)
+        self.assertIs(combine_models(history, []), history)
+        self.assertIsNone(combine_models(None, []))
+
+    def test_combination_uses_calibrations_when_history_is_missing(self) -> None:
+        calibration = ThermalModel(2.0, 0.08, 0.2, 30, 10, 20, 0.6)
+        combined = combine_models(None, [(calibration, 0.0)])
+        assert combined is not None
+        self.assertAlmostEqual(combined.heat_gain_c_per_hour, 2.0)
+        self.assertAlmostEqual(combined.confidence, 0.6)
+
+    def test_older_calibrations_weigh_less(self) -> None:
+        history = ThermalModel(1.0, 0.1, 0.4, 100, 40, 60, 0.6)
+        calibration = ThermalModel(2.0, 0.1, 0.2, 30, 10, 20, 0.6)
+        recent = combine_models(history, [(calibration, 0.0)])
+        old = combine_models(history, [(calibration, 60.0)])
+        assert recent is not None and old is not None
+        self.assertAlmostEqual(recent.heat_gain_c_per_hour, 1.5)
+        self.assertAlmostEqual(old.heat_gain_c_per_hour, (0.6 + 0.6) / 0.9)
+
+
 def _model() -> ThermalModel:
     return ThermalModel(
         heat_gain_c_per_hour=2.0,
@@ -290,6 +395,26 @@ def _high_error_samples() -> list[ThermalSample]:
         indoor = equilibrium + (indoor - equilibrium) * math.exp(
             -0.08 * step.total_seconds() / 3600
         )
+    return samples
+
+
+def _step_response_samples(
+    start: datetime, cooling: datetime, end: datetime
+) -> list[ThermalSample]:
+    step = timedelta(seconds=30)
+    indoor = 19.0
+    samples: list[ThermalSample] = []
+    at = start
+    while at <= end:
+        heating_on = at < cooling
+        hours = (at - start).total_seconds() / 3600
+        outdoor = 5.0 + 1.5 * math.sin(hours / 2)
+        samples.append(ThermalSample(at, round(indoor, 1), round(outdoor, 1), heating_on))
+        equilibrium = outdoor + (2.0 / 0.08 if heating_on else 0.0)
+        indoor = equilibrium + (indoor - equilibrium) * math.exp(
+            -0.08 * step.total_seconds() / 3600
+        )
+        at += step
     return samples
 
 

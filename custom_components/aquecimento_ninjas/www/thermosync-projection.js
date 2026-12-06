@@ -176,6 +176,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
       pairs: "pares ajustados",
       heatingPairs: "aquecimento ligado",
       coolingPairs: "aquecimento desligado",
+      calibrations: "calibrações usadas",
       heatRate: "ganho térmico",
       lossRate: "coef. perda",
       fitError: "erro do ajuste",
@@ -217,6 +218,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
       pairs: "fitted pairs",
       heatingPairs: "heating on",
       coolingPairs: "heating off",
+      calibrations: "calibrations used",
       heatRate: "heat gain",
       lossRate: "heat-loss coeff.",
       fitError: "fit error",
@@ -291,6 +293,7 @@ class ThermoSyncProjectionCard extends HTMLElement {
           <span>${safe(t.target)} <strong>${temp(room.target_c)}</strong></span>
           <span>${formatCount(room.sample_count)} ${safe(t.samples)}</span>
           <span>${formatCount(room.model_sample_count)} ${safe(t.pairs)} (${formatCount(room.heating_sample_count)} ${safe(t.heatingPairs)}, ${formatCount(room.cooling_sample_count)} ${safe(t.coolingPairs)})</span>
+          ${room.calibration_count ? `<span><strong>${formatCount(room.calibration_count)}</strong> ${safe(t.calibrations)}</span>` : ""}
         </div>${modelText}
       </div>`;
     }).join("");
@@ -350,9 +353,251 @@ class ThermoSyncProjectionCard extends HTMLElement {
 
 customElements.define("aquecimento-ninjas-thermosync-projection", ThermoSyncProjectionCard);
 
+const CALIBRATION_TEXT = {
+  pt: {
+    title: "Calibração ThermoSync",
+    subtitle: "Ensaio de resposta ao degrau (step-response test)",
+    intro: "A caldeira liga com todas as válvulas abertas (degrau de aquecimento) e depois desliga para as divisões arrefecerem livremente. Os parâmetros térmicos medidos são guardados e complementam o histórico nos cálculos seguintes.",
+    requirements: "Requisitos",
+    reqs: [
+      "Janelas e portas exteriores fechadas durante todo o ensaio.",
+      "Divisões sem pessoas e sem outras fontes de calor (forno, lareira, aquecedores).",
+      "De preferência à noite, sem sol direto.",
+      "Sensores de temperatura a reportar normalmente.",
+      "As regras normais de aquecimento (horário, modos, Boost) ficam suspensas até terminar.",
+    ],
+    duration: "Duração estimada",
+    maximum: "máximo",
+    start: "Iniciar calibração",
+    cancel: "Cancelar",
+    confirm: "Iniciar a calibração? A caldeira vai ligar com todas as válvulas abertas e as regras normais ficam suspensas durante várias horas.",
+    confirmCancel: "Cancelar a calibração em curso? Os dados recolhidos serão descartados.",
+    heating: "1/2 · Degrau de aquecimento",
+    cooling: "2/2 · Arrefecimento livre",
+    remaining: "Tempo restante estimado",
+    finishing: "A terminar",
+    latest: "Termina o mais tardar às",
+    change: "variação",
+    cap: "limite",
+    successful: "Calibrações bem-sucedidas",
+    history: "Histórico",
+    noRuns: "Ainda não foi feita nenhuma calibração.",
+    status: { success: "Concluída", rejected: "Rejeitada", aborted: "Cancelada" },
+    reasons: {
+      user: "pelo utilizador", window: "janela aberta", sensor: "sensor sem leitura",
+      heating_off: "aquecimento desligado", emergency: "emergência", restart: "reinício do Home Assistant",
+      unload: "integração recarregada", insufficient_response: "resposta insuficiente",
+    },
+    gain: "ganho", loss: "perda", tau: "τ", fit: "erro", rejectedRoom: "rejeitada",
+  },
+  en: {
+    title: "ThermoSync calibration",
+    subtitle: "Step-response test",
+    intro: "The boiler fires with every valve open (heating step), then stops so the rooms cool freely. The measured thermal parameters are stored and complement the history in later calculations.",
+    requirements: "Requirements",
+    reqs: [
+      "Windows and outside doors closed for the whole test.",
+      "Rooms unoccupied and without other heat sources (oven, fireplace, heaters).",
+      "Preferably at night, without direct sun.",
+      "Temperature sensors reporting normally.",
+      "Normal heating rules (schedule, modes, Boost) are suspended until it ends.",
+    ],
+    duration: "Estimated duration",
+    maximum: "maximum",
+    start: "Start calibration",
+    cancel: "Cancel",
+    confirm: "Start the calibration? The boiler will fire with every valve open and the normal rules are suspended for several hours.",
+    confirmCancel: "Cancel the running calibration? The collected data will be discarded.",
+    heating: "1/2 · Heating step",
+    cooling: "2/2 · Free cooling",
+    remaining: "Estimated time remaining",
+    finishing: "Finishing",
+    latest: "Ends at the latest at",
+    change: "change",
+    cap: "cap",
+    successful: "Successful calibrations",
+    history: "History",
+    noRuns: "No calibration has been run yet.",
+    status: { success: "Completed", rejected: "Rejected", aborted: "Cancelled" },
+    reasons: {
+      user: "by the user", window: "window open", sensor: "sensor not reporting",
+      heating_off: "heating turned off", emergency: "emergency", restart: "Home Assistant restart",
+      unload: "integration reloaded", insufficient_response: "insufficient response",
+    },
+    gain: "gain", loss: "loss", tau: "τ", fit: "error", rejectedRoom: "rejected",
+  },
+};
+
+class ThermoSyncCalibrationCard extends HTMLElement {
+  setConfig(config) {
+    if (!config.entity) throw new Error("ThermoSync calibration card requires an entity");
+    this._config = config;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  connectedCallback() {
+    this._timer = setInterval(() => this._tickCountdown(), 1000);
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._timer);
+  }
+
+  getCardSize() {
+    return 5;
+  }
+
+  _text() {
+    const language = (this._config.language || this._hass.locale?.language || this._hass.language || "en").toLowerCase();
+    return language.startsWith("pt") ? [CALIBRATION_TEXT.pt, "pt-PT"] : [CALIBRATION_TEXT.en, "en-GB"];
+  }
+
+  _duration(minutes) {
+    const total = Math.max(0, Math.round(minutes));
+    const hours = Math.floor(total / 60);
+    return hours ? `${hours} h ${String(total % 60).padStart(2, "0")} min` : `${total} min`;
+  }
+
+  _countdown(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
+  }
+
+  _tickCountdown() {
+    const element = this.shadowRoot?.querySelector(".countdown");
+    if (!element || !this._estimatedEnd) return;
+    const remaining = this._estimatedEnd - Date.now();
+    const [t] = this._text();
+    element.textContent = remaining > 0 ? this._countdown(remaining) : t.finishing;
+  }
+
+  async _call(service, question) {
+    if (!window.confirm(question)) return;
+    try {
+      await this._hass.callService("aquecimento_ninjas", service, {});
+    } catch (error) {
+      window.alert(error?.message || String(error));
+    }
+  }
+
+  _render() {
+    if (!this._config || !this._hass) return;
+    const state = this._hass.states[this._config.entity];
+    const attributes = state?.attributes || {};
+    const phase = state?.state || "idle";
+    const [t, locale] = this._text();
+    const safe = (value) => this._escape(value ?? "—");
+    const number = (value, digits = 2) => Number.isFinite(Number(value))
+      ? new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(Number(value))
+      : "—";
+    const time = (value) => {
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed)
+        ? new Date(parsed).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+        : "—";
+    };
+    const date = (value) => {
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed)
+        ? new Date(parsed).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+        : "—";
+    };
+    const running = phase === "heating" || phase === "cooling";
+    this._estimatedEnd = running ? Date.parse(attributes.estimated_end) : null;
+    const runs = Array.isArray(attributes.runs) ? attributes.runs : [];
+    const history = runs.length
+      ? runs.map((run) => {
+        const rooms = Object.values(run.rooms || {}).map((room) => room.accepted
+          ? `<span><strong>${safe(room.name)}</strong> ${safe(t.gain)} ${number(room.heat_gain_c_per_hour)} °C/h · ${safe(t.loss)} ${number(room.heat_loss_per_hour, 3)} h⁻¹ · ${safe(t.tau)} ${number(room.time_constant_h, 1)} h · ${safe(t.fit)} ${number(room.rmse_c_per_hour)} °C/h · ${Math.round(Number(room.confidence) * 100)}%</span>`
+          : `<span><strong>${safe(room.name)}</strong> ${safe(t.rejectedRoom)}</span>`).join("");
+        const reason = run.reason ? ` · ${safe(t.reasons[run.reason] || run.reason)}` : "";
+        return `<div class="run"><div class="run-head"><span>${safe(date(run.started_at))}</span><span class="badge ${safe(run.status)}">${safe(t.status[run.status] || run.status)}${reason}</span></div>${rooms ? `<div class="run-rooms">${rooms}</div>` : ""}</div>`;
+      }).join("")
+      : `<p class="muted">${safe(t.noRuns)}</p>`;
+    const live = running
+      ? `<div class="live">
+          <div class="phase">${safe(phase === "heating" ? t.heating : t.cooling)}</div>
+          <div class="countdown-label">${safe(t.remaining)}</div>
+          <div class="countdown">—</div>
+          <div class="muted">${safe(t.latest)} ${safe(time(attributes.latest_end))}</div>
+          <div class="rooms">${(attributes.rooms || []).map((room) => `<div class="room"><strong>${safe(room.name)}</strong><span>${number(room.current_c, 1)} °C</span><span class="muted">${safe(t.change)} ${Number(room.change_c) >= 0 ? "+" : ""}${number(room.change_c, 1)} °C · ${safe(t.cap)} ${number(room.cap_c, 1)} °C</span></div>`).join("")}</div>
+          <button class="cancel">${safe(t.cancel)}</button>
+        </div>`
+      : `<div class="prep">
+          <h3>${safe(t.requirements)}</h3>
+          <ul>${t.reqs.map((item) => `<li>${safe(item)}</li>`).join("")}</ul>
+          <div class="duration"><span class="muted">${safe(t.duration)}</span><strong>${safe(this._duration(attributes.estimated_minutes))}</strong><span class="muted">(${safe(t.maximum)} ${safe(this._duration(attributes.maximum_minutes))})</span></div>
+          <button class="start">${safe(t.start)}</button>
+        </div>`;
+
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `
+      <ha-card>
+        <section class="head">
+          <div><h2>${safe(t.title)}</h2><p class="muted">${safe(t.subtitle)}</p></div>
+          <div class="count"><strong>${safe(attributes.successful_runs ?? 0)}</strong><span class="muted">${safe(t.successful)}</span></div>
+        </section>
+        <p class="intro">${safe(t.intro)}</p>
+        ${live}
+        <section class="history"><h3>${safe(t.history)}</h3>${history}</section>
+      </ha-card>
+      <style>
+        :host{display:block;color:var(--primary-text-color)}
+        ha-card{padding:18px 20px}
+        .head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:1px solid var(--divider-color);padding-bottom:12px}
+        h2{margin:0;font-size:20px;font-weight:600} h3{margin:0 0 8px;font-size:14px;font-weight:600}
+        .muted{color:var(--secondary-text-color);font-size:12px;margin:2px 0 0}
+        .count{text-align:right;display:flex;flex-direction:column}.count strong{font-size:24px}
+        .intro{line-height:1.5;margin:12px 0}
+        ul{margin:0 0 12px;padding-left:20px;line-height:1.6}
+        .duration{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:14px}.duration strong{font-size:16px}
+        button{border:0;border-radius:6px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;color:var(--text-primary-color,#fff)}
+        .start{background:var(--primary-color)} .cancel{background:var(--error-color,#c0392b);margin-top:12px}
+        .live{border:1px solid var(--divider-color);border-radius:8px;padding:14px;text-align:center}
+        .phase{font-weight:600;color:var(--warning-color,#d39a3c)}
+        .countdown-label{margin-top:8px;color:var(--secondary-text-color);font-size:12px}
+        .countdown{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:1px}
+        .rooms{display:grid;gap:6px;margin-top:12px;text-align:left}
+        .room{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;border-top:1px solid var(--divider-color);padding-top:6px}
+        .history{margin-top:16px;border-top:1px solid var(--divider-color);padding-top:12px}
+        .run{padding:8px 0;border-bottom:1px solid var(--divider-color)}
+        .run-head{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+        .run-rooms{display:grid;gap:3px;margin-top:5px;color:var(--secondary-text-color);font-size:12px}
+        .run-rooms strong{color:var(--primary-text-color);font-weight:500}
+        .badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;color:var(--text-primary-color,#fff);background:var(--secondary-text-color)}
+        .badge.success{background:var(--success-color,#4b9b74)} .badge.aborted{background:var(--warning-color,#d39a3c)} .badge.rejected{background:var(--error-color,#c0392b)}
+      </style>`;
+    this.shadowRoot.querySelector(".start")?.addEventListener("click", () => this._call("start_calibration", t.confirm));
+    this.shadowRoot.querySelector(".cancel")?.addEventListener("click", () => this._call("cancel_calibration", t.confirmCancel));
+    this._tickCountdown();
+  }
+
+  _escape(value) {
+    return String(value).replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    })[character]);
+  }
+}
+
+customElements.define("aquecimento-ninjas-thermosync-calibration", ThermoSyncCalibrationCard);
+
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "aquecimento-ninjas-thermosync-projection",
   name: "ThermoSync projection",
   description: "Projected room temperature and recommended heating start.",
+});
+window.customCards.push({
+  type: "aquecimento-ninjas-thermosync-calibration",
+  name: "ThermoSync calibration",
+  description: "Step-response test that measures each room's thermal parameters.",
 });

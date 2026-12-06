@@ -135,6 +135,8 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
 
     @property
     def hvac_action(self) -> HVACAction:
+        if self.controller.calibration_phase is not None:
+            return HVACAction.HEATING if self._heater_on else HVACAction.IDLE
         if self._attr_hvac_mode == HVACMode.OFF and not self.controller.emergency_active:
             return HVACAction.OFF
         return HVACAction.HEATING if self._heater_on else HVACAction.IDLE
@@ -211,6 +213,11 @@ class BoilerThermostat(AquecimentoEntity, ClimateEntity, RestoreEntity):
             # Emergency: fire the boiler no matter what the sensors say.
             if not heater_on:
                 await self._switch(True)
+            return
+        if (phase := self.controller.calibration_phase) is not None:
+            # Step-response test: the boiler follows the test step, not the reference.
+            if (phase == "heating") != heater_on:
+                await self._switch(phase == "heating")
             return
         if self._attr_hvac_mode == HVACMode.OFF:
             if heater_on:
